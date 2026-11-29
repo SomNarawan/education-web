@@ -29,28 +29,29 @@ import type { UploadProps } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import axios from 'axios'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import ListOfValueSelect from '../components/custom/ListOfValueSelect'
-import { renderRequiredFormMark } from '../components/custom/RequiredFormMark'
+import ListOfValueSelect from '../../components/custom/ListOfValueSelect'
+import { renderRequiredFormMark } from '../../components/custom/RequiredFormMark'
 import {
     canDownloadImportResult,
     downloadBlob,
     getImportResultDownloadErrorMessage,
     parseImportError,
     validateXlsxImportFile,
-} from '../features/imports/importUtils'
+} from '../imports/importUtils'
 import {
     downloadGradeImportTemplate,
     downloadGradeImportResult,
     getGradeImportHistory,
     importGrades,
-} from '../services/gradeImportService'
-import { getCurriculums } from '../services/listOfValueService'
+} from '../../services/gradeImportService'
+import { getCurriculums } from '../../services/listOfValueService'
 import type {
     GradeImportHistory,
     GradeImportStatus,
-} from '../types/GradeImport'
-import type { Curriculum } from '../types/MasterData'
-import { formatThaiDateTime } from '../utils/dateFormat'
+} from '../../types/GradeImport'
+import type { Curriculum } from '../../types/MasterData'
+import { getApiErrorReason } from '../../utils/apiError'
+import { formatThaiDateTime } from '../../utils/dateFormat'
 
 const excelMimeType =
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -66,28 +67,14 @@ const statusDisplay: Record<
     failed: { color: 'error', label: 'ไม่สำเร็จ' },
 }
 
-interface ApiErrorBody {
-    message?: string
-    errors?: Record<string, string | string[]>
-}
-
 interface GradeImportFormValues {
     curriculumId: number
 }
 
 function getErrorMessage(error: unknown, fallback: string) {
-    if (!axios.isAxiosError<ApiErrorBody>(error)) {
-        return error instanceof Error && error.message
-            ? error.message
-            : fallback
-    }
+    if (axios.isAxiosError(error)) return getApiErrorReason(error) ?? fallback
 
-    const body = error.response?.data
-    const validationErrors = body?.errors
-        ? Object.values(body.errors).flatMap((item) => item)
-        : []
-
-    return validationErrors[0] ?? body?.message ?? fallback
+    return error instanceof Error && error.message ? error.message : fallback
 }
 
 function getProgress(record: GradeImportHistory) {

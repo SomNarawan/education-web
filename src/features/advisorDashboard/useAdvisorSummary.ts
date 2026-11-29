@@ -1,28 +1,29 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { useLatestRequest } from '../../hooks/useLatestRequest'
 import { getAdvisorSummary } from '../../services/advisorSummaryService'
 import type { AdvisorSummary } from '../../types/AdvisorSummary'
 
 export function useAdvisorSummary() {
-    const requestSequence = useRef(0)
+    const startRequest = useLatestRequest()
     const [summary, setSummary] = useState<AdvisorSummary | null>(null)
     const [loading, setLoading] = useState(true)
     const [loadError, setLoadError] = useState<string | null>(null)
 
     const load = useCallback(async () => {
-        const sequence = ++requestSequence.current
+        const isLatest = startRequest()
         setLoading(true)
         setLoadError(null)
 
         try {
             const result = await getAdvisorSummary()
-            if (sequence === requestSequence.current) setSummary(result)
+            if (isLatest()) setSummary(result)
         } catch (error) {
             console.error('Unable to load advisor summary', error)
-            if (sequence === requestSequence.current) setLoadError('โหลดข้อมูลภาพรวมนิสิตในที่ปรึกษาไม่สำเร็จ')
+            if (isLatest()) setLoadError('โหลดข้อมูลภาพรวมนิสิตในที่ปรึกษาไม่สำเร็จ')
         } finally {
-            if (sequence === requestSequence.current) setLoading(false)
+            if (isLatest()) setLoading(false)
         }
-    }, [])
+    }, [startRequest])
 
     useEffect(() => {
         // Initial API load is intentionally triggered when the page mounts.

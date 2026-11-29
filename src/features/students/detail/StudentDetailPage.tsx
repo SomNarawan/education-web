@@ -31,6 +31,7 @@ import ListOfValueSelect from '../../../components/custom/ListOfValueSelect'
 import type { ListOfValue } from '../../../types/ListOfValue'
 import { toListOfValueOptions } from '../../../utils/listOfValue'
 import { useAuth } from '../../../hooks/useAuth'
+import { useLatestRequest } from '../../../hooks/useLatestRequest'
 import ResetStudentGradesModal from './ResetStudentGradesModal'
 import type { ResetStudentGradesSelection } from './ResetStudentGradesModal'
 import { OTHER_NOTE_NAME } from '../notes/noteConstants'
@@ -108,7 +109,11 @@ export default function StudentDetailPage() {
         }
     }, [])
 
+    const startStudentRequest = useLatestRequest()
+
     const loadStudent = useCallback(async () => {
+        const isLatest = startStudentRequest()
+
         try {
             setLoading(true)
 
@@ -121,15 +126,17 @@ export default function StudentDetailPage() {
             }
 
             const student = await getStudentDetail(studentId)
-            setStudent(student)
+            if (isLatest()) setStudent(student)
         } catch (error) {
+            if (!isLatest()) return
+
             console.error(error)
             message.error('โหลดข้อมูลนิสิตไม่สำเร็จ')
             setStudent(null)
         } finally {
-            setLoading(false)
+            if (isLatest()) setLoading(false)
         }
-    }, [id])
+    }, [id, startStudentRequest])
 
     useEffect(() => {
         // eslint-disable-next-line react-hooks/set-state-in-effect

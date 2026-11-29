@@ -1,19 +1,19 @@
 import { ReloadOutlined } from '@ant-design/icons'
 import { Alert, Button, Card, Typography, message } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
-import StudentImportHistoryTable from '../features/students/import/StudentImportHistoryTable'
-import StudentImportPicker from '../features/students/import/StudentImportPicker'
+import StudentImportHistoryTable from './StudentImportHistoryTable'
+import StudentImportPicker from './StudentImportPicker'
 import {
     canDownloadImportResult,
     downloadBlob,
     getImportResultDownloadErrorMessage,
     parseImportError,
-} from '../features/imports/importUtils'
+} from '../../imports/importUtils'
 import {
     downloadStudentImportResult,
     getStudentImportHistory,
-} from '../services/studentImportService'
-import type { StudentImportHistory } from '../types/StudentImport'
+} from '../../../services/studentImportService'
+import type { StudentImportHistory } from '../../../types/StudentImport'
 
 export default function StudentImport() {
     const [history, setHistory] = useState<StudentImportHistory[]>([])

@@ -5,13 +5,10 @@ import React, {
     useState,
     useRef,
 } from 'react'
-import api from '../config/axios'
 import { message } from 'antd'
-import type { ApiResponse } from '../types/ApiResponse'
 import type {
     AppRole,
     AuthUser,
-    MeResponse,
 } from '../types/Auth'
 import {
     appAllowedRoles,
@@ -22,7 +19,7 @@ import {
     clearStoredAuth,
     portalLogoutUrl,
 } from '../config/auth'
-import { logout as logoutRequest } from '../services/authService'
+import { getMe, logout as logoutRequest } from '../services/authService'
 
 type AuthContextType = {
     token: string | null
@@ -105,11 +102,10 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({
         let cancelled = false
         fetchingRef.current = true
 
-        api.get<ApiResponse<MeResponse>>('/me')
-            .then((res) => {
+        getMe()
+            .then((payload) => {
                 if (cancelled) return
 
-                const payload = res.data.data
                 const roles = payload.role
                 const availableRoles = roles.filter(isRoleAllowedInApp)
                 const teacherId = payload.nontri_id

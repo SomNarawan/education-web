@@ -36,20 +36,32 @@ covered by the existing checks, describe the manual verification performed.
 
 ## Source structure
 
-- `src/pages/`: route-level screens and their orchestration
-- `src/components/`: reusable or feature-level UI components
+- `src/features/<feature>/`: feature screens (`*Page.tsx`), their components,
+  feature hooks (`use*.ts`), and feature-local utils, constants and types
+- `src/pages/`: authentication entry screens and the student-mode pages only
+- `src/components/`: app-wide components such as route guards and navigation
 - `src/components/custom/`: generic application UI primitives
 - `src/layouts/`: shared page shells rendered around nested routes
-- `src/context/`: application-wide React context, currently authentication
+- `src/context/`: application-wide React context (authentication, address
+  master data)
+- `src/hooks/`: shared hooks, including `useLatestRequest` for ignoring stale
+  async responses
 - `src/services/`: API calls and request parameter construction
-- `src/config/axios.ts`: the only configured Axios client
+- `src/config/`: the Axios client, app mode, auth and color configuration
 - `src/types/`: shared request and response types
+- `src/utils/`: shared helpers; read API errors with `src/utils/apiError.ts`
 - `src/assets/`: imported static assets
 - `src/styles.css`: active global application styles imported by `main.tsx`
 
-Keep network calls out of presentational components when practical. Add API
-operations to a domain service and reusable data contracts to `src/types/`.
-Keep route declarations centralized in `src/App.tsx`.
+Put new screens in `src/features/`. Keep network calls out of presentational
+components when practical. Add API operations to a domain service and reusable
+data contracts to `src/types/`. Keep route declarations centralized in
+`src/App.tsx`.
+
+For async loads whose inputs can change (route params, filters), ignore stale
+responses with `useLatestRequest` or an effect `cancelled` flag. Read error
+messages with `getApiErrorReason`, `getApiErrorBody` or `getApiErrorMessage`
+instead of calling `axios.isAxiosError` in components.
 
 ## TypeScript and React conventions
 
@@ -118,8 +130,11 @@ storage keys:
 - `current_role`
 
 The callback route receives a token from `/auth/callback?token=...`, then `/me`
-hydrates the user and roles. Supported application roles are currently `admin`
-and `teacher`.
+hydrates the user and roles. Supported application roles are `admin`,
+`teacher` and `student`. `src/config/appMode.ts` decides which roles a build
+accepts: the staff app (`admin`, `teacher`) or the student app (`student`, when
+`VITE_APP_MODE=student`). Student-only pages are wrapped in
+`StudentAuthenticatedRoute`.
 
 Student routes use these URL groups:
 

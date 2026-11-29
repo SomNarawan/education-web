@@ -8,19 +8,19 @@ import {
 import type { ColumnsType } from 'antd/es/table'
 import { useCallback, useEffect, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import CustomTable from '../components/custom/CustomTable'
+import CustomTable from '../../components/custom/CustomTable'
 import {
     getSyncedSystemDepartments,
     getSyncedSystemFaculties,
-} from '../services/syncService'
+} from '../../services/syncService'
 import type {
     SyncDataType,
     SyncedSystemDepartment,
     SyncedSystemFaculty,
     SystemMasterDataStatus,
-} from '../types/SyncData'
-import { getApiErrorMessage } from '../utils/apiError'
-import { formatThaiDateTime } from '../utils/dateFormat'
+} from '../../types/SyncData'
+import { getApiErrorMessage } from '../../utils/apiError'
+import { formatThaiDateTime } from '../../utils/dateFormat'
 
 interface DetailRecord {
     id: number

@@ -12,34 +12,32 @@ import {
 import type { ColumnsType } from 'antd/es/table'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import CustomTable from '../components/custom/CustomTable'
-import { appColors } from '../config/appColors'
+import CustomTable from '../../components/custom/CustomTable'
+import { appColors } from '../../config/appColors'
 import {
     getAcademicCalendarSyncOutcome,
-} from '../features/sync/academicCalendarSyncOutcome'
+} from './academicCalendarSyncOutcome'
 import {
     mapHistoryToRecords,
     mapSyncResult,
-} from '../features/sync/syncData'
-import {
-    getRequestErrorMessage,
-    getSyncHistoryError,
-} from '../features/sync/syncError'
-import { createSyncResultColumns } from '../features/sync/syncResultColumns'
-import { useAuth } from '../hooks/useAuth'
-import { syncAcademicCalendars } from '../services/academicCalendarService'
+} from './syncData'
+import { getSyncHistoryError } from './syncError'
+import { createSyncResultColumns } from './syncResultColumns'
+import { useAuth } from '../../hooks/useAuth'
+import { getApiErrorMessage } from '../../utils/apiError'
+import { syncAcademicCalendars } from '../../services/academicCalendarService'
 import {
     getSyncHistory,
     syncMasterData,
-} from '../services/syncService'
+} from '../../services/syncService'
 import type {
     SyncTableDataType,
     SyncTableRecord,
-} from '../types/SyncData'
+} from '../../types/SyncData'
 import {
     createAcademicYearOptions,
     createAcademicYearRange,
-} from '../utils/academicYear'
+} from '../../utils/academicYear'
 
 const currentAcademicYear = new Date().getFullYear()
 const academicYearOptions = createAcademicYearOptions(
@@ -172,7 +170,7 @@ export default function SyncData() {
             }
         } catch (error) {
             console.error(error)
-            const requestErrorMessage = getRequestErrorMessage(error)
+            const requestErrorMessage = getApiErrorMessage(error)
             const latestRecords = await loadSyncHistory(false, false)
             const failedRecord = latestRecords?.find(
                 (record) =>

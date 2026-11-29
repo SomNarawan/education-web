@@ -4,7 +4,6 @@ import {
     PlusOutlined,
     SearchOutlined,
 } from '@ant-design/icons'
-import axios from 'axios'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import StudentTable from './StudentTable'
@@ -27,31 +26,16 @@ import {
     getSystemDepartments,
 } from '../../../services/listOfValueService'
 import { useAuth } from '../../../hooks/useAuth'
+import { useLatestRequest } from '../../../hooks/useLatestRequest'
 import type { SelectOption } from '../../../types/MasterData'
 import type { StudentGroup } from '../../../types/StudentRoute'
 import type { ListOfValue } from '../../../types/ListOfValue'
-import type { ApiErrorResponse } from '../../../types/ApiResponse'
 import ListOfValueSelect from '../../../components/custom/ListOfValueSelect'
+import { getApiErrorReason } from '../../../utils/apiError'
 import { toListOfValueOptions } from '../../../utils/listOfValue'
 import { OTHER_NOTE_NAME } from '../notes/noteConstants'
 
 type NoteSearchType = number | undefined
-
-function getRequestErrorReason(error: unknown): string | null {
-    if (!axios.isAxiosError<ApiErrorResponse>(error)) return null
-
-    const validationErrors = error.response?.data.errors
-
-    if (validationErrors) {
-        for (const value of Object.values(validationErrors)) {
-            const firstMessage = Array.isArray(value) ? value[0] : value
-
-            if (firstMessage?.trim()) return firstMessage
-        }
-    }
-
-    return error.response?.data.message?.trim() || null
-}
 
 interface FacultyStudentSearchFormValues {
     searchText: string
@@ -147,6 +131,8 @@ function StudentList() {
         return 'รายชื่อนิสิตในที่ปรึกษา'
     }, [currentStudentGroup])
 
+    const startStudentsRequest = useLatestRequest()
+
     const loadStudents = useCallback(
         async ({
             noteTypeId,
@@ -161,6 +147,8 @@ function StudentList() {
             studentStatusId?: number | null
             departmentId?: number
         } = {}) => {
+            const isLatest = startStudentsRequest()
+
             try {
                 setLoading(true)
 
@@ -214,15 +202,18 @@ function StudentList() {
                     student_status_id: statusIdForSearch,
                 })
 
-                setStudents(data)
+                if (isLatest()) setStudents(data)
             } catch (error) {
+                if (!isLatest()) return
+
                 console.error(error)
                 message.error('โหลดข้อมูลนิสิตไม่สำเร็จ')
             } finally {
-                setLoading(false)
+                if (isLatest()) setLoading(false)
             }
         },
         [
+            startStudentsRequest,
             currentStudentGroup,
             authFacultyId,
             authTeacherId,
@@ -464,7 +455,7 @@ function StudentList() {
             const fallbackMessage = editingStudent
                 ? 'แก้ไขข้อมูลนิสิตไม่สำเร็จ'
                 : 'เพิ่มข้อมูลนิสิตไม่สำเร็จ'
-            const reason = getRequestErrorReason(error)
+            const reason = getApiErrorReason(error)
 
             message.error(reason ? `${fallbackMessage}: ${reason}` : fallbackMessage)
         } finally {

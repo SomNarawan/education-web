@@ -1,6 +1,5 @@
 import axios from 'axios'
 import type { ApiErrorResponse } from '../../types/ApiResponse'
-import { getApiErrorMessage } from '../../utils/apiError'
 
 interface SyncHistoryError {
     message: string
@@ -51,8 +50,4 @@ export function getSyncHistoryError(error: unknown): SyncHistoryError {
         message: responseMessage ?? 'โหลดสถานะ Sync ล่าสุดไม่สำเร็จ',
         unauthorized: false,
     }
-}
-
-export function getRequestErrorMessage(error: unknown): string {
-    return getApiErrorMessage(error)
 }

@@ -12,8 +12,6 @@ import {
     message,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import type { ApiErrorResponse } from '../../types/ApiResponse'
-import axios from 'axios'
 import { useCallback, useEffect, useState } from 'react'
 import CustomTable from '../../components/custom/CustomTable'
 import { showConfirmModal } from '../../components/custom/confirmModalHelpers'
@@ -32,6 +30,7 @@ import type {
     HighSchoolListItem,
     HighSchoolPayload,
 } from '../../types/MasterData'
+import { getApiErrorBody } from '../../utils/apiError'
 import { formatThaiDateTime } from '../../utils/dateFormat'
 import SchoolLocationMap from './SchoolLocationMap'
 import ListOfValueSelect from '../../components/custom/ListOfValueSelect'
@@ -177,14 +176,7 @@ export default function HighSchoolManagementPage() {
         } catch (error) {
             console.error('Unable to load high school detail', error)
 
-            if (axios.isAxiosError<ApiErrorResponse>(error)) {
-                message.error(
-                    error.response?.data.message ??
-                        'ไม่สามารถโหลดรายละเอียดโรงเรียนได้',
-                )
-            } else {
-                message.error('ไม่สามารถโหลดรายละเอียดโรงเรียนได้')
-            }
+            message.error(getApiErrorBody(error)?.message ?? 'ไม่สามารถโหลดรายละเอียดโรงเรียนได้')
         } finally {
             setLoadingViewId(null)
         }
@@ -200,14 +192,7 @@ export default function HighSchoolManagementPage() {
         } catch (error) {
             console.error('Unable to load high school for editing', error)
 
-            if (axios.isAxiosError<ApiErrorResponse>(error)) {
-                message.error(
-                    error.response?.data.message ??
-                        'ไม่สามารถโหลดข้อมูลโรงเรียนได้',
-                )
-            } else {
-                message.error('ไม่สามารถโหลดข้อมูลโรงเรียนได้')
-            }
+            message.error(getApiErrorBody(error)?.message ?? 'ไม่สามารถโหลดข้อมูลโรงเรียนได้')
         } finally {
             setLoadingEditId(null)
         }
@@ -303,17 +288,13 @@ export default function HighSchoolManagementPage() {
         } catch (error) {
             console.error('Unable to save high school', error)
 
-            if (axios.isAxiosError<ApiErrorResponse>(error)) {
-                const response = error.response?.data
+            const response = getApiErrorBody(error)
 
-                if (response?.errors) {
-                    applyServerValidationErrors(response.errors)
-                }
-
-                message.error(response?.message ?? 'ไม่สามารถบันทึกโรงเรียนได้')
-            } else {
-                message.error('ไม่สามารถบันทึกโรงเรียนได้')
+            if (response?.errors) {
+                applyServerValidationErrors(response.errors)
             }
+
+            message.error(response?.message ?? 'ไม่สามารถบันทึกโรงเรียนได้')
         } finally {
             setSaving(false)
         }
@@ -340,14 +321,7 @@ export default function HighSchoolManagementPage() {
         } catch (error) {
             console.error('Unable to update high school status', error)
 
-            if (axios.isAxiosError<ApiErrorResponse>(error)) {
-                message.error(
-                    error.response?.data.message ??
-                        'ไม่สามารถเปลี่ยนสถานะโรงเรียนได้',
-                )
-            } else {
-                message.error('ไม่สามารถเปลี่ยนสถานะโรงเรียนได้')
-            }
+            message.error(getApiErrorBody(error)?.message ?? 'ไม่สามารถเปลี่ยนสถานะโรงเรียนได้')
         } finally {
             setUpdatingStatusId(null)
         }
