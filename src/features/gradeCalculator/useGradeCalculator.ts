@@ -15,7 +15,10 @@ import {
     getStudentGraphs,
     isStudentGradeDataMissingError,
 } from '../../services/studentJsonDataService'
-import { getStudentDetailByCode, getStudents } from '../../services/studentService'
+import {
+    getStudentDetailByCode,
+    getStudyingStudents,
+} from '../../services/studentService'
 import type { StudentAcademicOverview } from '../../types/StudentAcademicOverview'
 import type { StudentGraphData } from '../../types/StudentJsonData'
 import type {
@@ -46,7 +49,7 @@ async function loadStudentOptions(
     studentCode: string,
 ): Promise<StudentOption[]> {
     const student = isStudent ? await getStudentDetailByCode(studentCode) : null
-    const students = isStudent ? (student ? [student] : []) : await getStudents()
+    const students = isStudent ? (student ? [student] : []) : await getStudyingStudents()
 
     return students.map((item) => ({
         id: item.id,

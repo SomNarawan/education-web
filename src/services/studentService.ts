@@ -10,6 +10,7 @@ import type {
     ResetStudentGradesResponse,
     UpdateStudentRequest,
 } from '../types/StudentRequest'
+import { getStudentStatuses } from './listOfValueService'
 
 export async function getStudents(
     filters: ListStudentsRequest = {},
@@ -28,6 +29,17 @@ export async function getStudents(
     )
 
     return response.data.data
+}
+
+export async function getStudyingStudents(): Promise<StudentListResponse[]> {
+    const statuses = await getStudentStatuses()
+    const studyingStatus = statuses.find(({ name_th }) => name_th === 'กำลังศึกษา')
+
+    if (!studyingStatus) {
+        throw new Error('Studying student status is missing')
+    }
+
+    return getStudents({ student_status_id: studyingStatus.id })
 }
 
 export async function getStudentCreateFormOptions(): Promise<StudentCreateFormOptions> {
