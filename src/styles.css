@@ -538,6 +538,67 @@ button.academic-calendar-day:focus-visible,
     overflow-x: auto;
 }
 
+.student-search-card {
+    margin-bottom: 16px;
+    padding: 24px;
+    background: #ffffff;
+    border-radius: 12px;
+    border: 1px solid #f0f0f0;
+}
+
+.student-search-card-centered {
+    display: flex;
+    justify-content: center;
+}
+
+.student-search-fields {
+    width: 100%;
+    max-width: 650px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.student-search-title {
+    text-align: center;
+    margin-bottom: 20px;
+}
+
+.student-search-title-compact {
+    margin-bottom: 4px;
+}
+
+.student-search-title .ant-typography {
+    font-size: 18px;
+}
+
+.student-search-faculty-input.ant-form-item {
+    margin-bottom: 20px;
+}
+
+.student-search-field {
+    width: 100%;
+    margin-top: 6px;
+}
+
+.student-search-field.ant-form-item {
+    margin-bottom: 0;
+}
+
+.student-search-field .ant-select {
+    width: 100%;
+}
+
+.student-search-actions {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+}
+
+.student-search-actions-spaced {
+    margin-top: 8px;
+}
+
 .ant-table {
     border-radius: 14px;
 }
