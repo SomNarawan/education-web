@@ -1,7 +1,7 @@
 import { HistoryOutlined } from '@ant-design/icons'
 import { Alert, Button, Card, Select, Typography } from 'antd'
 import { useState } from 'react'
-import GradeCalculationHistoryModal from '../gradeCalculationHistory/GradeCalculationHistoryPage'
+import GradeCalculationHistoryModal from '../gradeCalculationHistory/GradeCalculationHistoryModal'
 import AcademicOverviewCard from './AcademicOverviewCard'
 import CourseSelectionCard from './CourseSelectionCard'
 import GradeCalculationResultModal from './GradeCalculationResultModal'
@@ -85,6 +85,7 @@ export default function GradeCalculatorPage() {
                                 optionFilterProp="label"
                                 value={selectedStudentId}
                                 placeholder="ค้นหาและเลือกนิสิต"
+                                disabled={loadingLatestCalculation}
                                 options={studentOptions.map((student) => ({
                                     label: `${student.studentCode} — ${student.fullName}`,
                                     value: student.id,
@@ -138,6 +139,7 @@ export default function GradeCalculatorPage() {
                         canLoadLatest={canLoadLatest}
                         loadingLatest={loadingLatestCalculation}
                         saving={savingCalculation}
+                        saved={calculationSaved}
                         onLoadLatest={loadLatestCalculation}
                         onReset={resetPrediction}
                         onCalculate={calculate}

@@ -133,6 +133,9 @@ export function useGradeCalculator() {
                 console.error('Unable to load grade calculator students', error)
                 setStudentOptions([])
                 setSelectedStudentId(null)
+                setData(null)
+                setSelectedCourseIds([])
+                setCalculationResult(null)
                 message.error('โหลดรายชื่อนิสิตไม่สำเร็จ')
             } finally {
                 if (!cancelled) setLoadingStudents(false)
@@ -223,11 +226,6 @@ export function useGradeCalculator() {
                 ? [...new Set([...ids, courseId])]
                 : ids.filter((id) => id !== courseId),
         )
-
-        if (!checked) {
-            gradeForm.setFieldValue(['grades', courseId], undefined)
-        }
-
         clearCalculation()
     }
 
@@ -240,13 +238,6 @@ export function useGradeCalculator() {
         setSelectedCourseIds((ids) =>
             updateOtherCourseSelection(ids, courseIds, availableOtherIds),
         )
-
-        for (const id of availableOtherIds) {
-            if (!courseIds.includes(id)) {
-                gradeForm.setFieldValue(['grades', id], undefined)
-            }
-        }
-
         clearCalculation()
     }
 
@@ -321,10 +312,9 @@ export function useGradeCalculator() {
         }
 
         setCalculationResult(result)
-        gradeForm.resetFields()
         setCalculationSaved(false)
 
-        if (currentRole !== 'student' || !predictionTerm) {
+        if (!isStudent || !predictionTerm) {
             setResultOpen(true)
             return
         }
@@ -361,7 +351,9 @@ export function useGradeCalculator() {
         currentGpax,
         hasMissingSections: (data?.missingSections.length ?? 0) > 0,
         loadingStudents,
-        loadingOverview,
+        // A cancelled load cannot reset loadingOverview once no student is selected.
+        loadingOverview:
+            loadingOverview && Boolean(selectedStudentId && selectedStudentCode),
         loadingLatestCalculation,
         savingCalculation,
         gradeForm,

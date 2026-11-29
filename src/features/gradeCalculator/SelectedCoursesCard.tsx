@@ -16,6 +16,7 @@ interface SelectedCoursesCardProps {
     canLoadLatest: boolean
     loadingLatest: boolean
     saving: boolean
+    saved: boolean
     onLoadLatest: () => Promise<void>
     onReset: () => void
     onCalculate: () => Promise<void>
@@ -31,6 +32,7 @@ export default function SelectedCoursesCard({
     canLoadLatest,
     loadingLatest,
     saving,
+    saved,
     onLoadLatest,
     onReset,
     onCalculate,
@@ -133,10 +135,10 @@ export default function SelectedCoursesCard({
                         size="large"
                         icon={<CalculatorOutlined />}
                         loading={saving}
-                        disabled={courses.length === 0 || saving}
+                        disabled={courses.length === 0 || saving || saved}
                         onClick={() => void onCalculate()}
                     >
-                        คำนวณผลการเรียน
+                        {saved ? 'บันทึกผลการคำนวณแล้ว' : 'คำนวณผลการเรียน'}
                     </Button>
                 </Space>
             </div>
