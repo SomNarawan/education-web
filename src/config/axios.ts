@@ -22,6 +22,17 @@ api.interceptors.request.use((config) => {
         delete config.headers.Authorization
     }
 
+    // The role picked in the header menu. Switching roles keeps the same
+    // token, so the API reads the active role from here (it accepts only a
+    // role the user holds) and checks permissions against it.
+    const currentRole = localStorage.getItem('current_role')
+
+    if (token && currentRole) {
+        config.headers['X-Current-Role'] = currentRole
+    } else {
+        delete config.headers['X-Current-Role']
+    }
+
     return config
 })
 
