@@ -2,6 +2,7 @@ import { HistoryOutlined } from '@ant-design/icons'
 import { Alert, Button, Card, Select, Typography } from 'antd'
 import { useState } from 'react'
 import GradeCalculationHistoryModal from '../gradeCalculationHistory/GradeCalculationHistoryModal'
+import { useGradeCalculationHistory } from '../gradeCalculationHistory/useGradeCalculationHistory'
 import AcademicOverviewCard from './AcademicOverviewCard'
 import CourseSelectionCard from './CourseSelectionCard'
 import GradeCalculationResultModal from './GradeCalculationResultModal'
@@ -44,6 +45,12 @@ export default function GradeCalculatorPage() {
         closeResult,
     } = useGradeCalculator()
     const [historyOpen, setHistoryOpen] = useState(false)
+    const history = useGradeCalculationHistory(selectedStudentId)
+
+    // Open the history with its first page already loaded.
+    const openHistory = async () => {
+        if (await history.load(1, history.pageSize)) setHistoryOpen(true)
+    }
     const studentLabel = selectedStudent
         ? `${selectedStudent.studentCode} — ${selectedStudent.fullName}`
         : '-'
@@ -61,7 +68,8 @@ export default function GradeCalculatorPage() {
                 <Button
                     icon={<HistoryOutlined />}
                     disabled={!selectedStudentId}
-                    onClick={() => setHistoryOpen(true)}
+                    loading={history.loading && !historyOpen}
+                    onClick={() => void openHistory()}
                 >
                     ดูประวัติ
                 </Button>
@@ -162,7 +170,7 @@ export default function GradeCalculatorPage() {
 
             <GradeCalculationHistoryModal
                 open={historyOpen}
-                studentId={selectedStudentId}
+                history={history}
                 studentLabel={studentLabel}
                 academicHistory={overview?.academic_history ?? []}
                 onClose={() => setHistoryOpen(false)}

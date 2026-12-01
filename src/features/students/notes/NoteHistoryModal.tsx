@@ -14,6 +14,8 @@ interface NoteHistoryModalProps {
     onClose: () => void
     onDelete?: (id: number) => void | Promise<void>
     showDelete?: boolean
+    /** Which notes get a delete button; the API lets only their author or an admin delete one. */
+    canDelete?: (note: NoteListResponse) => boolean
 }
 
 export default function NoteHistoryModal({
@@ -23,6 +25,7 @@ export default function NoteHistoryModal({
     onClose,
     onDelete,
     showDelete = false,
+    canDelete = () => true,
 }: NoteHistoryModalProps) {
     const showDeleteConfirm = (record: NoteListResponse) => {
         if (!onDelete) return
@@ -96,7 +99,7 @@ export default function NoteHistoryModal({
             width: 100,
             align: 'center',
             render: (_, record) => {
-                if (record.deleted_at || !onDelete) {
+                if (record.deleted_at || !onDelete || !canDelete(record)) {
                     return null
                 }
 

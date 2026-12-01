@@ -1,4 +1,4 @@
-import { message } from 'antd'
+import { toast } from '../../../config/toast'
 import { useRef, useState } from 'react'
 import { showConfirmModal } from '../../../components/custom/confirmModalHelpers'
 import {
@@ -10,6 +10,11 @@ import {
 import type { StudentDetailResponse } from '../../../types/StudentDetailResponse'
 import type { StudentFormValues } from '../../../types/StudentFormValues'
 import { getApiErrorReason } from '../../../utils/apiError'
+import { logError } from '../../../utils/logger'
+import {
+    clearCurriculumOptionsCache,
+    prefetchCurriculumOptions,
+} from './curriculumOptionsCache'
 
 interface UseStudentEditorParams {
     canManage: boolean
@@ -30,10 +35,13 @@ export function useStudentEditor({
     const [busy, setBusy] = useState(false)
     const [editConfirmOpen, setEditConfirmOpen] = useState(false)
     const editConfirmOpenRef = useRef(false)
+    /** The student whose edit form is loading; its button shows `loading`. */
+    const [openingEditId, setOpeningEditId] = useState<number | null>(null)
+    const openingEditIdRef = useRef<number | null>(null)
 
     const openAddModal = () => {
         if (!canManage) {
-            message.warning('เฉพาะผู้ดูแลระบบเท่านั้นที่เพิ่มข้อมูลนิสิตได้')
+            toast.warning('เฉพาะผู้ดูแลระบบเท่านั้นที่เพิ่มข้อมูลนิสิตได้')
             return
         }
 
@@ -43,26 +51,36 @@ export function useStudentEditor({
 
     const openEditModal = async (id: number) => {
         if (!canManage) {
-            message.warning('เฉพาะผู้ดูแลระบบเท่านั้นที่แก้ไขข้อมูลนิสิตได้')
+            toast.warning('เฉพาะผู้ดูแลระบบเท่านั้นที่แก้ไขข้อมูลนิสิตได้')
             return
         }
 
+        // One student at a time: a second click would race the first.
+        if (openingEditIdRef.current !== null) return
+
+        openingEditIdRef.current = id
+        setOpeningEditId(id)
+
         try {
-            setBusy(true)
             const detail = await getStudentDetail(id)
+            // Fill the curriculum's study plans and advisors before the
+            // modal shows, so the form is usable as soon as it opens.
+            await prefetchCurriculumOptions(detail.curriculum_id)
             setEditingStudent(detail)
             setModalOpen(true)
         } catch (error) {
-            console.error(error)
-            message.error('โหลดข้อมูลนิสิตสำหรับแก้ไขไม่สำเร็จ')
+            logError(error)
+            toast.error('โหลดข้อมูลนิสิตสำหรับแก้ไขไม่สำเร็จ')
         } finally {
-            setBusy(false)
+            openingEditIdRef.current = null
+            setOpeningEditId(null)
         }
     }
 
     const closeModal = () => {
         setModalOpen(false)
         setEditingStudent(null)
+        clearCurriculumOptionsCache()
     }
 
     const persistStudent = async (values: StudentFormValues) => {
@@ -75,7 +93,7 @@ export function useStudentEditor({
                 await createStudent(values)
             }
 
-            message.success(
+            toast.success(
                 editingStudent
                     ? 'แก้ไขข้อมูลนิสิตสำเร็จ'
                     : 'เพิ่มข้อมูลนิสิตสำเร็จ',
@@ -83,13 +101,13 @@ export function useStudentEditor({
             closeModal()
             await onSaved()
         } catch (error) {
-            console.error(error)
+            logError(error)
             const fallbackMessage = editingStudent
                 ? 'แก้ไขข้อมูลนิสิตไม่สำเร็จ'
                 : 'เพิ่มข้อมูลนิสิตไม่สำเร็จ'
             const reason = getApiErrorReason(error)
 
-            message.error(reason ? `${fallbackMessage}: ${reason}` : fallbackMessage)
+            toast.error(reason ? `${fallbackMessage}: ${reason}` : fallbackMessage)
         } finally {
             setBusy(false)
         }
@@ -97,7 +115,7 @@ export function useStudentEditor({
 
     const saveStudent = async (values: StudentFormValues) => {
         if (!canManage) {
-            message.warning('เฉพาะผู้ดูแลระบบเท่านั้นที่บันทึกข้อมูลนิสิตได้')
+            toast.warning('เฉพาะผู้ดูแลระบบเท่านั้นที่บันทึกข้อมูลนิสิตได้')
             return
         }
 
@@ -132,7 +150,7 @@ export function useStudentEditor({
 
     const removeStudent = async (id: number) => {
         if (!canManage) {
-            message.warning('เฉพาะผู้ดูแลระบบเท่านั้นที่ลบข้อมูลนิสิตได้')
+            toast.warning('เฉพาะผู้ดูแลระบบเท่านั้นที่ลบข้อมูลนิสิตได้')
             return
         }
 
@@ -140,10 +158,10 @@ export function useStudentEditor({
             setBusy(true)
             await deleteStudent(id)
             onDeleted(id)
-            message.success('ลบข้อมูลนิสิตสำเร็จ')
+            toast.success('ลบข้อมูลนิสิตสำเร็จ')
         } catch (error) {
-            console.error(error)
-            message.error('ลบข้อมูลนิสิตไม่สำเร็จ')
+            logError(error)
+            toast.error('ลบข้อมูลนิสิตไม่สำเร็จ')
         } finally {
             setBusy(false)
         }
@@ -153,6 +171,7 @@ export function useStudentEditor({
         modalOpen,
         editingStudent,
         modalLoading: busy || editConfirmOpen,
+        openingEditId,
         openAddModal,
         openEditModal,
         closeModal,

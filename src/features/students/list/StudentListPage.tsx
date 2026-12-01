@@ -183,6 +183,8 @@ function StudentList() {
                     <Button
                         type="primary"
                         icon={<PlusOutlined />}
+                        // The form's options load with the page; open once they are in.
+                        loading={createFormOptions.loading}
                         onClick={editor.openAddModal}
                     >
                         เพิ่มนิสิต
@@ -224,6 +226,7 @@ function StudentList() {
                         students={students}
                         loading={loading}
                         onEdit={editor.openEditModal}
+                        openingEditId={editor.openingEditId}
                         onDelete={editor.removeStudent}
                         studentGroup={studentGroup}
                         canManage={isAdmin}

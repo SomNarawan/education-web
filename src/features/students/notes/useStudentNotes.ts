@@ -1,26 +1,30 @@
-import { message } from 'antd'
+import { toast } from '../../../config/toast'
 import { useCallback, useState } from 'react'
 import { deleteNote, getNotes } from '../../../services/noteService'
 import type { NoteListResponse } from '../../../types/NoteListResponse'
 
+import { logError } from '../../../utils/logger'
 export function useStudentNotes(studentId?: number) {
     const [notes, setNotes] = useState<NoteListResponse[]>([])
     const [loading, setLoading] = useState(false)
 
+    /** Resolves to whether the notes loaded. */
     const loadNotes = useCallback(async (requestedStudentId?: number) => {
         const targetStudentId = requestedStudentId ?? studentId
 
         if (!targetStudentId) {
             setNotes([])
-            return
+            return false
         }
 
         try {
             setLoading(true)
             setNotes(await getNotes(targetStudentId))
+            return true
         } catch (error) {
-            console.error(error)
-            message.error('โหลดประวัติ Note ไม่สำเร็จ')
+            logError(error)
+            toast.error('โหลดประวัติ Note ไม่สำเร็จ')
+            return false
         } finally {
             setLoading(false)
         }
@@ -30,11 +34,11 @@ export function useStudentNotes(studentId?: number) {
         async (noteId: number) => {
             try {
                 await deleteNote(noteId)
-                message.success('ลบ Note สำเร็จ')
+                toast.success('ลบ Note สำเร็จ')
                 await loadNotes()
             } catch (error) {
-                console.error(error)
-                message.error('ลบ Note ไม่สำเร็จ')
+                logError(error)
+                toast.error('ลบ Note ไม่สำเร็จ')
             }
         },
         [loadNotes],

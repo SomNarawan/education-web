@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
     getAdmissionChannels,
-    getCurriculumPersonnel,
     getCurriculums,
     getGuardianRelationships,
     getHighSchoolOptions,
@@ -9,11 +8,14 @@ import {
     getStudentStatuses,
     getTitles,
 } from '../../../services/listOfValueService'
-import { getStudyPlans } from '../../../services/masterDataService'
 import type { ListOfValue } from '../../../types/ListOfValue'
-import type { StudyPlan } from '../../../types/MasterData'
+import {
+    loadCurriculumPersonnelOptions,
+    loadStudyPlanOptions,
+} from './curriculumOptionsCache'
 import type { StudentCreateFormOptions } from '../../../types/StudentCreateFormOptions'
 import type { StudentDetailResponse } from '../../../types/StudentDetailResponse'
+import { logError } from '../../../utils/logger'
 
 type OptionId = string | number
 
@@ -99,7 +101,7 @@ function useMissingOptions<T extends { id: number }>(
             try {
                 result = await fetchMissingOptions(ids, load)
             } catch (error) {
-                console.error(
+                logError(
                     'Unable to load current student form options',
                     error instanceof Error ? error.name : undefined,
                 )
@@ -135,7 +137,9 @@ function useMissingOptions<T extends { id: number }>(
 
 function useCurriculumOptions<Id extends OptionId>(
     curriculumId: number | undefined,
-    load: (curriculumId: number, includeIds?: Id[]) => Promise<ListOfValue<Id>[]>,
+    load: ((curriculumId: number, includeIds?: Id[]) => Promise<ListOfValue<Id>[]>) & {
+        peek: (curriculumId: number) => ListOfValue<Id>[] | undefined
+    },
     currentId?: Id | null,
     currentName?: string | null,
     currentNameEn?: string | null,
@@ -174,7 +178,7 @@ function useCurriculumOptions<Id extends OptionId>(
                     optionError = missing.error
                 }
             } catch (error) {
-                console.error(
+                logError(
                     'Unable to load student curriculum options',
                     error instanceof Error ? error.name : undefined,
                 )
@@ -198,7 +202,7 @@ function useCurriculumOptions<Id extends OptionId>(
         }
     }, [curriculumId, currentId, currentName, currentNameEn, load])
 
-    const result =
+    const loadedResult =
         response &&
         response.curriculumId === curriculumId &&
         response.currentId === currentId &&
@@ -206,6 +210,25 @@ function useCurriculumOptions<Id extends OptionId>(
         response.currentNameEn === currentNameEn
             ? response.result
             : null
+    // Options prefetched before the modal opened are usable on the first render.
+    const prefetched = useMemo(() => {
+        if (loadedResult || !curriculumId) return null
+
+        const baseOptions = load.peek(curriculumId)
+        if (!baseOptions) return null
+
+        const currentOption = namedOption(currentId, currentName, currentNameEn)
+        if (
+            currentId != null &&
+            !currentOption &&
+            !baseOptions.some(({ id }) => id === currentId)
+        ) {
+            return null
+        }
+
+        return { options: addCurrentOption(baseOptions, currentOption), error: null }
+    }, [loadedResult, curriculumId, load, currentId, currentName, currentNameEn])
+    const result = loadedResult ?? prefetched
 
     return {
         options: result?.options ?? emptyOptions,
@@ -219,21 +242,6 @@ export function useStudentFormOptions(
     curriculumId?: number,
     editingStudent?: StudentDetailResponse | null,
 ) {
-    const studyPlanRequests = useRef(new Map<string, Promise<StudyPlan[]>>())
-    const loadStudyPlans = useCallback((id: number, includeIds?: number[]) => {
-        const requests = studyPlanRequests.current
-        const key = `${id}:${includeIds?.join(',') ?? ''}`
-        const cached = requests.get(key)
-        if (cached) return cached
-
-        const request = getStudyPlans(id, includeIds).catch((error: unknown) => {
-            requests.delete(key)
-            throw error
-        })
-        requests.set(key, request)
-        return request
-    }, [])
-
     const base = useMemo(() => {
         if (!preloaded || !editingStudent) return preloaded
 
@@ -331,14 +339,14 @@ export function useStudentFormOptions(
         ),
         studyPlans: useCurriculumOptions(
             curriculumId,
-            loadStudyPlans,
+            loadStudyPlanOptions,
             currentCurriculum?.study_plan_id,
             currentCurriculum?.study_plan_name_th,
             currentCurriculum?.study_plan_name,
         ),
         systemTeachers: useCurriculumOptions(
             curriculumId,
-            getCurriculumPersonnel,
+            loadCurriculumPersonnelOptions,
             currentCurriculum?.teacher_id,
             currentCurriculum?.teacher_full_name,
         ),
