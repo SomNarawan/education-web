@@ -8,6 +8,16 @@ export function getApiErrorBody(error: unknown): ApiErrorResponse | undefined {
         : undefined
 }
 
+/** The HTTP status of a failed request, or null when no response came back. */
+export function getApiErrorStatus(error: unknown): number | null {
+    return axios.isAxiosError(error) ? (error.response?.status ?? null) : null
+}
+
+/** A request that never got a response: the server or network is down. */
+export function isNetworkError(error: unknown): boolean {
+    return axios.isAxiosError(error) && !error.response
+}
+
 function getFirstValidationMessage(
     errors: ApiErrorResponse['errors'],
 ): string | null {

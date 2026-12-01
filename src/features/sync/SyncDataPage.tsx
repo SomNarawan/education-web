@@ -7,12 +7,13 @@ import {
     Select,
     Space,
     Typography,
-    message,
 } from 'antd'
+import { toast } from '../../config/toast'
 import type { ColumnsType } from 'antd/es/table'
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import CustomTable from '../../components/custom/CustomTable'
+import { useAsyncData } from '../../hooks/useAsyncData'
 import { appColors } from '../../config/appColors'
 import {
     getAcademicCalendarSyncOutcome,
@@ -21,9 +22,8 @@ import {
     mapHistoryToRecords,
     mapSyncResult,
 } from './syncData'
-import { getSyncHistoryError } from './syncError'
+import { getSyncHistoryErrorMessage } from './syncError'
 import { createSyncResultColumns } from './syncResultColumns'
-import { useAuth } from '../../hooks/useAuth'
 import { getApiErrorMessage } from '../../utils/apiError'
 import { syncAcademicCalendars } from '../../services/academicCalendarService'
 import {
@@ -38,69 +38,47 @@ import {
     createAcademicYearOptions,
     createAcademicYearRange,
 } from '../../utils/academicYear'
+import { logError } from '../../utils/logger'
 
 const currentAcademicYear = new Date().getFullYear()
+const emptyHistoryRecords = mapHistoryToRecords([])
+
+async function fetchSyncRecords(): Promise<SyncTableRecord[]> {
+    return mapHistoryToRecords(await getSyncHistory())
+}
+
+function handleHistoryError(error: unknown) {
+    logError(error)
+    toast.error(getSyncHistoryErrorMessage(error))
+}
 const academicYearOptions = createAcademicYearOptions(
     createAcademicYearRange(currentAcademicYear, 9, 1),
 )
 
 export default function SyncData() {
-    const { clearSession } = useAuth()
     const navigate = useNavigate()
     const [syncingType, setSyncingType] =
         useState<SyncTableDataType | null>(null)
     const [resultRecord, setResultRecord] =
         useState<SyncTableRecord | null>(null)
-    const [records, setRecords] = useState<SyncTableRecord[]>(() =>
-        mapHistoryToRecords([]),
-    )
-    const [historyLoading, setHistoryLoading] = useState(true)
-    const [historyError, setHistoryError] = useState<string | null>(null)
+    const {
+        data: records,
+        setData: setRecords,
+        loading: historyLoading,
+        error: historyLoadError,
+        reload: loadSyncHistory,
+    } = useAsyncData(fetchSyncRecords, {
+        initialData: emptyHistoryRecords,
+        onError: handleHistoryError,
+    })
+    const historyError = historyLoadError
+        ? getSyncHistoryErrorMessage(historyLoadError)
+        : null
     const [selectedAcademicYears, setSelectedAcademicYears] = useState<number[]>(
         [currentAcademicYear],
     )
     const [academicYearValidationError, setAcademicYearValidationError] =
         useState(false)
-
-    const loadSyncHistory = useCallback(async (
-        showError = true,
-        clearRecordsOnError = true,
-    ) => {
-        setHistoryLoading(true)
-        setHistoryError(null)
-
-        try {
-            const history = await getSyncHistory()
-            const historyRecords = mapHistoryToRecords(history)
-            setRecords(historyRecords)
-            return historyRecords
-        } catch (error) {
-            console.error(error)
-            const requestError = getSyncHistoryError(error)
-            if (clearRecordsOnError) {
-                setRecords(mapHistoryToRecords([]))
-            }
-            setHistoryError(requestError.message)
-
-            if (showError) {
-                message.error(requestError.message)
-            }
-
-            if (requestError.unauthorized) {
-                clearSession()
-            }
-
-            return null
-        } finally {
-            setHistoryLoading(false)
-        }
-    }, [clearSession])
-
-    useEffect(() => {
-        // Initial API synchronization is intentionally triggered when the page mounts.
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        void loadSyncHistory()
-    }, [loadSyncHistory])
 
     const updateRecord = (
         dataType: SyncTableDataType,
@@ -121,7 +99,7 @@ export default function SyncData() {
             selectedAcademicYears.length === 0
         ) {
             setAcademicYearValidationError(true)
-            message.warning('กรุณาเลือกปีการศึกษาอย่างน้อย 1 ปี')
+            toast.warning('กรุณาเลือกปีการศึกษาอย่างน้อย 1 ปี')
             return
         }
 
@@ -143,7 +121,7 @@ export default function SyncData() {
             if (dataType === 'academic-calendar') {
                 const outcome = getAcademicCalendarSyncOutcome(result)
                 updateRecord(dataType, outcome.record)
-                message[outcome.notice.type](outcome.notice.message)
+                toast[outcome.notice.type](outcome.notice.message)
                 return
             }
 
@@ -155,23 +133,32 @@ export default function SyncData() {
                 result.status === 'partial_success'
             ) {
                 if (syncRecord.status === 'partial_success') {
-                    message.warning(
+                    toast.warning(
                         `Sync ข้อมูลสำเร็จบางส่วน · ข้าม ${result.skipped_count.toLocaleString()} รายการ (ดูรายละเอียดที่สาเหตุ)`,
                     )
                 } else if (result.skipped_count > 0) {
-                    message.warning(
+                    toast.warning(
                         `Sync ข้อมูลสำเร็จ · ข้าม ${result.skipped_count.toLocaleString()} รายการ (ดูรายละเอียดที่สาเหตุ)`,
                     )
                 } else {
-                    message.success('Sync ข้อมูลสำเร็จ')
+                    toast.success('Sync ข้อมูลสำเร็จ')
                 }
             } else {
-                message.error('Sync ข้อมูลไม่สำเร็จ')
+                toast.error('Sync ข้อมูลไม่สำเร็จ')
             }
         } catch (error) {
-            console.error(error)
+            logError(error)
             const requestErrorMessage = getApiErrorMessage(error)
-            const latestRecords = await loadSyncHistory(false, false)
+            // The server may have recorded why it failed; show that if so.
+            let latestRecords: SyncTableRecord[] | null = null
+
+            try {
+                latestRecords = await fetchSyncRecords()
+                setRecords(latestRecords)
+            } catch (historyError) {
+                logError(historyError)
+            }
+
             const failedRecord = latestRecords?.find(
                 (record) =>
                     record.key === dataType && record.status === 'failed',
@@ -183,7 +170,7 @@ export default function SyncData() {
                     resultMessage: requestErrorMessage,
                 })
             }
-            message.error(`Sync ข้อมูลไม่สำเร็จ: ${requestErrorMessage}`)
+            toast.error(`Sync ข้อมูลไม่สำเร็จ: ${requestErrorMessage}`)
         } finally {
             setSyncingType(null)
         }
@@ -293,7 +280,7 @@ export default function SyncData() {
                             <Button
                                 size="small"
                                 icon={<ReloadOutlined />}
-                                onClick={() => void loadSyncHistory()}
+                                onClick={loadSyncHistory}
                             >
                                 รีเฟรช
                             </Button>

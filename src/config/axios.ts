@@ -1,5 +1,10 @@
 import axios from 'axios'
-import { authProvider, clearStoredAuth, portalLoginUrl } from './auth'
+import {
+    authProvider,
+    authStorageKeys,
+    clearStoredAuth,
+    portalLoginUrl,
+} from './auth'
 
 const api = axios.create({
     baseURL: import.meta.env.VITE_API_URL,
@@ -10,7 +15,7 @@ const api = axios.create({
 })
 
 api.interceptors.request.use((config) => {
-    const token = localStorage.getItem('auth_token')
+    const token = localStorage.getItem(authStorageKeys.token)
 
     if (config.data instanceof FormData) {
         delete config.headers['Content-Type']
@@ -25,7 +30,7 @@ api.interceptors.request.use((config) => {
     // The role picked in the header menu. Switching roles keeps the same
     // token, so the API reads the active role from here (it accepts only a
     // role the user holds) and checks permissions against it.
-    const currentRole = localStorage.getItem('current_role')
+    const currentRole = localStorage.getItem(authStorageKeys.currentRole)
 
     if (token && currentRole) {
         config.headers['X-Current-Role'] = currentRole

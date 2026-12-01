@@ -13,8 +13,15 @@ export const portalLoginUrl: string =
 export const portalLogoutUrl: string =
     import.meta.env.VITE_PORTAL_LOGOUT_URL || portalLoginUrl
 
+// localStorage keys that hold the signed-in session.
+export const authStorageKeys = {
+    token: 'auth_token',
+    user: 'auth_user',
+    currentRole: 'current_role',
+} as const
+
 export function clearStoredAuth(): void {
-    localStorage.removeItem('auth_token')
-    localStorage.removeItem('auth_user')
-    localStorage.removeItem('current_role')
+    localStorage.removeItem(authStorageKeys.token)
+    localStorage.removeItem(authStorageKeys.user)
+    localStorage.removeItem(authStorageKeys.currentRole)
 }

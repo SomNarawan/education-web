@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import axios from 'axios'
 import { Button, Result, Spin } from 'antd'
 import { useAuth } from '../hooks/useAuth'
 import { portalLoginUrl } from '../config/auth'
 import { portalLogin } from '../services/authService'
-import type { ApiErrorResponse } from '../types/ApiResponse'
+import {
+    getApiErrorBody,
+    getApiErrorStatus,
+    isNetworkError,
+} from '../utils/apiError'
 import type { PortalLoginRole } from '../types/Auth'
+import { logError } from '../utils/logger'
 
 interface PortalTokens {
     exchangeToken: string
@@ -35,19 +39,14 @@ function readPortalTokens(): PortalTokens | null {
 }
 
 function toLoginError(err: unknown): PortalLoginError {
-    if (axios.isAxiosError<ApiErrorResponse>(err)) {
-        if (err.response) {
-            return {
-                status: err.response.status,
-                message:
-                    err.response.data?.message ?? 'เข้าสู่ระบบไม่สำเร็จ',
-            }
-        }
-
+    if (isNetworkError(err)) {
         return { status: null, message: 'ไม่สามารถเชื่อมต่อกับระบบได้' }
     }
 
-    return { status: null, message: 'เข้าสู่ระบบไม่สำเร็จ' }
+    return {
+        status: getApiErrorStatus(err),
+        message: getApiErrorBody(err)?.message ?? 'เข้าสู่ระบบไม่สำเร็จ',
+    }
 }
 
 // ENG Main sends staff here as /auth/portal/{admin|teacher}?exchangeToken=…&intranetToken=…
@@ -84,7 +83,7 @@ export default function PortalLogin() {
                 const error = toLoginError(err)
 
                 // The request carried the tokens: log the outcome only.
-                console.error('Portal login failed', error.status)
+                logError('Portal login failed', error.status)
                 setLoginError(error)
             })
     }, [role, tokens, loginWithToken, navigate])
