@@ -217,9 +217,12 @@ export default function AdvisorAssignmentPage() {
             <Card className="advisor-search-card" title="ค้นหา">
                 <div className="advisor-search-fields">
                     <label className="advisor-curriculum-field">
-                        <Text strong>หลักสูตร</Text>
+                        <Text strong>
+                            หลักสูตร <Text type="danger">*</Text>
+                        </Text>
                         <ListOfValueSelect
                             aria-label="หลักสูตร"
+                            aria-required
                             placeholder="เลือกหลักสูตร"
                             options={options.curriculums.map((curriculum) => ({
                                 label: curriculum.name_th,
@@ -234,9 +237,12 @@ export default function AdvisorAssignmentPage() {
                         />
                     </label>
                     <label>
-                        <Text strong>แผนการเรียน</Text>
+                        <Text strong>
+                            แผนการเรียน <Text type="danger">*</Text>
+                        </Text>
                         <ListOfValueSelect
                             aria-label="แผนการเรียน"
+                            aria-required
                             placeholder={
                                 selectedCurriculumId
                                     ? 'เลือกแผนการเรียน'
@@ -256,9 +262,12 @@ export default function AdvisorAssignmentPage() {
                         />
                     </label>
                     <label>
-                        <Text strong>อาจารย์ที่ปรึกษา</Text>
+                        <Text strong>
+                            อาจารย์ที่ปรึกษา <Text type="danger">*</Text>
+                        </Text>
                         <ListOfValueSelect
                             aria-label="อาจารย์ที่ปรึกษา"
+                            aria-required
                             placeholder={
                                 selectedCurriculumId
                                     ? 'เลือกอาจารย์ที่ปรึกษา'
