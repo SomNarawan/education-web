@@ -1,6 +1,8 @@
 import { ReloadOutlined } from '@ant-design/icons'
-import { Alert, Button, Card, Typography, message } from 'antd'
-import { useCallback, useEffect, useState } from 'react'
+import { Alert, Button, Card, Typography } from 'antd'
+import { toast } from '../../../config/toast'
+import { useCallback, useState } from 'react'
+import { useAsyncData } from '../../../hooks/useAsyncData'
 import StudentImportHistoryTable from './StudentImportHistoryTable'
 import StudentImportPicker from './StudentImportPicker'
 import {
@@ -14,38 +16,31 @@ import {
     getStudentImportHistory,
 } from '../../../services/studentImportService'
 import type { StudentImportHistory } from '../../../types/StudentImport'
+import { logError } from '../../../utils/logger'
+
+// API เรียงรายการล่าสุดมาก่อนอยู่แล้ว จึงคงลำดับตาม response
+async function fetchImportHistory(): Promise<StudentImportHistory[]> {
+    try {
+        return await getStudentImportHistory()
+    } catch (error) {
+        logError('Unable to load student import history', error)
+        const parsedError = await parseImportError(
+            error,
+            'โหลดประวัติการ Import นักศึกษาไม่สำเร็จ',
+        )
+        throw new Error(parsedError.message, { cause: error })
+    }
+}
 
 export default function StudentImport() {
-    const [history, setHistory] = useState<StudentImportHistory[]>([])
-    const [historyLoading, setHistoryLoading] = useState(true)
-    const [historyError, setHistoryError] = useState<string | null>(null)
+    const {
+        data: history,
+        loading: historyLoading,
+        error,
+        reload: loadHistory,
+    } = useAsyncData(fetchImportHistory, { initialData: [] })
+    const historyError = error instanceof Error ? error.message : null
     const [downloadingId, setDownloadingId] = useState<number | null>(null)
-
-    const loadHistory = useCallback(async () => {
-        try {
-            setHistoryLoading(true)
-            setHistoryError(null)
-            const importHistory = await getStudentImportHistory()
-
-            // API เรียงรายการล่าสุดมาก่อนอยู่แล้ว จึงคงลำดับตาม response
-            setHistory(importHistory)
-        } catch (error) {
-            console.error('Unable to load student import history', error)
-            const parsedError = await parseImportError(
-                error,
-                'โหลดประวัติการ Import นักศึกษาไม่สำเร็จ',
-            )
-            setHistoryError(parsedError.message)
-        } finally {
-            setHistoryLoading(false)
-        }
-    }, [])
-
-    useEffect(() => {
-        // Initial API loading is intentionally triggered when the page mounts.
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        void loadHistory()
-    }, [loadHistory])
 
     const handleDownload = useCallback(
         async (record: StudentImportHistory) => {
@@ -57,14 +52,14 @@ export default function StudentImport() {
                 setDownloadingId(record.id)
                 const result = await downloadStudentImportResult(record.id)
                 downloadBlob(result.blob, result.fileName)
-                message.success('ดาวน์โหลดไฟล์ผลลัพธ์สำเร็จ')
+                toast.success('ดาวน์โหลดไฟล์ผลลัพธ์สำเร็จ')
             } catch (error) {
-                console.error('Unable to download student import result', error)
+                logError('Unable to download student import result', error)
                 const parsedError = await parseImportError(
                     error,
                     'ดาวน์โหลดไฟล์ผลลัพธ์ไม่สำเร็จ',
                 )
-                message.error(
+                toast.error(
                     getImportResultDownloadErrorMessage(
                         parsedError.status,
                         parsedError.message,
@@ -104,7 +99,7 @@ export default function StudentImport() {
                     <Button
                         icon={<ReloadOutlined />}
                         loading={historyLoading}
-                        onClick={() => void loadHistory()}
+                        onClick={loadHistory}
                     >
                         รีเฟรช
                     </Button>
@@ -122,7 +117,7 @@ export default function StudentImport() {
                                 danger
                                 size="small"
                                 icon={<ReloadOutlined />}
-                                onClick={() => void loadHistory()}
+                                onClick={loadHistory}
                             >
                                 รีเฟรช
                             </Button>

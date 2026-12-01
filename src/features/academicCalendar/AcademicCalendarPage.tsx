@@ -43,7 +43,7 @@ export default function AcademicCalendarPage() {
         selectedDateEvents,
         loading,
         loadError,
-        loadCalendar,
+        retryLoad,
         selectAcademicYear,
         selectCurriculum,
         selectTerm,
@@ -76,7 +76,7 @@ export default function AcademicCalendarPage() {
                     action={
                         <Button
                             size="small"
-                            onClick={() => void loadCalendar(academicYear)}
+                            onClick={retryLoad}
                         >
                             ลองใหม่
                         </Button>

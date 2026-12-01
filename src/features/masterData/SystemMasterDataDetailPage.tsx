@@ -3,12 +3,13 @@ import {
     Alert,
     Button,
     Tag,
-    message,
 } from 'antd'
+import { toast } from '../../config/toast'
 import type { ColumnsType } from 'antd/es/table'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import CustomTable from '../../components/custom/CustomTable'
+import { useAsyncData } from '../../hooks/useAsyncData'
 import {
     getSyncedSystemDepartments,
     getSyncedSystemFaculties,
@@ -21,6 +22,7 @@ import type {
 } from '../../types/SyncData'
 import { getApiErrorMessage } from '../../utils/apiError'
 import { formatThaiDateTime } from '../../utils/dateFormat'
+import { logError } from '../../utils/logger'
 
 interface DetailRecord {
     id: number
@@ -204,36 +206,26 @@ async function loadDetailRecords(dataType: SyncDataType): Promise<DetailRecord[]
 export default function SystemMasterDataDetail() {
     const { dataType: dataTypeParam } = useParams()
     const navigate = useNavigate()
-    const [records, setRecords] = useState<DetailRecord[]>([])
-    const [loading, setLoading] = useState(true)
-    const [error, setError] = useState<string | null>(null)
-
     const dataType = isSyncDataType(dataTypeParam) ? dataTypeParam : null
 
-    const loadRecords = useCallback(async () => {
-        if (!dataType) return
-
-        setLoading(true)
-        setError(null)
-
-        try {
-            setRecords(await loadDetailRecords(dataType))
-        } catch (requestError) {
-            console.error(requestError)
-            const errorMessage = getApiErrorMessage(requestError)
-            setRecords([])
-            setError(errorMessage)
-            message.error('โหลดรายละเอียดข้อมูลไม่สำเร็จ')
-        } finally {
-            setLoading(false)
-        }
-    }, [dataType])
-
-    useEffect(() => {
-        // Loading is intentionally triggered when the selected data type changes.
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        void loadRecords()
-    }, [loadRecords])
+    const fetchRecords = useCallback(
+        async () => (dataType ? loadDetailRecords(dataType) : []),
+        [dataType],
+    )
+    const {
+        data: records,
+        loading,
+        error: loadError,
+        reload: loadRecords,
+    } = useAsyncData<DetailRecord[]>(fetchRecords, {
+        initialData: [],
+        enabled: dataType !== null,
+        onError: (requestError) => {
+            logError(requestError)
+            toast.error('โหลดรายละเอียดข้อมูลไม่สำเร็จ')
+        },
+    })
+    const error = loadError ? getApiErrorMessage(loadError) : null
 
     if (!dataType) {
         return <Navigate to="/sync" replace />
@@ -267,7 +259,7 @@ export default function SystemMasterDataDetail() {
                             <Button
                                 size="small"
                                 icon={<ReloadOutlined />}
-                                onClick={() => void loadRecords()}
+                                onClick={loadRecords}
                             >
                                 รีเฟรช
                             </Button>

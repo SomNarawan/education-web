@@ -318,9 +318,9 @@ export default function AdvisorDashboardPage() {
     return <div className="student-page advisor-dashboard">
         <div className="advisor-hero"><div><span className="advisor-eyebrow"><TeamOutlined /> สำหรับอาจารย์ที่ปรึกษา</span><h1>ภาพรวมนิสิตในที่ปรึกษา</h1>
             {summary?.teacher_full_name && <div className="advisor-teacher"><span />{summary.teacher_full_name}</div>}</div>
-            <Space wrap><Button icon={<ReloadOutlined />} loading={loading} onClick={() => void load()}>รีเฟรชข้อมูล</Button><Link className="advisor-primary-link" to="/students/advisor">รายชื่อนิสิต <ArrowRightOutlined /></Link></Space>
+            <Space wrap><Button icon={<ReloadOutlined />} loading={loading} onClick={load}>รีเฟรชข้อมูล</Button><Link className="advisor-primary-link" to="/students/advisor">รายชื่อนิสิต <ArrowRightOutlined /></Link></Space>
         </div>
-        {loadError && <Alert className="advisor-load-error" type="error" showIcon title={loadError} action={<Button size="small" onClick={() => void load()}>ลองใหม่</Button>} />}
+        {loadError && <Alert className="advisor-load-error" type="error" showIcon title={loadError} action={<Button size="small" onClick={load}>ลองใหม่</Button>} />}
         {loading ? <div className="advisor-loading" aria-label="กำลังโหลดภาพรวมนิสิต"><Skeleton active paragraph={{ rows: 8 }} /></div> : summary ? <SummaryContent summary={summary} /> : !loadError && <Card><Empty description="ไม่มีข้อมูล" /></Card>}
     </div>
 }

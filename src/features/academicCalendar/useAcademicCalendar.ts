@@ -1,5 +1,6 @@
 import dayjs, { type Dayjs } from 'dayjs'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { useAsyncData } from '../../hooks/useAsyncData'
 import { getAcademicCalendar } from '../../services/academicCalendarService'
 import type {
     AcademicCalendarData,
@@ -16,21 +17,44 @@ import {
     getMonthsInRange,
     mapAcademicCalendarEvents,
 } from './academicCalendar.utils'
+import { logError } from '../../utils/logger'
 
 const ACADEMIC_YEAR_OPTION_COUNT = 5
 const CURRENT_ACADEMIC_YEAR = dayjs().year()
 
+interface LoadedCalendar {
+    year: number
+    calendar: AcademicCalendarData | null
+}
+
+function logLoadError(error: unknown) {
+    logError('Unable to load academic calendar', error)
+}
+
 export function useAcademicCalendar() {
-    const [calendarData, setCalendarData] =
-        useState<AcademicCalendarData | null>(null)
-    const [academicYear, setAcademicYear] = useState(CURRENT_ACADEMIC_YEAR)
+    const [requestedYear, setRequestedYear] = useState(CURRENT_ACADEMIC_YEAR)
     const [curriculum, setCurriculum] =
         useState<AcademicCurriculumType>('thai')
     const [selectedTerm, setSelectedTerm] =
         useState<AcademicTermCode>('first')
     const [selectedDate, setSelectedDate] = useState<Dayjs | null>(null)
-    const [loading, setLoading] = useState(true)
-    const [loadError, setLoadError] = useState<string | null>(null)
+
+    const fetchCalendar = useCallback(
+        async (): Promise<LoadedCalendar> => ({
+            year: requestedYear,
+            calendar: await getAcademicCalendar(requestedYear),
+        }),
+        [requestedYear],
+    )
+    const { data, loading, error, reload } = useAsyncData(fetchCalendar, {
+        initialData: { year: CURRENT_ACADEMIC_YEAR, calendar: null },
+        keepPreviousData: true,
+        onError: logLoadError,
+    })
+    // The year shown stays on the last calendar that loaded.
+    const academicYear = data.year
+    const calendarData = data.calendar
+    const loadError = error ? 'โหลดข้อมูลปฏิทินการศึกษาไม่สำเร็จ' : null
 
     const academicYearOptions = useMemo(
         () => createAcademicYearOptions(
@@ -44,29 +68,6 @@ export function useAcademicCalendar() {
         ),
         [],
     )
-
-    const loadCalendar = useCallback(async (year: number) => {
-        setLoading(true)
-        setLoadError(null)
-
-        try {
-            const data = await getAcademicCalendar(year)
-            setCalendarData(data)
-            setAcademicYear(year)
-        } catch (error) {
-            console.error('Unable to load academic calendar', error)
-            setLoadError('โหลดข้อมูลปฏิทินการศึกษาไม่สำเร็จ')
-        } finally {
-            setLoading(false)
-        }
-    }, [])
-
-    useEffect(() => {
-        // Initial API load is intentionally triggered when the page mounts.
-        /* eslint-disable react-hooks/set-state-in-effect */
-        void loadCalendar(CURRENT_ACADEMIC_YEAR)
-        /* eslint-enable react-hooks/set-state-in-effect */
-    }, [loadCalendar])
 
     const curriculumOptions = useMemo(() => {
         const options = new Map<AcademicCurriculumType, string>()
@@ -108,8 +109,8 @@ export function useAcademicCalendar() {
 
     const selectAcademicYear = useCallback((year: number) => {
         setSelectedDate(null)
-        void loadCalendar(year)
-    }, [loadCalendar])
+        setRequestedYear(year)
+    }, [])
 
     const selectCurriculum = useCallback((value: AcademicCurriculumType) => {
         setCurriculum(value)
@@ -135,7 +136,7 @@ export function useAcademicCalendar() {
         selectedDateEvents,
         loading,
         loadError,
-        loadCalendar,
+        retryLoad: reload,
         selectAcademicYear,
         selectCurriculum,
         selectTerm,

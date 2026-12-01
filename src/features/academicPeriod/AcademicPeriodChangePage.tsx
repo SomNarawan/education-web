@@ -43,7 +43,7 @@ export default function AcademicPeriodChangePage() {
                     <Button
                         icon={<ReloadOutlined />}
                         loading={loading}
-                        onClick={() => void loadData()}
+                        onClick={loadData}
                     >
                         รีเฟรช
                     </Button>
@@ -57,7 +57,7 @@ export default function AcademicPeriodChangePage() {
                     message="โหลดข้อมูลไม่สำเร็จ"
                     description={error}
                     action={
-                        <Button size="small" onClick={() => void loadData()}>
+                        <Button size="small" onClick={loadData}>
                             ลองใหม่
                         </Button>
                     }
