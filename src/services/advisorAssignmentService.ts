@@ -8,11 +8,15 @@ import type { StudentListResponse } from '../types/StudentListResponse'
 
 export async function getStudyingStudentsWithoutAdvisor(
     studyPlanId: number,
+    studentStatusId: number,
 ): Promise<AdvisorAssignmentStudent[]> {
     const response = await api.get<ApiResponse<AdvisorAssignmentStudent[]>>(
         '/students/studying/without-advisor',
         {
-            params: { study_plan_id: studyPlanId },
+            params: {
+                study_plan_id: studyPlanId,
+                student_status_id: studentStatusId,
+            },
         },
     )
 
@@ -22,6 +26,7 @@ export async function getStudyingStudentsWithoutAdvisor(
 export async function getStudyingStudentsBySystemTeacher(
     teacherId: string,
     studyPlanId: number,
+    studentStatusId: number,
 ): Promise<StudentListResponse[]> {
     const response = await api.get<ApiResponse<StudentListResponse[]>>(
         '/students/studying',
@@ -29,6 +34,7 @@ export async function getStudyingStudentsBySystemTeacher(
             params: {
                 teacher_id: teacherId,
                 study_plan_id: studyPlanId,
+                student_status_id: studentStatusId,
             },
         },
     )

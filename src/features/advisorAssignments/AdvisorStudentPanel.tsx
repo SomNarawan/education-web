@@ -28,8 +28,11 @@ interface AdvisorStudentPanelProps {
     searchDisabled?: boolean
     selectedIds: number[]
     loading: boolean
-    /** Rows can be dragged and selected only once a teacher is chosen. */
-    teacherSelected: boolean
+    /**
+     * The search filter still to choose, shown in place of the rows; rows
+     * can be dragged only once every filter is chosen.
+     */
+    missingFilter: string | null
     onSearchTextChange: (value: string) => void
     onSelectedIdsChange: (ids: number[]) => void
     onRowDragStart: (event: DragEvent<HTMLElement>, studentId: number) => void
@@ -45,7 +48,7 @@ export default function AdvisorStudentPanel({
     searchDisabled,
     selectedIds,
     loading,
-    teacherSelected,
+    missingFilter,
     onSearchTextChange,
     onSelectedIdsChange,
     onRowDragStart,
@@ -82,9 +85,7 @@ export default function AdvisorStudentPanel({
                     size="small"
                     scroll={{ x: 440, y: 585 }}
                     locale={{
-                        emptyText: teacherSelected
-                            ? 'ไม่พบข้อมูลนิสิต'
-                            : 'กรุณาเลือกอาจารย์ที่ปรึกษา',
+                        emptyText: missingFilter ?? 'ไม่พบข้อมูลนิสิต',
                     }}
                     pagination={{
                         pageSize: 15,
@@ -99,7 +100,7 @@ export default function AdvisorStudentPanel({
                             onSelectedIdsChange(keys.map(Number)),
                     }}
                     onRow={(student) => ({
-                        draggable: teacherSelected,
+                        draggable: missingFilter === null,
                         onDragStart: (event) =>
                             onRowDragStart(event, student.id),
                         onDragEnd: onRowDragEnd,

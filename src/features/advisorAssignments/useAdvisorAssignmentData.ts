@@ -8,6 +8,7 @@ import {
 import {
     getCurriculumPersonnel,
     getCurriculums,
+    getStudentStatuses,
 } from '../../services/listOfValueService'
 import { getStudyPlans } from '../../services/masterDataService'
 import type { Curriculum, SelectOption, StudyPlan } from '../../types/MasterData'
@@ -31,7 +32,10 @@ const CURRICULUMS_ERROR = 'โหลดข้อมูลหลักสูต�
 const STUDY_PLANS_ERROR = 'โหลดข้อมูลแผนการเรียนไม่สำเร็จ'
 const TEACHERS_ERROR = 'โหลดข้อมูลอาจารย์ไม่สำเร็จ'
 
+const STUDENT_STATUSES_ERROR = 'โหลดข้อมูลสถานภาพนิสิตไม่สำเร็จ'
+
 const handleCurriculumsError = reportError(CURRICULUMS_ERROR)
+const handleStudentStatusesError = reportError(STUDENT_STATUSES_ERROR)
 const handleStudyPlansError = reportError(STUDY_PLANS_ERROR)
 const handleTeachersError = reportError(TEACHERS_ERROR)
 const handleStudentsError = reportError('โหลดรายชื่อนิสิตไม่สำเร็จ')
@@ -41,6 +45,10 @@ export function useAdvisorAssignmentOptions(curriculumId?: number) {
     const curriculums = useAsyncData<Curriculum[]>(getCurriculums, {
         initialData: [],
         onError: handleCurriculumsError,
+    })
+    const studentStatuses = useAsyncData(getStudentStatuses, {
+        initialData: [],
+        onError: handleStudentStatusesError,
     })
 
     const fetchStudyPlans = useCallback(
@@ -72,6 +80,11 @@ export function useAdvisorAssignmentOptions(curriculumId?: number) {
         curriculums: curriculums.data,
         loadingCurriculums: curriculums.loading,
         curriculumsError: curriculums.error ? CURRICULUMS_ERROR : null,
+        studentStatuses: studentStatuses.data,
+        loadingStudentStatuses: studentStatuses.loading,
+        studentStatusesError: studentStatuses.error
+            ? STUDENT_STATUSES_ERROR
+            : null,
         studyPlans: studyPlans.data,
         loadingStudyPlans: studyPlans.loading,
         studyPlansError: studyPlans.error ? STUDY_PLANS_ERROR : null,
@@ -88,13 +101,20 @@ export function useAdvisorAssignmentOptions(curriculumId?: number) {
 export function useAdvisorStudentLists(
     studyPlanId?: number,
     teacherId?: string,
+    studentStatusId?: number,
 ) {
     const fetchLists = useCallback(async (): Promise<AdvisorStudentLists> => {
-        if (!studyPlanId || !teacherId) return emptyStudentLists
+        if (!studyPlanId || !teacherId || !studentStatusId) {
+            return emptyStudentLists
+        }
 
         const [unassigned, assigned] = await Promise.all([
-            getStudyingStudentsWithoutAdvisor(studyPlanId),
-            getStudyingStudentsBySystemTeacher(teacherId, studyPlanId),
+            getStudyingStudentsWithoutAdvisor(studyPlanId, studentStatusId),
+            getStudyingStudentsBySystemTeacher(
+                teacherId,
+                studyPlanId,
+                studentStatusId,
+            ),
         ])
 
         return {
@@ -102,11 +122,11 @@ export function useAdvisorStudentLists(
             assigned: sortStudents(assigned),
             initialAssignedIds: getValidStudentIds(assigned),
         }
-    }, [studyPlanId, teacherId])
+    }, [studyPlanId, teacherId, studentStatusId])
 
     const { data, setData, loading, reload } = useAsyncData(fetchLists, {
         initialData: emptyStudentLists,
-        enabled: Boolean(studyPlanId && teacherId),
+        enabled: Boolean(studyPlanId && teacherId && studentStatusId),
         onError: handleStudentsError,
     })
 

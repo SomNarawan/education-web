@@ -1417,9 +1417,9 @@ button.academic-calendar-day:focus-visible,
 
 .advisor-search-fields {
     display: grid;
-    grid-template-columns: repeat(3, minmax(220px, 1fr)) auto;
+    grid-template-columns: repeat(4, minmax(200px, 1fr)) auto;
     gap: 18px;
-    max-width: 1200px;
+    max-width: 1400px;
 }
 
 .advisor-search-fields label {

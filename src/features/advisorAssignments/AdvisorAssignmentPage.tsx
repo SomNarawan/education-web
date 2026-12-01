@@ -42,6 +42,9 @@ export default function AdvisorAssignmentPage() {
     const [selectedTeacherId, setSelectedTeacherId] = useState<
         string | undefined
     >()
+    const [selectedStudentStatusId, setSelectedStudentStatusId] = useState<
+        number | undefined
+    >()
     const [selectedUnassignedIds, setSelectedUnassignedIds] = useState<
         number[]
     >([])
@@ -54,12 +57,19 @@ export default function AdvisorAssignmentPage() {
     const [dragPayload, setDragPayload] = useState<DragPayload | null>(null)
 
     const options = useAdvisorAssignmentOptions(selectedCurriculumId)
+
+    const studentStatusId = selectedStudentStatusId
+
     const {
         lists,
         setLists,
         loading: loadingStudents,
         reload: reloadStudents,
-    } = useAdvisorStudentLists(selectedStudyPlanId, selectedTeacherId)
+    } = useAdvisorStudentLists(
+        selectedStudyPlanId,
+        selectedTeacherId,
+        studentStatusId,
+    )
     const unassignedStudents = lists.unassigned
     const assignedStudents = lists.assigned
 
@@ -154,8 +164,14 @@ export default function AdvisorAssignmentPage() {
         resetListControls()
     }
 
+    const handleStudentStatusChange = (studentStatusId: number) => {
+        setSelectedStudentStatusId(studentStatusId)
+        resetListControls()
+    }
+
     const handleClearSearch = () => {
         handleCurriculumChange(undefined)
+        setSelectedStudentStatusId(undefined)
         setDragPayload(null)
     }
 
@@ -203,7 +219,13 @@ export default function AdvisorAssignmentPage() {
         }
     }
 
-    const teacherSelected = Boolean(selectedTeacherId)
+    // The lists load only once every search filter is chosen.
+    let missingFilter: string | null = null
+    if (!selectedCurriculumId) missingFilter = 'กรุณาเลือกหลักสูตร'
+    else if (!selectedStudyPlanId) missingFilter = 'กรุณาเลือกแผนการเรียน'
+    else if (!selectedTeacherId) missingFilter = 'กรุณาเลือกอาจารย์ที่ปรึกษา'
+    else if (!studentStatusId) missingFilter = 'กรุณาเลือกสถานภาพนิสิต'
+    const filtersReady = missingFilter === null
 
     return (
         <div className="student-page advisor-assignment-page">
@@ -283,6 +305,26 @@ export default function AdvisorAssignmentPage() {
                             onChange={handleTeacherChange}
                         />
                     </label>
+                    <label>
+                        <Text strong>
+                            สถานภาพนิสิต <Text type="danger">*</Text>
+                        </Text>
+                        <ListOfValueSelect
+                            aria-label="สถานภาพนิสิต"
+                            aria-required
+                            placeholder="เลือกสถานภาพนิสิต"
+                            options={options.studentStatuses.map((status) => ({
+                                label: status.name_th,
+                                value: status.id,
+                            }))}
+                            value={studentStatusId}
+                            loading={options.loadingStudentStatuses}
+                            error={options.studentStatusesError}
+                            showSearch
+                            optionFilterProp="label"
+                            onChange={handleStudentStatusChange}
+                        />
+                    </label>
                     <div className="advisor-search-actions">
                         <Button
                             icon={<ClearOutlined />}
@@ -305,12 +347,14 @@ export default function AdvisorAssignmentPage() {
                 <div className="advisor-transfer-layout">
                     <AdvisorStudentPanel
                         title="นิสิตที่ยังไม่มีอาจารย์ที่ปรึกษา"
-                        summary={`พบ ${unassignedStudents.length} คน`}
+                        summary={
+                            missingFilter ?? `พบ ${unassignedStudents.length} คน`
+                        }
                         students={filteredUnassignedStudents}
                         searchText={unassignedSearchText}
                         selectedIds={selectedUnassignedIds}
                         loading={loadingStudents}
-                        teacherSelected={teacherSelected}
+                        missingFilter={missingFilter}
                         onSearchTextChange={setUnassignedSearchText}
                         onSelectedIdsChange={setSelectedUnassignedIds}
                         onRowDragStart={(event, studentId) =>
@@ -328,7 +372,7 @@ export default function AdvisorAssignmentPage() {
                             type="primary"
                             icon={<ArrowRightOutlined />}
                             disabled={
-                                !teacherSelected ||
+                                !filtersReady ||
                                 selectedUnassignedIds.length === 0
                             }
                             onClick={() =>
@@ -343,7 +387,7 @@ export default function AdvisorAssignmentPage() {
                         <Button
                             icon={<DoubleRightOutlined />}
                             disabled={
-                                !teacherSelected ||
+                                !filtersReady ||
                                 unassignedStudents.length === 0
                             }
                             onClick={() =>
@@ -358,7 +402,7 @@ export default function AdvisorAssignmentPage() {
                         <Button
                             icon={<ArrowLeftOutlined />}
                             disabled={
-                                !teacherSelected ||
+                                !filtersReady ||
                                 selectedAssignedIds.length === 0
                             }
                             onClick={() =>
@@ -370,7 +414,7 @@ export default function AdvisorAssignmentPage() {
                         <Button
                             icon={<DoubleLeftOutlined />}
                             disabled={
-                                !teacherSelected ||
+                                !filtersReady ||
                                 assignedStudents.length === 0
                             }
                             onClick={() =>
@@ -387,16 +431,14 @@ export default function AdvisorAssignmentPage() {
                     <AdvisorStudentPanel
                         title="นิสิตในที่ปรึกษา"
                         summary={
-                            teacherSelected
-                                ? `พบ ${assignedStudents.length} คน`
-                                : 'กรุณาเลือกอาจารย์ที่ปรึกษา'
+                            missingFilter ?? `พบ ${assignedStudents.length} คน`
                         }
                         students={filteredAssignedStudents}
                         searchText={assignedSearchText}
-                        searchDisabled={!teacherSelected}
+                        searchDisabled={!filtersReady}
                         selectedIds={selectedAssignedIds}
                         loading={loadingStudents}
-                        teacherSelected={teacherSelected}
+                        missingFilter={missingFilter}
                         onSearchTextChange={setAssignedSearchText}
                         onSelectedIdsChange={setSelectedAssignedIds}
                         onRowDragStart={(event, studentId) =>
@@ -414,7 +456,7 @@ export default function AdvisorAssignmentPage() {
                         icon={<SaveOutlined />}
                         loading={saving}
                         disabled={
-                            !teacherSelected ||
+                            !filtersReady ||
                             !hasAssignmentChanges ||
                             loadingStudents
                         }
