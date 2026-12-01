@@ -1,54 +1,30 @@
-import { EditOutlined, EyeOutlined, PlusOutlined } from '@ant-design/icons'
-import {
-    Button,
-    Descriptions,
-    Form,
-    Input,
-    InputNumber,
-    Modal,
-    Space,
-    Switch,
-    Tag,
-    message,
-} from 'antd'
-import type { ColumnsType } from 'antd/es/table'
-import { useCallback, useEffect, useState } from 'react'
+import { PlusOutlined } from '@ant-design/icons'
+import { Button, Form } from 'antd'
+import { toast } from '../../config/toast'
+import { useEffect, useState } from 'react'
 import CustomTable from '../../components/custom/CustomTable'
 import { showConfirmModal } from '../../components/custom/confirmModalHelpers'
-import { renderRequiredFormMark } from '../../components/custom/RequiredFormMark'
-import { appColors } from '../../config/appColors'
 import {
     createHighSchool,
     getHighSchool,
-    getHighSchools,
     updateHighSchool,
-    updateHighSchoolStatus,
 } from '../../services/masterDataService'
-import { useAddressMasterData } from '../../hooks/useAddressMasterData'
 import type {
     HighSchool,
     HighSchoolListItem,
     HighSchoolPayload,
 } from '../../types/MasterData'
+import { useAddressMasterData } from '../../hooks/useAddressMasterData'
 import { getApiErrorBody } from '../../utils/apiError'
-import { formatThaiDateTime } from '../../utils/dateFormat'
-import SchoolLocationMap from './SchoolLocationMap'
-import ListOfValueSelect from '../../components/custom/ListOfValueSelect'
-import { toListOfValueOptions } from '../../utils/listOfValue'
-
-interface HighSchoolFormValues {
-    school_name: string
-    province_id?: number
-    district_id?: number
-    subdistrict_id: number
-    latitude: number
-    longitude: number
-}
-
-interface EditState {
-    mode: 'create' | 'edit'
-    school?: HighSchool
-}
+import { logError } from '../../utils/logger'
+import type {
+    HighSchoolEditState,
+    HighSchoolFormValues,
+} from './highSchool.types'
+import { createHighSchoolColumns } from './highSchoolColumns'
+import HighSchoolDetailModal from './HighSchoolDetailModal'
+import HighSchoolFormModal from './HighSchoolFormModal'
+import { useHighSchools } from './useHighSchools'
 
 const highSchoolFormFields = new Set<keyof HighSchoolFormValues>([
     'school_name',
@@ -65,85 +41,57 @@ function isHighSchoolFormField(
 
 export default function HighSchoolManagementPage() {
     const [form] = Form.useForm<HighSchoolFormValues>()
-    const latitude = Form.useWatch('latitude', form)
-    const longitude = Form.useWatch('longitude', form)
-    const provinceId = Form.useWatch('province_id', form)
-    const districtId = Form.useWatch('district_id', form)
-    const [schools, setSchools] = useState<HighSchoolListItem[]>([])
-    const [loading, setLoading] = useState(true)
+    const {
+        schools,
+        loading,
+        updatingStatusId,
+        replaceSchool,
+        addSchool,
+        toggleStatus,
+    } = useHighSchools()
     const [saving, setSaving] = useState(false)
-    const [updatingStatusId, setUpdatingStatusId] = useState<number | null>(null)
     const [loadingViewId, setLoadingViewId] = useState<number | null>(null)
     const [loadingEditId, setLoadingEditId] = useState<number | null>(null)
-    const [editState, setEditState] = useState<EditState | null>(null)
+    const [editState, setEditState] = useState<HighSchoolEditState | null>(
+        null,
+    )
     const [viewingSchool, setViewingSchool] = useState<HighSchool | null>(null)
-    const {
-        provinces,
-        districtsByProvince,
-        subdistrictsByDistrict,
-        loadingDistrictsByProvince,
-        loadingSubdistrictsByDistrict,
-        loadingProvinces,
-        provincesError,
-        districtErrorsByProvince,
-        subdistrictErrorsByDistrict,
-        loadProvinces,
-        loadDistricts,
-        loadSubdistricts,
-    } = useAddressMasterData()
-    const districts = provinceId
-        ? (districtsByProvince[provinceId] ?? [])
-        : []
-    const subdistricts = districtId
-        ? (subdistrictsByDistrict[districtId] ?? [])
-        : []
-    const loadingDistricts = provinceId
-        ? (loadingDistrictsByProvince[provinceId] ?? false)
-        : false
-    const loadingSubdistricts = districtId
-        ? (loadingSubdistrictsByDistrict[districtId] ?? false)
-        : false
-    const districtsError = provinceId
-        ? (districtErrorsByProvince[provinceId] ?? null)
-        : null
-    const subdistrictsError = districtId
-        ? (subdistrictErrorsByDistrict[districtId] ?? null)
-        : null
+    const [openingCreate, setOpeningCreate] = useState(false)
+    const { loadProvinces, loadDistricts, loadSubdistricts } =
+        useAddressMasterData()
 
-    const loadSchools = useCallback(async () => {
-        setLoading(true)
-
-        try {
-            const [schoolData] = await Promise.all([
-                getHighSchools(),
-                loadProvinces(),
-            ])
-            setSchools(schoolData)
-        } catch (error) {
-            console.error('Unable to load high schools', error)
-            message.error('ไม่สามารถโหลดข้อมูลโรงเรียนได้')
-        } finally {
-            setLoading(false)
-        }
+    // Load the provinces with the page so the form is ready when opened.
+    useEffect(() => {
+        loadProvinces().catch((error: unknown) => {
+            logError('Unable to load provinces', error)
+        })
     }, [loadProvinces])
 
-    useEffect(() => {
-        // Initial API synchronization is intentionally triggered when the page mounts.
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        void loadSchools()
-    }, [loadSchools])
+    async function handleOpenCreate() {
+        setOpeningCreate(true)
 
-    function handleOpenCreate() {
+        // Already loaded with the page; this waits only if still in flight.
+        // A failure shows in the province select.
+        await loadProvinces().catch(() => undefined)
+
+        setOpeningCreate(false)
         form.resetFields()
         setEditState({ mode: 'create' })
     }
 
-    function replaceSchool(updatedSchool: HighSchoolListItem) {
-        setSchools((current) =>
-            current.map((school) =>
-                school.id === updatedSchool.id ? updatedSchool : school,
-            ),
-        )
+    /** Loads the school's district and subdistrict options for the form. */
+    async function loadSchoolAddressOptions(school: HighSchool) {
+        const results = await Promise.allSettled([
+            loadProvinces(),
+            school.province_id ? loadDistricts(school.province_id) : null,
+            school.district_id ? loadSubdistricts(school.district_id) : null,
+        ])
+
+        for (const result of results) {
+            if (result.status === 'rejected') {
+                logError('Unable to load high school address options', result.reason)
+            }
+        }
     }
 
     function openEditForm(school: HighSchool) {
@@ -156,14 +104,6 @@ export default function HighSchoolManagementPage() {
             longitude: Number(school.longitude),
         })
         setEditState({ mode: 'edit', school })
-
-        if (school.province_id) {
-            void loadDistrictOptions(school.province_id)
-        }
-
-        if (school.district_id) {
-            void loadSubdistrictOptions(school.district_id)
-        }
     }
 
     async function handleOpenView(school: HighSchoolListItem) {
@@ -174,9 +114,11 @@ export default function HighSchoolManagementPage() {
             replaceSchool(detail)
             setViewingSchool(detail)
         } catch (error) {
-            console.error('Unable to load high school detail', error)
-
-            message.error(getApiErrorBody(error)?.message ?? 'ไม่สามารถโหลดรายละเอียดโรงเรียนได้')
+            logError('Unable to load high school detail', error)
+            toast.error(
+                getApiErrorBody(error)?.message ??
+                    'ไม่สามารถโหลดรายละเอียดโรงเรียนได้',
+            )
         } finally {
             setLoadingViewId(null)
         }
@@ -187,69 +129,36 @@ export default function HighSchoolManagementPage() {
 
         try {
             const detail = await getHighSchool(school.id)
+            await loadSchoolAddressOptions(detail)
             replaceSchool(detail)
             openEditForm(detail)
         } catch (error) {
-            console.error('Unable to load high school for editing', error)
-
-            message.error(getApiErrorBody(error)?.message ?? 'ไม่สามารถโหลดข้อมูลโรงเรียนได้')
+            logError('Unable to load high school for editing', error)
+            toast.error(
+                getApiErrorBody(error)?.message ??
+                    'ไม่สามารถโหลดข้อมูลโรงเรียนได้',
+            )
         } finally {
             setLoadingEditId(null)
         }
     }
 
-    async function loadDistrictOptions(nextProvinceId: number) {
-        try {
-            await loadDistricts(nextProvinceId)
-        } catch (error) {
-            console.error('Unable to load districts', error)
-            message.error('ไม่สามารถโหลดข้อมูลอำเภอได้')
-        }
-    }
-
-    async function loadSubdistrictOptions(nextDistrictId: number) {
-        try {
-            await loadSubdistricts(nextDistrictId)
-        } catch (error) {
-            console.error('Unable to load subdistricts', error)
-            message.error('ไม่สามารถโหลดข้อมูลตำบลได้')
-        }
-    }
-
-    async function handleProvinceChange(nextProvinceId?: number) {
-        form.setFieldsValue({
-            district_id: undefined,
-            subdistrict_id: undefined,
-        })
-
-        if (!nextProvinceId) return
-
-        await loadDistrictOptions(nextProvinceId)
-    }
-
-    async function handleDistrictChange(nextDistrictId?: number) {
-        form.setFieldValue('subdistrict_id', undefined)
-
-        if (!nextDistrictId) return
-
-        await loadSubdistrictOptions(nextDistrictId)
-    }
-
-    function applyServerValidationErrors(errors: Record<string, string | string[]>) {
+    function applyServerValidationErrors(
+        errors: Record<string, string | string[]>,
+    ) {
         form.setFields(
-            Object.entries(errors)
-                .flatMap(([field, fieldErrors]) =>
-                    isHighSchoolFormField(field)
-                        ? [
-                              {
-                                  name: field,
-                                  errors: Array.isArray(fieldErrors)
-                                      ? fieldErrors
-                                      : [fieldErrors],
-                              },
-                          ]
-                        : [],
-                ),
+            Object.entries(errors).flatMap(([field, fieldErrors]) =>
+                isHighSchoolFormField(field)
+                    ? [
+                          {
+                              name: field,
+                              errors: Array.isArray(fieldErrors)
+                                  ? fieldErrors
+                                  : [fieldErrors],
+                          },
+                      ]
+                    : [],
+            ),
         )
     }
 
@@ -265,28 +174,19 @@ export default function HighSchoolManagementPage() {
 
         try {
             if (editState?.mode === 'edit' && editState.school) {
-                const updatedSchool = await updateHighSchool(
-                    editState.school.id,
-                    payload,
+                replaceSchool(
+                    await updateHighSchool(editState.school.id, payload),
                 )
-                setSchools((current) =>
-                    current.map((school) =>
-                        school.id === updatedSchool.id
-                            ? updatedSchool
-                            : school,
-                    ),
-                )
-                message.success('แก้ไขโรงเรียนเรียบร้อยแล้ว')
+                toast.success('แก้ไขโรงเรียนเรียบร้อยแล้ว')
             } else {
-                const createdSchool = await createHighSchool(payload)
-                setSchools((current) => [...current, createdSchool])
-                message.success('เพิ่มโรงเรียนเรียบร้อยแล้ว')
+                addSchool(await createHighSchool(payload))
+                toast.success('เพิ่มโรงเรียนเรียบร้อยแล้ว')
             }
 
             setEditState(null)
             form.resetFields()
         } catch (error) {
-            console.error('Unable to save high school', error)
+            logError('Unable to save high school', error)
 
             const response = getApiErrorBody(error)
 
@@ -294,36 +194,9 @@ export default function HighSchoolManagementPage() {
                 applyServerValidationErrors(response.errors)
             }
 
-            message.error(response?.message ?? 'ไม่สามารถบันทึกโรงเรียนได้')
+            toast.error(response?.message ?? 'ไม่สามารถบันทึกโรงเรียนได้')
         } finally {
             setSaving(false)
-        }
-    }
-
-    async function handleStatusChange(school: HighSchoolListItem) {
-        const nextStatus =
-            school.status === 'active' ? 'inactive' : 'active'
-        setUpdatingStatusId(school.id)
-
-        try {
-            const updatedSchool = await updateHighSchoolStatus(
-                school.id,
-                nextStatus,
-            )
-            setSchools((current) =>
-                current.map((item) =>
-                    item.id === updatedSchool.id ? updatedSchool : item,
-                ),
-            )
-            message.success(
-                `${nextStatus === 'active' ? 'เปิด' : 'ปิด'}ใช้งานโรงเรียนเรียบร้อยแล้ว`,
-            )
-        } catch (error) {
-            console.error('Unable to update high school status', error)
-
-            message.error(getApiErrorBody(error)?.message ?? 'ไม่สามารถเปลี่ยนสถานะโรงเรียนได้')
-        } finally {
-            setUpdatingStatusId(null)
         }
     }
 
@@ -337,132 +210,18 @@ export default function HighSchoolManagementPage() {
             okText: 'ยืนยัน',
             okButtonProps:
                 school.status === 'active' ? { danger: true } : undefined,
-            onOk: () => handleStatusChange(school),
+            onOk: () => toggleStatus(school),
         })
     }
 
-    function getSchoolAddress(school: HighSchool) {
-        if (
-            !school.subdistrict_name ||
-            !school.district_name ||
-            !school.province_name
-        ) {
-            return '-'
-        }
-
-        return `${school.subdistrict_name} ${school.district_name} ${school.province_name}`
-    }
-
-    const columns: ColumnsType<HighSchoolListItem> = [
-        {
-            title: 'ชื่อโรงเรียน',
-            dataIndex: 'school_name',
-            key: 'school_name',
-            width: 260,
-            ellipsis: true,
-        },
-        {
-            title: 'สร้างโดย',
-            dataIndex: 'created_by',
-            key: 'created_by',
-            width: 140,
-            ellipsis: true,
-        },
-        {
-            title: 'วันที่สร้าง',
-            dataIndex: 'created_at',
-            key: 'created_at',
-            width: 175,
-            render: formatThaiDateTime,
-        },
-        {
-            title: 'แก้ไขโดย',
-            dataIndex: 'updated_by',
-            key: 'updated_by',
-            width: 140,
-            ellipsis: true,
-        },
-        {
-            title: 'วันที่แก้ไข',
-            dataIndex: 'updated_at',
-            key: 'updated_at',
-            width: 175,
-            render: formatThaiDateTime,
-        },
-        {
-            title: 'สถานะ',
-            dataIndex: 'status',
-            key: 'status',
-            width: 130,
-            align: 'center',
-            filters: [
-                { text: 'ใช้งาน', value: 'active' },
-                { text: 'ไม่ใช้งาน', value: 'inactive' },
-            ],
-            onFilter: (value, record) => record.status === value,
-            render: (status: HighSchoolListItem['status'], school) => {
-                const isUpdating = updatingStatusId === school.id
-                const nextStatusLabel =
-                    status === 'active' ? 'ปิดใช้งาน' : 'เปิดใช้งาน'
-
-                return (
-                    <Switch
-                        checked={status === 'active'}
-                        checkedChildren="ใช้งาน"
-                        unCheckedChildren="ไม่ใช้งาน"
-                        loading={isUpdating}
-                        disabled={updatingStatusId !== null && !isUpdating}
-                        aria-label={`${nextStatusLabel}${school.school_name}`}
-                        style={
-                            status === 'active'
-                                ? { backgroundColor: appColors.success }
-                                : undefined
-                        }
-                        onChange={() => showStatusChangeConfirm(school)}
-                    />
-                )
-            },
-        },
-        {
-            title: 'การจัดการ',
-            key: 'actions',
-            width: 120,
-            align: 'center',
-            fixed: 'right',
-            render: (_, school) => (
-                <Space>
-                    <Button
-                        icon={<EyeOutlined />}
-                        aria-label={`ดูรายละเอียด${school.school_name}`}
-                        loading={loadingViewId === school.id}
-                        disabled={
-                            loadingEditId !== null ||
-                            updatingStatusId !== null
-                        }
-                        style={{
-                            borderColor: appColors.info,
-                            color: appColors.info,
-                        }}
-                        onClick={() => void handleOpenView(school)}
-                    />
-                    <Button
-                        icon={<EditOutlined />}
-                        aria-label={`แก้ไข${school.school_name}`}
-                        loading={loadingEditId === school.id}
-                        style={{
-                            borderColor: appColors.warning,
-                            color: appColors.warning,
-                        }}
-                        disabled={
-                            loadingViewId !== null ||
-                            updatingStatusId !== null
-                        }
-                        onClick={() => void handleOpenEdit(school)}
-                    />
-                </Space>
-            ),
-        },
-    ]
+    const columns = createHighSchoolColumns({
+        updatingStatusId,
+        loadingViewId,
+        loadingEditId,
+        onToggleStatus: showStatusChangeConfirm,
+        onView: (school) => void handleOpenView(school),
+        onEdit: (school) => void handleOpenEdit(school),
+    })
 
     return (
         <div className="student-page master-data-page">
@@ -476,7 +235,8 @@ export default function HighSchoolManagementPage() {
                     size="large"
                     icon={<PlusOutlined />}
                     disabled={loading}
-                    onClick={handleOpenCreate}
+                    loading={openingCreate}
+                    onClick={() => void handleOpenCreate()}
                 >
                     เพิ่มโรงเรียนมัธยมปลาย
                 </Button>
@@ -502,304 +262,18 @@ export default function HighSchoolManagementPage() {
                 />
             </div>
 
-            <Modal
-                title="รายละเอียดโรงเรียนมัธยมปลาย"
-                open={Boolean(viewingSchool)}
-                width={760}
-                footer={
-                    <Button onClick={() => setViewingSchool(null)}>ปิด</Button>
-                }
-                onCancel={() => setViewingSchool(null)}
-            >
-                {viewingSchool && (
-                    <>
-                        <Descriptions
-                            bordered
-                            size="small"
-                            column={1}
-                            items={[
-                                {
-                                    key: 'school_name',
-                                    label: 'ชื่อโรงเรียน',
-                                    children: viewingSchool.school_name,
-                                },
-                                {
-                                    key: 'address',
-                                    label: 'ที่อยู่',
-                                    children: getSchoolAddress(viewingSchool),
-                                },
-                                {
-                                    key: 'latitude',
-                                    label: 'ละติจูด',
-                                    children: viewingSchool.latitude,
-                                },
-                                {
-                                    key: 'longitude',
-                                    label: 'ลองจิจูด',
-                                    children: viewingSchool.longitude,
-                                },
-                                {
-                                    key: 'status',
-                                    label: 'สถานะ',
-                                    children: (
-                                        <Tag
-                                            color={
-                                                viewingSchool.status ===
-                                                'active'
-                                                    ? 'success'
-                                                    : undefined
-                                            }
-                                        >
-                                            {viewingSchool.status === 'active'
-                                                ? 'ใช้งาน'
-                                                : 'ไม่ใช้งาน'}
-                                        </Tag>
-                                    ),
-                                },
-                                {
-                                    key: 'created_at',
-                                    label: 'สร้างเมื่อ',
-                                    children: formatThaiDateTime(
-                                        viewingSchool.created_at,
-                                    ),
-                                },
-                                {
-                                    key: 'created_by',
-                                    label: 'สร้างโดย',
-                                    children: viewingSchool.created_by || '-',
-                                },
-                                {
-                                    key: 'updated_at',
-                                    label: 'แก้ไขล่าสุด',
-                                    children: formatThaiDateTime(
-                                        viewingSchool.updated_at,
-                                    ),
-                                },
-                                {
-                                    key: 'updated_by',
-                                    label: 'แก้ไขโดย',
-                                    children: viewingSchool.updated_by || '-',
-                                },
-                            ]}
-                        />
-                        <div className="school-location-detail">
-                            <h3>ตำแหน่งโรงเรียน</h3>
-                            <SchoolLocationMap
-                                latitude={viewingSchool.latitude}
-                                longitude={viewingSchool.longitude}
-                            />
-                        </div>
-                    </>
-                )}
-            </Modal>
+            <HighSchoolDetailModal
+                school={viewingSchool}
+                onClose={() => setViewingSchool(null)}
+            />
 
-            <Modal
-                title={
-                    editState?.mode === 'edit'
-                        ? 'แก้ไขโรงเรียนมัธยมปลาย'
-                        : 'เพิ่มโรงเรียนมัธยมปลาย'
-                }
-                open={Boolean(editState)}
-                okText="บันทึก"
-                cancelText="ยกเลิก"
-                confirmLoading={saving}
-                onOk={() => form.submit()}
+            <HighSchoolFormModal
+                form={form}
+                editState={editState}
+                saving={saving}
+                onSubmit={(values) => void handleSubmit(values)}
                 onCancel={() => setEditState(null)}
-                afterClose={() => form.resetFields()}
-                destroyOnHidden
-                width={760}
-            >
-                <Form<HighSchoolFormValues>
-                    form={form}
-                    layout="vertical"
-                    requiredMark={renderRequiredFormMark}
-                    onFinish={handleSubmit}
-                >
-                    <Form.Item
-                        name="school_name"
-                        label="ชื่อโรงเรียน"
-                        rules={[
-                            {
-                                required: true,
-                                whitespace: true,
-                                message: 'กรุณากรอกชื่อโรงเรียน',
-                            },
-                            {
-                                max: 150,
-                                message: 'ชื่อโรงเรียนต้องไม่เกิน 150 ตัวอักษร',
-                            },
-                        ]}
-                    >
-                        <Input
-                            placeholder="กรอกชื่อโรงเรียน"
-                            maxLength={150}
-                        />
-                    </Form.Item>
-
-                    <Form.Item
-                        name="province_id"
-                        label="จังหวัด"
-                        rules={[
-                            {
-                                required: editState?.mode === 'create',
-                                message: 'กรุณาเลือกจังหวัด',
-                            },
-                        ]}
-                    >
-                        <ListOfValueSelect
-                            showSearch
-                            allowClear
-                            optionFilterProp="label"
-                            placeholder="เลือกจังหวัด"
-                            loading={loadingProvinces}
-                            error={provincesError}
-                            options={toListOfValueOptions(provinces)}
-                            onChange={(value) =>
-                                void handleProvinceChange(value)
-                            }
-                        />
-                    </Form.Item>
-
-                    <Form.Item
-                        name="district_id"
-                        label="อำเภอ/เขต"
-                        rules={[
-                            {
-                                required: editState?.mode === 'create',
-                                message: 'กรุณาเลือกอำเภอ/เขต',
-                            },
-                        ]}
-                    >
-                        <ListOfValueSelect
-                            showSearch
-                            allowClear
-                            optionFilterProp="label"
-                            placeholder="เลือกอำเภอ/เขต"
-                            disabled={!provinceId}
-                            loading={loadingDistricts}
-                            error={districtsError}
-                            options={toListOfValueOptions(districts)}
-                            onChange={(value) =>
-                                void handleDistrictChange(value)
-                            }
-                        />
-                    </Form.Item>
-
-                    <Form.Item
-                        name="subdistrict_id"
-                        label="ตำบล/แขวง"
-                        rules={[
-                            {
-                                required: true,
-                                message: 'กรุณาเลือกตำบล/แขวง',
-                            },
-                        ]}
-                    >
-                        <ListOfValueSelect
-                            showSearch
-                            allowClear
-                            optionFilterProp="label"
-                            placeholder="เลือกตำบล/แขวง"
-                            disabled={!districtId}
-                            loading={loadingSubdistricts}
-                            error={subdistrictsError}
-                            options={[
-                                ...toListOfValueOptions(subdistricts),
-                                ...(editState?.school &&
-                                !subdistricts.some(
-                                    (subdistrict) =>
-                                        subdistrict.id ===
-                                        editState.school?.subdistrict_id,
-                                )
-                                    ? [
-                                          {
-                                              label:
-                                                  editState.school
-                                                      .subdistrict_name ??
-                                                  'ตำบลปัจจุบัน',
-                                              value: editState.school
-                                                  .subdistrict_id,
-                                          },
-                                      ]
-                                    : []),
-                            ]}
-                        />
-                    </Form.Item>
-
-                    <Form.Item
-                        name="latitude"
-                        label="ละติจูด"
-                        rules={[
-                            {
-                                required: true,
-                                message: 'กรุณากรอกละติจูด',
-                            },
-                            {
-                                type: 'number',
-                                min: -90,
-                                max: 90,
-                                message: 'ละติจูดต้องอยู่ระหว่าง -90 ถึง 90',
-                            },
-                        ]}
-                    >
-                        <InputNumber
-                            placeholder="เช่น 13.36110000"
-                            min={-90}
-                            max={90}
-                            precision={8}
-                            step={0.00000001}
-                            style={{ width: '100%' }}
-                        />
-                    </Form.Item>
-
-                    <Form.Item
-                        name="longitude"
-                        label="ลองจิจูด"
-                        rules={[
-                            {
-                                required: true,
-                                message: 'กรุณากรอกลองจิจูด',
-                            },
-                            {
-                                type: 'number',
-                                min: -180,
-                                max: 180,
-                                message: 'ลองจิจูดต้องอยู่ระหว่าง -180 ถึง 180',
-                            },
-                        ]}
-                    >
-                        <InputNumber
-                            placeholder="เช่น 100.98470000"
-                            min={-180}
-                            max={180}
-                            precision={8}
-                            step={0.00000001}
-                            style={{ width: '100%' }}
-                        />
-                    </Form.Item>
-
-                    <div className="school-location-form-field">
-                        <strong>ระบุตำแหน่งบนแผนที่</strong>
-                        <p>
-                            คลิกบนแผนที่เพื่อปักหมุด
-                            หรือลากหมุดเพื่อปรับตำแหน่ง
-                        </p>
-                        <SchoolLocationMap
-                            editable
-                            latitude={latitude}
-                            longitude={longitude}
-                            onPositionChange={(nextLatitude, nextLongitude) =>
-                                form.setFieldsValue({
-                                    latitude: Number(nextLatitude.toFixed(8)),
-                                    longitude: Number(
-                                        nextLongitude.toFixed(8),
-                                    ),
-                                })
-                            }
-                        />
-                    </div>
-                </Form>
-            </Modal>
+            />
         </div>
     )
 }

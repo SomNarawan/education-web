@@ -1,49 +1,27 @@
-import {
-    EditOutlined,
-    EyeOutlined,
-    PlusOutlined,
-} from '@ant-design/icons'
-import {
-    Button,
-    Descriptions,
-    Empty,
-    Form,
-    Input,
-    Modal,
-    Space,
-    Switch,
-    Tag,
-    message,
-} from 'antd'
-import type { ColumnsType } from 'antd/es/table'
-import type { ApiErrorResponse } from '../../types/ApiResponse'
-import axios from 'axios'
-import { useCallback, useEffect, useState } from 'react'
+import { PlusOutlined } from '@ant-design/icons'
+import { Button, Empty, Form } from 'antd'
+import { toast } from '../../config/toast'
+import { useState } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import CustomTable from '../../components/custom/CustomTable'
 import { showConfirmModal } from '../../components/custom/confirmModalHelpers'
-import { renderRequiredFormMark } from '../../components/custom/RequiredFormMark'
-import { appColors } from '../../config/appColors'
-import { useAuth } from '../../hooks/useAuth'
 import {
     createManagedMasterData,
     getManagedMasterData,
-    getManagedMasterDataList,
     updateManagedMasterData,
-    updateManagedMasterDataStatus,
 } from '../../services/masterDataService'
 import type {
     ManagedMasterDataPayload,
     ManagedMasterDataRecord,
     ManagedMasterDataResource,
 } from '../../types/MasterData'
-import { formatThaiDateTime } from '../../utils/dateFormat'
-import {
-    isMasterDataType,
-    masterDataDefinitions,
-} from './masterDataConfig'
-
-type MasterDataFormValues = Record<string, string>
+import { getApiErrorBody, getApiErrorStatus } from '../../utils/apiError'
+import { logError } from '../../utils/logger'
+import { createMasterDataColumns, getTableFields } from './masterDataColumns'
+import { isMasterDataType, masterDataDefinitions } from './masterDataConfig'
+import { MasterDataDetailModal, MasterDataFormModal } from './MasterDataModals'
+import { getRecordLabel, type MasterDataFormValues } from './masterDataRecord'
+import { showRequestError, useManagedMasterData } from './useManagedMasterData'
 
 interface EditState {
     mode: 'create' | 'edit'
@@ -54,84 +32,25 @@ interface MasterDataManagementContentProps {
     resource: ManagedMasterDataResource
 }
 
-function getRecordLabel(
-    record: ManagedMasterDataRecord,
-    displayField: string,
-    fallback: string,
-) {
-    const value = record[displayField]
-    return typeof value === 'string' && value.trim() ? value : fallback
-}
-
 function MasterDataManagementContent({
     resource,
 }: MasterDataManagementContentProps) {
     const definition = masterDataDefinitions[resource]
-    const { clearSession } = useAuth()
     const [form] = Form.useForm<MasterDataFormValues>()
-    const [records, setRecords] = useState<ManagedMasterDataRecord[]>([])
-    const [loading, setLoading] = useState(true)
+    const {
+        records,
+        loading,
+        updatingStatusId,
+        replaceRecord,
+        applySavedRecord,
+        toggleStatus,
+    } = useManagedMasterData(resource)
     const [saving, setSaving] = useState(false)
     const [loadingViewId, setLoadingViewId] = useState<number | null>(null)
     const [loadingEditId, setLoadingEditId] = useState<number | null>(null)
-    const [updatingStatusId, setUpdatingStatusId] = useState<number | null>(null)
     const [editState, setEditState] = useState<EditState | null>(null)
     const [viewingRecord, setViewingRecord] =
         useState<ManagedMasterDataRecord | null>(null)
-
-    const showRequestError = useCallback(
-        (error: unknown, fallbackMessage: string) => {
-            if (axios.isAxiosError<ApiErrorResponse>(error)) {
-                const responseMessage = error.response?.data.message
-
-                if (error.response?.status === 401) {
-                    message.error(
-                        responseMessage ??
-                            'เซสชันหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง',
-                    )
-                    clearSession()
-                    return
-                }
-
-                message.error(responseMessage ?? fallbackMessage)
-                return
-            }
-
-            message.error(fallbackMessage)
-        },
-        [clearSession],
-    )
-
-    const loadRecords = useCallback(async () => {
-        setLoading(true)
-
-        try {
-            const data = await getManagedMasterDataList(resource)
-            setRecords(data)
-        } catch (error) {
-            console.error(`Unable to load ${resource}`, error)
-            showRequestError(
-                error,
-                `ไม่สามารถโหลดรายการ${definition.itemLabel}ได้`,
-            )
-        } finally {
-            setLoading(false)
-        }
-    }, [definition.itemLabel, resource, showRequestError])
-
-    useEffect(() => {
-        // Initial API synchronization is intentionally triggered on mount.
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        void loadRecords()
-    }, [loadRecords])
-
-    function replaceRecord(updatedRecord: ManagedMasterDataRecord) {
-        setRecords((current) =>
-            current.map((record) =>
-                record.id === updatedRecord.id ? updatedRecord : record,
-            ),
-        )
-    }
 
     function handleOpenCreate() {
         form.resetFields()
@@ -158,7 +77,7 @@ function MasterDataManagementContent({
             replaceRecord(detail)
             openEditForm(detail)
         } catch (error) {
-            console.error(`Unable to load ${resource} for editing`, error)
+            logError(`Unable to load ${resource} for editing`, error)
             showRequestError(
                 error,
                 `ไม่สามารถโหลดข้อมูล${definition.itemLabel}ได้`,
@@ -176,7 +95,7 @@ function MasterDataManagementContent({
             replaceRecord(detail)
             setViewingRecord(detail)
         } catch (error) {
-            console.error(`Unable to load ${resource} detail`, error)
+            logError(`Unable to load ${resource} detail`, error)
             showRequestError(
                 error,
                 `ไม่สามารถโหลดรายละเอียด${definition.itemLabel}ได้`,
@@ -189,9 +108,7 @@ function MasterDataManagementContent({
     function applyServerValidationErrors(
         errors: Record<string, string[] | string>,
     ) {
-        const fieldNames = new Set(
-            definition.fields.map((field) => field.key),
-        )
+        const fieldNames = new Set(definition.fields.map((field) => field.key))
 
         form.setFields(
             Object.entries(errors).flatMap(([field, fieldErrors]) =>
@@ -221,41 +138,32 @@ function MasterDataManagementContent({
 
         try {
             if (editState?.mode === 'edit' && editState.record) {
-                const updatedRecord = await updateManagedMasterData(
-                    resource,
-                    editState.record.id,
-                    payload,
+                applySavedRecord(
+                    await updateManagedMasterData(
+                        resource,
+                        editState.record.id,
+                        payload,
+                    ),
+                    false,
                 )
-                if (definition.refreshAfterMutation) {
-                    await loadRecords()
-                } else {
-                    replaceRecord(updatedRecord)
-                }
-                message.success(`แก้ไข${definition.itemLabel}เรียบร้อยแล้ว`)
+                toast.success(`แก้ไข${definition.itemLabel}เรียบร้อยแล้ว`)
             } else {
-                const createdRecord = await createManagedMasterData(
-                    resource,
-                    payload,
+                applySavedRecord(
+                    await createManagedMasterData(resource, payload),
+                    true,
                 )
-                if (definition.refreshAfterMutation) {
-                    await loadRecords()
-                } else {
-                    setRecords((current) => [...current, createdRecord])
-                }
-                message.success(`เพิ่ม${definition.itemLabel}เรียบร้อยแล้ว`)
+                toast.success(`เพิ่ม${definition.itemLabel}เรียบร้อยแล้ว`)
             }
 
             setEditState(null)
             form.resetFields()
         } catch (error) {
-            console.error(`Unable to save ${resource}`, error)
+            logError(`Unable to save ${resource}`, error)
 
-            if (axios.isAxiosError<ApiErrorResponse>(error)) {
-                const errors = error.response?.data.errors
+            const errors = getApiErrorBody(error)?.errors
 
-                if (error.response?.status === 422 && errors) {
-                    applyServerValidationErrors(errors)
-                }
+            if (getApiErrorStatus(error) === 422 && errors) {
+                applyServerValidationErrors(errors)
             }
 
             showRequestError(
@@ -264,36 +172,6 @@ function MasterDataManagementContent({
             )
         } finally {
             setSaving(false)
-        }
-    }
-
-    async function handleStatusChange(record: ManagedMasterDataRecord) {
-        const nextStatus =
-            record.status === 'active' ? 'inactive' : 'active'
-        setUpdatingStatusId(record.id)
-
-        try {
-            const updatedRecord = await updateManagedMasterDataStatus(
-                resource,
-                record.id,
-                nextStatus,
-            )
-            if (definition.refreshAfterMutation) {
-                await loadRecords()
-            } else {
-                replaceRecord(updatedRecord)
-            }
-            message.success(
-                `${nextStatus === 'active' ? 'เปิด' : 'ปิด'}ใช้งาน${definition.itemLabel}เรียบร้อยแล้ว`,
-            )
-        } catch (error) {
-            console.error(`Unable to update ${resource} status`, error)
-            showRequestError(
-                error,
-                `ไม่สามารถเปลี่ยนสถานะ${definition.itemLabel}ได้`,
-            )
-        } finally {
-            setUpdatingStatusId(null)
         }
     }
 
@@ -312,160 +190,21 @@ function MasterDataManagementContent({
             okText: 'ยืนยัน',
             okButtonProps:
                 record.status === 'active' ? { danger: true } : undefined,
-            onOk: () => handleStatusChange(record),
+            onOk: () => toggleStatus(record),
         })
     }
 
-    const tableFields = definition.listFieldKeys
-        ? definition.fields.filter((field) =>
-              definition.listFieldKeys?.includes(field.key),
-          )
-        : definition.fields
-
-    const fieldColumns: ColumnsType<ManagedMasterDataRecord> = [
-        ...tableFields.map((field) => ({
-            title: field.label,
-            dataIndex: field.key,
-            key: field.key,
-            width: tableFields.length > 1 ? 180 : 260,
-            ellipsis: true,
-        })),
-    ]
-
-    const auditColumns: ColumnsType<ManagedMasterDataRecord> = [
-        {
-            title: 'สร้างโดย',
-            dataIndex: 'created_by',
-            key: 'created_by',
-            width: 140,
-            ellipsis: true,
-        },
-        {
-            title: resource === 'titles' ? 'วันเวลาสร้าง' : 'วันที่สร้าง',
-            dataIndex: 'created_at',
-            key: 'created_at',
-            width: 175,
-            render: formatThaiDateTime,
-        },
-        {
-            title: 'แก้ไขโดย',
-            dataIndex: 'updated_by',
-            key: 'updated_by',
-            width: 140,
-            ellipsis: true,
-        },
-        {
-            title: 'วันที่แก้ไข',
-            dataIndex: 'updated_at',
-            key: 'updated_at',
-            width: 175,
-            render: formatThaiDateTime,
-        },
-    ]
-
-    const statusColumn: ColumnsType<ManagedMasterDataRecord>[number] = {
-            title: 'สถานะ',
-            dataIndex: 'status',
-            key: 'status',
-            width: 130,
-            align: 'center',
-            filters: [
-                { text: 'ใช้งาน', value: 'active' },
-                { text: 'ไม่ใช้งาน', value: 'inactive' },
-            ],
-            onFilter: (value, record) => record.status === value,
-            render: (status: ManagedMasterDataRecord['status'], record) => {
-                const isUpdating = updatingStatusId === record.id
-                const nextStatusLabel =
-                    status === 'active' ? 'ปิดใช้งาน' : 'เปิดใช้งาน'
-                const recordLabel = getRecordLabel(
-                    record,
-                    definition.displayField,
-                    definition.itemLabel,
-                )
-
-                return (
-                    <Switch
-                        checked={status === 'active'}
-                        checkedChildren="ใช้งาน"
-                        unCheckedChildren="ไม่ใช้งาน"
-                        loading={isUpdating}
-                        disabled={updatingStatusId !== null && !isUpdating}
-                        aria-label={`${nextStatusLabel}${recordLabel}`}
-                        style={
-                            status === 'active'
-                                ? { backgroundColor: appColors.success }
-                                : undefined
-                        }
-                        onChange={() => showStatusChangeConfirm(record)}
-                    />
-                )
-            },
-        }
-
-    const actionColumn: ColumnsType<ManagedMasterDataRecord>[number] = {
-            title: 'การจัดการ',
-            key: 'actions',
-            width: 80 + (definition.supportsDetail ? 40 : 0),
-            align: 'center',
-            fixed: 'right',
-            render: (_, record) => {
-                const recordLabel = getRecordLabel(
-                    record,
-                    definition.displayField,
-                    definition.itemLabel,
-                )
-                const actionInProgress =
-                    loadingViewId !== null ||
-                    loadingEditId !== null ||
-                    updatingStatusId !== null
-
-                return (
-                    <Space size="small">
-                        {definition.supportsDetail && (
-                            <Button
-                                icon={<EyeOutlined />}
-                                aria-label={`ดูรายละเอียด${recordLabel}`}
-                                loading={loadingViewId === record.id}
-                                disabled={
-                                    actionInProgress &&
-                                    loadingViewId !== record.id
-                                }
-                                style={{
-                                    borderColor: appColors.info,
-                                    color: appColors.info,
-                                }}
-                                onClick={() => void handleOpenDetail(record)}
-                            />
-                        )}
-                        <Button
-                            icon={<EditOutlined />}
-                            aria-label={`แก้ไข${recordLabel}`}
-                            loading={loadingEditId === record.id}
-                            disabled={
-                                actionInProgress &&
-                                loadingEditId !== record.id
-                            }
-                            style={{
-                                borderColor: appColors.warning,
-                                color: appColors.warning,
-                            }}
-                            onClick={() => void handleOpenEdit(record)}
-                        />
-                    </Space>
-                )
-            },
-        }
-
-    const columns: ColumnsType<ManagedMasterDataRecord> = [
-        ...fieldColumns,
-        ...auditColumns,
-        statusColumn,
-        actionColumn,
-    ]
-
-    const tableScrollWidth =
-        tableFields.length > 1 ? 1250 : 1050
+    const columns = createMasterDataColumns({
+        resource,
+        definition,
+        updatingStatusId,
+        loadingViewId,
+        loadingEditId,
+        onToggleStatus: showStatusChangeConfirm,
+        onView: (record) => void handleOpenDetail(record),
+        onEdit: (record) => void handleOpenEdit(record),
+    })
+    const tableScrollWidth = getTableFields(definition).length > 1 ? 1250 : 1050
 
     return (
         <div className="student-page master-data-page">
@@ -513,121 +252,20 @@ function MasterDataManagementContent({
                 />
             </div>
 
-            <Modal
-                title={`รายละเอียด${definition.itemLabel}`}
-                open={Boolean(viewingRecord)}
-                width={680}
-                footer={
-                    <Button onClick={() => setViewingRecord(null)}>ปิด</Button>
-                }
-                onCancel={() => setViewingRecord(null)}
-            >
-                {viewingRecord && (
-                    <Descriptions
-                        bordered
-                        size="small"
-                        column={1}
-                        items={[
-                            ...definition.fields.map((field) => ({
-                                key: field.key,
-                                label: field.label,
-                                children: viewingRecord[field.key] || '-',
-                            })),
-                            {
-                                key: 'created_by',
-                                label: 'สร้างโดย',
-                                children: viewingRecord.created_by || '-',
-                            },
-                            {
-                                key: 'created_at',
-                                label: 'วันเวลาสร้าง',
-                                children: formatThaiDateTime(
-                                    viewingRecord.created_at,
-                                ),
-                            },
-                            {
-                                key: 'updated_by',
-                                label: 'แก้ไขโดย',
-                                children: viewingRecord.updated_by || '-',
-                            },
-                            {
-                                key: 'updated_at',
-                                label: 'วันที่แก้ไข',
-                                children: formatThaiDateTime(
-                                    viewingRecord.updated_at,
-                                ),
-                            },
-                            {
-                                key: 'status',
-                                label: 'สถานะ',
-                                children: (
-                                    <Tag
-                                        color={
-                                            viewingRecord.status === 'active'
-                                                ? 'success'
-                                                : undefined
-                                        }
-                                    >
-                                        {viewingRecord.status === 'active'
-                                            ? 'ใช้งาน'
-                                            : 'ไม่ใช้งาน'}
-                                    </Tag>
-                                ),
-                            },
-                        ]}
-                    />
-                )}
-            </Modal>
+            <MasterDataDetailModal
+                definition={definition}
+                record={viewingRecord}
+                onClose={() => setViewingRecord(null)}
+            />
 
-            <Modal
-                title={
-                    editState?.mode === 'edit'
-                        ? `แก้ไข${definition.itemLabel}`
-                        : `เพิ่ม${definition.itemLabel}`
-                }
-                open={Boolean(editState)}
-                okText="บันทึก"
-                cancelText="ยกเลิก"
-                confirmLoading={saving}
-                maskClosable={!saving}
-                closable={!saving}
-                onOk={() => form.submit()}
+            <MasterDataFormModal
+                definition={definition}
+                form={form}
+                mode={editState?.mode ?? null}
+                saving={saving}
+                onSubmit={(values) => void handleSubmit(values)}
                 onCancel={() => setEditState(null)}
-                afterClose={() => form.resetFields()}
-                destroyOnHidden
-            >
-                <Form<MasterDataFormValues>
-                    form={form}
-                    layout="vertical"
-                    requiredMark={renderRequiredFormMark}
-                    onFinish={(values) => void handleSubmit(values)}
-                >
-                    {definition.fields.map((field) => (
-                        <Form.Item
-                            key={field.key}
-                            name={field.key}
-                            label={field.label}
-                            rules={[
-                                {
-                                    required: true,
-                                    whitespace: true,
-                                    message: `กรุณากรอก${field.label}`,
-                                },
-                                {
-                                    max: field.maxLength,
-                                    message: `${field.label}ต้องไม่เกิน ${field.maxLength} ตัวอักษร`,
-                                },
-                            ]}
-                        >
-                            <Input
-                                placeholder={field.placeholder}
-                                maxLength={field.maxLength}
-                                disabled={saving}
-                            />
-                        </Form.Item>
-                    ))}
-                </Form>
-            </Modal>
+            />
         </div>
     )
 }

@@ -5,86 +5,34 @@ import {
     DoubleLeftOutlined,
     DoubleRightOutlined,
     SaveOutlined,
-    SearchOutlined,
 } from '@ant-design/icons'
-import { Button, Card, Input, Table, Typography, message } from 'antd'
-import type { ColumnsType } from 'antd/es/table'
-import { useEffect, useMemo, useState } from 'react'
+import { Button, Card, Typography } from 'antd'
+import { toast } from '../../config/toast'
+import { useMemo, useState } from 'react'
 import type { DragEvent } from 'react'
-import {
-    getStudyingStudentsBySystemTeacher,
-    getStudyingStudentsWithoutAdvisor,
-    updateStudentAdvisors,
-} from '../../services/advisorAssignmentService'
-import {
-    getCurriculumPersonnel,
-    getCurriculums,
-} from '../../services/listOfValueService'
-import { getStudyPlans } from '../../services/masterDataService'
-import type { AdvisorAssignmentStudent } from '../../types/AdvisorAssignment'
-import type {
-    Curriculum,
-    SelectOption,
-    StudyPlan,
-} from '../../types/MasterData'
+import { updateStudentAdvisors } from '../../services/advisorAssignmentService'
 import ListOfValueSelect from '../../components/custom/ListOfValueSelect'
-import { toListOfValueOptions } from '../../utils/listOfValue'
+import { logError } from '../../utils/logger'
+import {
+    filterStudents,
+    getAssignmentChanges,
+    moveStudentsBetweenLists,
+    type StudentListSide,
+} from './advisorAssignmentUtils'
+import AdvisorStudentPanel from './AdvisorStudentPanel'
+import {
+    useAdvisorAssignmentOptions,
+    useAdvisorStudentLists,
+} from './useAdvisorAssignmentData'
 
 const { Text } = Typography
-
-type StudentListSide = 'unassigned' | 'assigned'
 
 interface DragPayload {
     side: StudentListSide
     studentIds: number[]
 }
 
-const studentColumns: ColumnsType<AdvisorAssignmentStudent> = [
-    {
-        title: 'รหัสนิสิต',
-        dataIndex: 'student_code',
-        key: 'student_code',
-        width: 140,
-    },
-    {
-        title: 'ชื่อ - สกุล',
-        dataIndex: 'full_name_th',
-        key: 'full_name_th',
-    },
-]
-
-function sortStudents(students: AdvisorAssignmentStudent[]) {
-    return [...students].sort((first, second) =>
-        (first.student_code ?? '').localeCompare(
-            second.student_code ?? '',
-            'th',
-        ),
-    )
-}
-
-function filterStudents(
-    students: AdvisorAssignmentStudent[],
-    searchText: string,
-) {
-    const keyword = searchText.trim().toLocaleLowerCase('th')
-
-    if (!keyword) return students
-
-    return students.filter(
-        (student) =>
-            (student.student_code ?? '')
-                .toLocaleLowerCase('th')
-                .includes(keyword) ||
-            student.full_name_th.toLocaleLowerCase('th').includes(keyword),
-    )
-}
-
 export default function AdvisorAssignmentPage() {
-    const [curriculums, setCurriculums] = useState<Curriculum[]>([])
-    const [studyPlans, setStudyPlans] = useState<StudyPlan[]>([])
-    const [systemTeacherOptions, setSystemTeacherOptions] = useState<
-        SelectOption<string>[]
-    >([])
     const [selectedCurriculumId, setSelectedCurriculumId] = useState<
         number | undefined
     >()
@@ -94,15 +42,6 @@ export default function AdvisorAssignmentPage() {
     const [selectedTeacherId, setSelectedTeacherId] = useState<
         string | undefined
     >()
-    const [unassignedStudents, setUnassignedStudents] = useState<
-        AdvisorAssignmentStudent[]
-    >([])
-    const [assignedStudents, setAssignedStudents] = useState<
-        AdvisorAssignmentStudent[]
-    >([])
-    const [initialAssignedStudentIds, setInitialAssignedStudentIds] = useState<
-        number[]
-    >([])
     const [selectedUnassignedIds, setSelectedUnassignedIds] = useState<
         number[]
     >([])
@@ -111,160 +50,18 @@ export default function AdvisorAssignmentPage() {
     )
     const [unassignedSearchText, setUnassignedSearchText] = useState('')
     const [assignedSearchText, setAssignedSearchText] = useState('')
-    const [loadingCurriculums, setLoadingCurriculums] = useState(false)
-    const [loadingStudyPlans, setLoadingStudyPlans] = useState(false)
-    const [loadingSystemTeachers, setLoadingSystemTeachers] = useState(false)
-    const [curriculumsError, setCurriculumsError] = useState<string | null>(
-        null,
-    )
-    const [studyPlansError, setStudyPlansError] = useState<string | null>(null)
-    const [systemTeachersError, setSystemTeachersError] = useState<
-        string | null
-    >(null)
-    const [loadingUnassigned, setLoadingUnassigned] = useState(false)
-    const [loadingAssigned, setLoadingAssigned] = useState(false)
     const [saving, setSaving] = useState(false)
-    const [reloadKey, setReloadKey] = useState(0)
     const [dragPayload, setDragPayload] = useState<DragPayload | null>(null)
 
-    useEffect(() => {
-        let active = true
-
-        const loadCurriculums = async () => {
-            try {
-                setLoadingCurriculums(true)
-                setCurriculumsError(null)
-                const curriculumData = await getCurriculums()
-
-                if (!active) return
-
-                setCurriculums(curriculumData)
-            } catch (error) {
-                console.error(error)
-                const errorMessage = 'โหลดข้อมูลหลักสูตรไม่สำเร็จ'
-                setCurriculumsError(errorMessage)
-                message.error(errorMessage)
-            } finally {
-                if (active) setLoadingCurriculums(false)
-            }
-        }
-
-        void loadCurriculums()
-
-        return () => {
-            active = false
-        }
-    }, [])
-
-    useEffect(() => {
-        if (!selectedCurriculumId) return
-
-        let active = true
-
-        const loadCurriculumStudyPlans = async () => {
-            try {
-                setLoadingStudyPlans(true)
-                setStudyPlansError(null)
-                const studyPlanData = await getStudyPlans(
-                    selectedCurriculumId,
-                )
-
-                if (!active) return
-
-                setStudyPlans(studyPlanData)
-            } catch (error) {
-                console.error(error)
-                const errorMessage = 'โหลดข้อมูลแผนการเรียนไม่สำเร็จ'
-                setStudyPlansError(errorMessage)
-                message.error(errorMessage)
-            } finally {
-                if (active) setLoadingStudyPlans(false)
-            }
-        }
-
-        void loadCurriculumStudyPlans()
-
-        return () => {
-            active = false
-        }
-    }, [selectedCurriculumId])
-
-    useEffect(() => {
-        if (!selectedCurriculumId) return
-
-        let active = true
-
-        const loadCurriculumPersonnel = async () => {
-            try {
-                setLoadingSystemTeachers(true)
-                setSystemTeachersError(null)
-                const systemTeachers =
-                    await getCurriculumPersonnel(selectedCurriculumId)
-
-                if (!active) return
-
-                setSystemTeacherOptions(toListOfValueOptions(systemTeachers))
-            } catch (error) {
-                console.error(error)
-                const errorMessage = 'โหลดข้อมูลอาจารย์ไม่สำเร็จ'
-                setSystemTeachersError(errorMessage)
-                message.error(errorMessage)
-            } finally {
-                if (active) setLoadingSystemTeachers(false)
-            }
-        }
-
-        void loadCurriculumPersonnel()
-
-        return () => {
-            active = false
-        }
-    }, [selectedCurriculumId])
-
-    useEffect(() => {
-        if (!selectedStudyPlanId || !selectedTeacherId) return
-
-        let active = true
-
-        const loadStudentLists = async () => {
-            try {
-                setLoadingUnassigned(true)
-                setLoadingAssigned(true)
-
-                const [unassigned, assigned] = await Promise.all([
-                    getStudyingStudentsWithoutAdvisor(selectedStudyPlanId),
-                    getStudyingStudentsBySystemTeacher(
-                        selectedTeacherId,
-                        selectedStudyPlanId,
-                    ),
-                ])
-
-                if (!active) return
-
-                setUnassignedStudents(sortStudents(unassigned))
-                setAssignedStudents(sortStudents(assigned))
-                setInitialAssignedStudentIds(
-                    assigned
-                        .map((student) => student.id)
-                        .filter((id) => Number.isInteger(id) && id > 0),
-                )
-            } catch (error) {
-                console.error(error)
-                message.error('โหลดรายชื่อนิสิตไม่สำเร็จ')
-            } finally {
-                if (active) {
-                    setLoadingUnassigned(false)
-                    setLoadingAssigned(false)
-                }
-            }
-        }
-
-        loadStudentLists()
-
-        return () => {
-            active = false
-        }
-    }, [reloadKey, selectedStudyPlanId, selectedTeacherId])
+    const options = useAdvisorAssignmentOptions(selectedCurriculumId)
+    const {
+        lists,
+        setLists,
+        loading: loadingStudents,
+        reload: reloadStudents,
+    } = useAdvisorStudentLists(selectedStudyPlanId, selectedTeacherId)
+    const unassignedStudents = lists.unassigned
+    const assignedStudents = lists.assigned
 
     const filteredUnassignedStudents = useMemo(
         () => filterStudents(unassignedStudents, unassignedSearchText),
@@ -274,23 +71,10 @@ export default function AdvisorAssignmentPage() {
         () => filterStudents(assignedStudents, assignedSearchText),
         [assignedSearchText, assignedStudents],
     )
-    const assignmentChanges = useMemo(() => {
-        const initialIdSet = new Set(initialAssignedStudentIds)
-        const currentAssignedIds = assignedStudents
-            .map((student) => student.id)
-            .filter((id) => Number.isInteger(id) && id > 0)
-        const currentIdSet = new Set(currentAssignedIds)
-
-        return {
-            currentAssignedIds,
-            assignStudentIds: currentAssignedIds.filter(
-                (id) => !initialIdSet.has(id),
-            ),
-            removeStudentIds: initialAssignedStudentIds.filter(
-                (id) => !currentIdSet.has(id),
-            ),
-        }
-    }, [assignedStudents, initialAssignedStudentIds])
+    const assignmentChanges = useMemo(
+        () => getAssignmentChanges(lists),
+        [lists],
+    )
     const hasAssignmentChanges =
         assignmentChanges.assignStudentIds.length > 0 ||
         assignmentChanges.removeStudentIds.length > 0
@@ -301,41 +85,13 @@ export default function AdvisorAssignmentPage() {
     ) => {
         if (!selectedTeacherId || studentIds.length === 0) return
 
-        const idSet = new Set(studentIds)
+        setLists((current) =>
+            moveStudentsBetweenLists(current, sourceSide, studentIds),
+        )
 
         if (sourceSide === 'unassigned') {
-            const movingStudents = unassignedStudents.filter((student) =>
-                idSet.has(student.id),
-            )
-
-            setUnassignedStudents((students) =>
-                students.filter((student) => !idSet.has(student.id)),
-            )
-            setAssignedStudents((students) =>
-                sortStudents([
-                    ...students.filter(
-                        (student) => !idSet.has(student.id),
-                    ),
-                    ...movingStudents,
-                ]),
-            )
             setSelectedUnassignedIds([])
         } else {
-            const movingStudents = assignedStudents.filter((student) =>
-                idSet.has(student.id),
-            )
-
-            setAssignedStudents((students) =>
-                students.filter((student) => !idSet.has(student.id)),
-            )
-            setUnassignedStudents((students) =>
-                sortStudents([
-                    ...students.filter(
-                        (student) => !idSet.has(student.id),
-                    ),
-                    ...movingStudents,
-                ]),
-            )
             setSelectedAssignedIds([])
         }
     }
@@ -371,58 +127,40 @@ export default function AdvisorAssignmentPage() {
         setDragPayload(null)
     }
 
-    const clearStudentLists = () => {
-        setUnassignedStudents([])
-        setAssignedStudents([])
-        setInitialAssignedStudentIds([])
+    // The lists reload by themselves when the study plan or teacher changes;
+    // only the selections and search boxes need clearing.
+    const resetListControls = () => {
         setSelectedUnassignedIds([])
         setSelectedAssignedIds([])
         setUnassignedSearchText('')
         setAssignedSearchText('')
-        setLoadingUnassigned(false)
-        setLoadingAssigned(false)
     }
 
     const handleCurriculumChange = (curriculumId?: number) => {
         setSelectedCurriculumId(curriculumId)
         setSelectedStudyPlanId(undefined)
         setSelectedTeacherId(undefined)
-        setStudyPlans([])
-        setStudyPlansError(null)
-        setLoadingStudyPlans(false)
-        setSystemTeacherOptions([])
-        setSystemTeachersError(null)
-        setLoadingSystemTeachers(false)
-        clearStudentLists()
+        resetListControls()
     }
 
     const handleStudyPlanChange = (studyPlanId?: number) => {
         setSelectedStudyPlanId(studyPlanId)
         setSelectedTeacherId(undefined)
-        clearStudentLists()
+        resetListControls()
     }
 
     const handleTeacherChange = (teacherId: string) => {
         setSelectedTeacherId(teacherId)
-        clearStudentLists()
+        resetListControls()
     }
 
     const handleClearSearch = () => {
-        setSelectedCurriculumId(undefined)
-        setSelectedStudyPlanId(undefined)
-        setSelectedTeacherId(undefined)
-        setStudyPlans([])
-        setStudyPlansError(null)
-        setSystemTeacherOptions([])
-        setSystemTeachersError(null)
-        clearStudentLists()
-        setLoadingStudyPlans(false)
-        setLoadingSystemTeachers(false)
+        handleCurriculumChange(undefined)
         setDragPayload(null)
     }
 
     const handleSave = async () => {
-        const teacher = systemTeacherOptions.find(
+        const teacher = options.teacherOptions.find(
             (option) => option.value === selectedTeacherId,
         )
         if (!teacher) return
@@ -437,7 +175,7 @@ export default function AdvisorAssignmentPage() {
             assignmentChanges.currentAssignedIds.length !==
             assignedStudents.length
         ) {
-            message.error('ข้อมูลนิสิตไม่ครบถ้วน ไม่สามารถบันทึกได้')
+            toast.error('ข้อมูลนิสิตไม่ครบถ้วน ไม่สามารถบันทึกได้')
             return
         }
 
@@ -451,66 +189,21 @@ export default function AdvisorAssignmentPage() {
                 assignmentChanges.removeStudentIds,
             )
 
-            message.success(
-                'บันทึกสำเร็จ เพิ่ม ' +
-                    result.assigned_count +
-                    ' คน นำออก ' +
-                    result.removed_count +
-                    ' คน',
+            toast.success(
+                `บันทึกสำเร็จ เพิ่ม ${result.assigned_count} คน นำออก ${result.removed_count} คน`,
             )
             setSelectedUnassignedIds([])
             setSelectedAssignedIds([])
-            setInitialAssignedStudentIds(
-                assignmentChanges.currentAssignedIds,
-            )
-            setReloadKey((currentKey) => currentKey + 1)
+            reloadStudents()
         } catch (error) {
-            console.error(error)
-            message.error('บันทึกอาจารย์ที่ปรึกษาไม่สำเร็จ')
+            logError(error)
+            toast.error('บันทึกอาจารย์ที่ปรึกษาไม่สำเร็จ')
         } finally {
             setSaving(false)
         }
     }
 
-    const renderStudentTable = (
-        side: StudentListSide,
-        students: AdvisorAssignmentStudent[],
-        selectedIds: number[],
-        setSelectedIds: (ids: number[]) => void,
-        loading: boolean,
-    ) => (
-        <Table<AdvisorAssignmentStudent>
-            className="advisor-assignment-table"
-            columns={studentColumns}
-            dataSource={students}
-            rowKey="id"
-            loading={loading}
-            size="small"
-            scroll={{ x: 440, y: 585 }}
-            locale={{
-                emptyText: !selectedTeacherId
-                    ? 'กรุณาเลือกอาจารย์ที่ปรึกษา'
-                    : 'ไม่พบข้อมูลนิสิต',
-            }}
-            pagination={{
-                pageSize: 15,
-                showSizeChanger: false,
-                size: 'small',
-                showTotal: (total) => `ทั้งหมด ${total} คน`,
-            }}
-            rowSelection={{
-                selectedRowKeys: selectedIds,
-                preserveSelectedRowKeys: true,
-                onChange: (keys) => setSelectedIds(keys.map(Number)),
-            }}
-            onRow={(student) => ({
-                draggable: Boolean(selectedTeacherId),
-                onDragStart: (event) =>
-                    handleDragStart(event, side, student.id),
-                onDragEnd: () => setDragPayload(null),
-            })}
-        />
-    )
+    const teacherSelected = Boolean(selectedTeacherId)
 
     return (
         <div className="student-page advisor-assignment-page">
@@ -528,13 +221,13 @@ export default function AdvisorAssignmentPage() {
                         <ListOfValueSelect
                             aria-label="หลักสูตร"
                             placeholder="เลือกหลักสูตร"
-                            options={curriculums.map((curriculum) => ({
+                            options={options.curriculums.map((curriculum) => ({
                                 label: curriculum.name_th,
                                 value: curriculum.id,
                             }))}
                             value={selectedCurriculumId}
-                            loading={loadingCurriculums}
-                            error={curriculumsError}
+                            loading={options.loadingCurriculums}
+                            error={options.curriculumsError}
                             showSearch
                             optionFilterProp="label"
                             onChange={handleCurriculumChange}
@@ -549,13 +242,13 @@ export default function AdvisorAssignmentPage() {
                                     ? 'เลือกแผนการเรียน'
                                     : 'กรุณาเลือกหลักสูตรก่อน'
                             }
-                            options={studyPlans.map((studyPlan) => ({
+                            options={options.studyPlans.map((studyPlan) => ({
                                 label: studyPlan.name_th,
                                 value: studyPlan.id,
                             }))}
                             value={selectedStudyPlanId}
-                            loading={loadingStudyPlans}
-                            error={studyPlansError}
+                            loading={options.loadingStudyPlans}
+                            error={options.studyPlansError}
                             disabled={!selectedCurriculumId}
                             showSearch
                             optionFilterProp="label"
@@ -571,10 +264,10 @@ export default function AdvisorAssignmentPage() {
                                     ? 'เลือกอาจารย์ที่ปรึกษา'
                                     : 'กรุณาเลือกหลักสูตรก่อน'
                             }
-                            options={systemTeacherOptions}
+                            options={options.teacherOptions}
                             value={selectedTeacherId}
-                            loading={loadingSystemTeachers}
-                            error={systemTeachersError}
+                            loading={options.loadingTeachers}
+                            error={options.teachersError}
                             disabled={!selectedCurriculumId}
                             showSearch
                             optionFilterProp="label"
@@ -601,38 +294,22 @@ export default function AdvisorAssignmentPage() {
 
             <Card className="advisor-transfer-card">
                 <div className="advisor-transfer-layout">
-                    <section className="advisor-student-panel">
-                        <div className="advisor-panel-heading">
-                            <div>
-                                <h2>นิสิตที่ยังไม่มีอาจารย์ที่ปรึกษา</h2>
-                                <Text type="secondary">
-                                    พบ {unassignedStudents.length} คน
-                                </Text>
-                            </div>
-                        </div>
-                        <Input
-                            allowClear
-                            prefix={<SearchOutlined />}
-                            placeholder="ค้นหารหัสนิสิต หรือชื่อ-สกุล"
-                            value={unassignedSearchText}
-                            onChange={(event) =>
-                                setUnassignedSearchText(event.target.value)
-                            }
-                        />
-                        <div
-                            className="advisor-table-drop-zone"
-                            onDragOver={(event) => event.preventDefault()}
-                            onDrop={(event) => handleDrop(event, 'unassigned')}
-                        >
-                            {renderStudentTable(
-                                'unassigned',
-                                filteredUnassignedStudents,
-                                selectedUnassignedIds,
-                                setSelectedUnassignedIds,
-                                loadingUnassigned,
-                            )}
-                        </div>
-                    </section>
+                    <AdvisorStudentPanel
+                        title="นิสิตที่ยังไม่มีอาจารย์ที่ปรึกษา"
+                        summary={`พบ ${unassignedStudents.length} คน`}
+                        students={filteredUnassignedStudents}
+                        searchText={unassignedSearchText}
+                        selectedIds={selectedUnassignedIds}
+                        loading={loadingStudents}
+                        teacherSelected={teacherSelected}
+                        onSearchTextChange={setUnassignedSearchText}
+                        onSelectedIdsChange={setSelectedUnassignedIds}
+                        onRowDragStart={(event, studentId) =>
+                            handleDragStart(event, 'unassigned', studentId)
+                        }
+                        onRowDragEnd={() => setDragPayload(null)}
+                        onDrop={(event) => handleDrop(event, 'unassigned')}
+                    />
 
                     <div
                         className="advisor-transfer-actions"
@@ -642,7 +319,7 @@ export default function AdvisorAssignmentPage() {
                             type="primary"
                             icon={<ArrowRightOutlined />}
                             disabled={
-                                !selectedTeacherId ||
+                                !teacherSelected ||
                                 selectedUnassignedIds.length === 0
                             }
                             onClick={() =>
@@ -657,7 +334,7 @@ export default function AdvisorAssignmentPage() {
                         <Button
                             icon={<DoubleRightOutlined />}
                             disabled={
-                                !selectedTeacherId ||
+                                !teacherSelected ||
                                 unassignedStudents.length === 0
                             }
                             onClick={() =>
@@ -672,7 +349,7 @@ export default function AdvisorAssignmentPage() {
                         <Button
                             icon={<ArrowLeftOutlined />}
                             disabled={
-                                !selectedTeacherId ||
+                                !teacherSelected ||
                                 selectedAssignedIds.length === 0
                             }
                             onClick={() =>
@@ -684,7 +361,7 @@ export default function AdvisorAssignmentPage() {
                         <Button
                             icon={<DoubleLeftOutlined />}
                             disabled={
-                                !selectedTeacherId ||
+                                !teacherSelected ||
                                 assignedStudents.length === 0
                             }
                             onClick={() =>
@@ -698,41 +375,27 @@ export default function AdvisorAssignmentPage() {
                         </Button>
                     </div>
 
-                    <section className="advisor-student-panel">
-                        <div className="advisor-panel-heading">
-                            <div>
-                                <h2>นิสิตในที่ปรึกษา</h2>
-                                <Text type="secondary">
-                                    {selectedTeacherId
-                                        ? `พบ ${assignedStudents.length} คน`
-                                        : 'กรุณาเลือกอาจารย์ที่ปรึกษา'}
-                                </Text>
-                            </div>
-                        </div>
-                        <Input
-                            allowClear
-                            prefix={<SearchOutlined />}
-                            placeholder="ค้นหารหัสนิสิต หรือชื่อ-สกุล"
-                            value={assignedSearchText}
-                            disabled={!selectedTeacherId}
-                            onChange={(event) =>
-                                setAssignedSearchText(event.target.value)
-                            }
-                        />
-                        <div
-                            className="advisor-table-drop-zone"
-                            onDragOver={(event) => event.preventDefault()}
-                            onDrop={(event) => handleDrop(event, 'assigned')}
-                        >
-                            {renderStudentTable(
-                                'assigned',
-                                filteredAssignedStudents,
-                                selectedAssignedIds,
-                                setSelectedAssignedIds,
-                                loadingAssigned,
-                            )}
-                        </div>
-                    </section>
+                    <AdvisorStudentPanel
+                        title="นิสิตในที่ปรึกษา"
+                        summary={
+                            teacherSelected
+                                ? `พบ ${assignedStudents.length} คน`
+                                : 'กรุณาเลือกอาจารย์ที่ปรึกษา'
+                        }
+                        students={filteredAssignedStudents}
+                        searchText={assignedSearchText}
+                        searchDisabled={!teacherSelected}
+                        selectedIds={selectedAssignedIds}
+                        loading={loadingStudents}
+                        teacherSelected={teacherSelected}
+                        onSearchTextChange={setAssignedSearchText}
+                        onSelectedIdsChange={setSelectedAssignedIds}
+                        onRowDragStart={(event, studentId) =>
+                            handleDragStart(event, 'assigned', studentId)
+                        }
+                        onRowDragEnd={() => setDragPayload(null)}
+                        onDrop={(event) => handleDrop(event, 'assigned')}
+                    />
                 </div>
 
                 <div className="advisor-save-actions">
@@ -742,10 +405,9 @@ export default function AdvisorAssignmentPage() {
                         icon={<SaveOutlined />}
                         loading={saving}
                         disabled={
-                            !selectedTeacherId ||
+                            !teacherSelected ||
                             !hasAssignmentChanges ||
-                            loadingUnassigned ||
-                            loadingAssigned
+                            loadingStudents
                         }
                         onClick={handleSave}
                     >
