@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
-import { Button, Card, Input, List, Tag, Typography, message } from 'antd'
+import { Button, Card, Input, List, Tag, Typography } from 'antd'
+import { toast } from '../config/toast'
 import {
     mockLoginRedirectUrl,
     searchMockLoginUsers,
 } from '../services/mockLoginService'
 import type { MockLoginUser } from '../types/MockLogin'
+import { logError } from '../utils/logger'
 
 export default function MockLoginPage() {
     const [query, setQuery] = useState('')
@@ -30,8 +32,8 @@ export default function MockLoginPage() {
         try {
             setResults(await searchMockLoginUsers(q))
         } catch (err) {
-            console.error(err)
-            message.error('ค้นหาผู้ใช้ไม่สำเร็จ')
+            logError(err)
+            toast.error('ค้นหาผู้ใช้ไม่สำเร็จ')
         } finally {
             setLoading(false)
         }

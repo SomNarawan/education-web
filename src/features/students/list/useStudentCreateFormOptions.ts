@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { getStudentCreateFormOptions } from '../../../services/studentService'
 import type { StudentCreateFormOptions } from '../../../types/StudentCreateFormOptions'
+import { logError } from '../../../utils/logger'
 
 type OptionsResult =
     | { options: StudentCreateFormOptions; error: null }
@@ -33,7 +34,7 @@ export function useStudentCreateFormOptions(
                 if (active) setResult({ options, error: null })
             } catch (error) {
                 if (active) {
-                    console.error(
+                    logError(
                         'Unable to preload student form options',
                         error instanceof Error ? error.message : undefined,
                     )
@@ -55,13 +56,15 @@ export function useStudentCreateFormOptions(
         }
     }, [attempt, enabled])
 
+    const retry = useCallback(() => {
+        setResult(null)
+        setAttempt((current) => current + 1)
+    }, [])
+
     return {
         options: enabled ? result?.options ?? null : null,
         loading: enabled && result === null,
         error: enabled ? result?.error ?? null : null,
-        retry: () => {
-            setResult(null)
-            setAttempt((current) => current + 1)
-        },
+        retry,
     }
 }

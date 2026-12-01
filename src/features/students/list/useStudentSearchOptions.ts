@@ -1,4 +1,4 @@
-import { message } from 'antd'
+import { toast } from '../../../config/toast'
 import { useEffect, useState } from 'react'
 import {
     getNoteTypes,
@@ -8,6 +8,7 @@ import {
 import type { ListOfValue } from '../../../types/ListOfValue'
 import type { SelectOption } from '../../../types/MasterData'
 import { toListOfValueOptions } from '../../../utils/listOfValue'
+import { logError } from '../../../utils/logger'
 
 interface UseStudentSearchOptionsParams {
     enabled: boolean
@@ -46,10 +47,10 @@ export function useStudentSearchOptions({
             } catch (error) {
                 if (cancelled) return
 
-                console.error(error)
+                logError(error)
                 const errorMessage = 'โหลดประเภท Note ไม่สำเร็จ'
                 setNoteTypesError(errorMessage)
-                message.error(errorMessage)
+                toast.error(errorMessage)
             } finally {
                 if (!cancelled) setNoteTypesLoading(false)
             }
@@ -89,10 +90,10 @@ export function useStudentSearchOptions({
             } catch (error) {
                 if (cancelled) return
 
-                console.error(error)
+                logError(error)
                 const errorMessage = 'โหลดข้อมูลตัวเลือกค้นหาไม่สำเร็จ'
                 setLookupError(errorMessage)
-                message.error(errorMessage)
+                toast.error(errorMessage)
             } finally {
                 if (!cancelled) setLookupLoading(false)
             }

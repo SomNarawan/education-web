@@ -15,6 +15,7 @@ import type {
 } from '../../../types/StudentImport'
 import type { ListOfValue } from '../../../types/ListOfValue'
 import { formatThaiDateTime } from '../../../utils/dateFormat'
+import { logError } from '../../../utils/logger'
 
 const statusDisplay: Record<
     StudentImportStatus,
@@ -89,7 +90,7 @@ export default function StudentImportHistoryTable({
                     setDepartments(departmentOptions)
                 }
             } catch (error) {
-                console.error(
+                logError(
                     'Unable to load departments for student import history',
                     error,
                 )

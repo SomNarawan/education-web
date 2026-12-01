@@ -16,8 +16,8 @@ import {
     Space,
     Typography,
     Upload,
-    message,
 } from 'antd'
+import { toast } from '../../../config/toast'
 import type { UploadProps } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import ListOfValueSelect from '../../../components/custom/ListOfValueSelect'
@@ -27,7 +27,6 @@ import {
     parseImportError,
     validateXlsxImportFile,
 } from '../../imports/importUtils'
-import { useAuth } from '../../../hooks/useAuth'
 import {
     getCurriculums,
     getSystemDepartments,
@@ -40,6 +39,7 @@ import {
 import type { Curriculum, StudyPlan } from '../../../types/MasterData'
 import type { ListOfValue } from '../../../types/ListOfValue'
 import { runStudentImportOnce } from './studentImportUtils'
+import { logError } from '../../../utils/logger'
 
 const excelMimeType =
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -57,7 +57,6 @@ interface StudentImportFormValues {
 export default function StudentImportPicker({
     onImportComplete,
 }: StudentImportPickerProps) {
-    const { clearSession } = useAuth()
     const importLock = useRef(false)
     const [selectionForm] = Form.useForm<StudentImportFormValues>()
     const [selectedFile, setSelectedFile] = useState<File | null>(null)
@@ -88,8 +87,8 @@ export default function StudentImportPicker({
                 }
             } catch (error) {
                 if (!cancelled) {
-                    console.error('Unable to load curriculums', error)
-                    message.error('โหลดข้อมูลหลักสูตรไม่สำเร็จ')
+                    logError('Unable to load curriculums', error)
+                    toast.error('โหลดข้อมูลหลักสูตรไม่สำเร็จ')
                 }
             } finally {
                 if (!cancelled) {
@@ -118,8 +117,8 @@ export default function StudentImportPicker({
                 }
             } catch (error) {
                 if (!cancelled) {
-                    console.error('Unable to load system departments', error)
-                    message.error('โหลดข้อมูลภาควิชาไม่สำเร็จ')
+                    logError('Unable to load system departments', error)
+                    toast.error('โหลดข้อมูลภาควิชาไม่สำเร็จ')
                 }
             } finally {
                 if (!cancelled) {
@@ -152,8 +151,8 @@ export default function StudentImportPicker({
                 }
             } catch (error) {
                 if (!cancelled) {
-                    console.error('Unable to load study plans', error)
-                    message.error('โหลดข้อมูลแผนการเรียนไม่สำเร็จ')
+                    logError('Unable to load study plans', error)
+                    toast.error('โหลดข้อมูลแผนการเรียนไม่สำเร็จ')
                 }
             } finally {
                 if (!cancelled) {
@@ -192,18 +191,14 @@ export default function StudentImportPicker({
             setTemplateDownloading(true)
             const result = await downloadStudentImportTemplate(curriculumId)
             downloadBlob(result.blob, result.fileName)
-            message.success('ดาวน์โหลดไฟล์ Template สำเร็จ')
+            toast.success('ดาวน์โหลดไฟล์ Template สำเร็จ')
         } catch (error) {
-            console.error('Unable to download student import template', error)
+            logError('Unable to download student import template', error)
             const parsedError = await parseImportError(
                 error,
                 'ดาวน์โหลดไฟล์ Template นักศึกษาไม่สำเร็จ',
             )
-            message.error(parsedError.message)
-
-            if (parsedError.status === 401) {
-                clearSession()
-            }
+            toast.error(parsedError.message)
         } finally {
             setTemplateDownloading(false)
         }
@@ -270,33 +265,30 @@ export default function StudentImportPicker({
                 setUploadPercent(100)
                 const { summary } = result
                 if (!summary) {
-                    message.warning('ไม่ได้รับข้อมูลสรุปการนำเข้า กรุณาตรวจสอบประวัติการ Import')
+                    toast.warning('ไม่ได้รับข้อมูลสรุปการนำเข้า กรุณาตรวจสอบประวัติการ Import')
                 } else {
                     const summaryMessage = `นำเข้าทั้งหมด ${summary.total} รายการ สำเร็จ ${summary.success} รายการ และไม่สำเร็จ ${summary.failed} รายการ`
 
                     if (summary.failed === 0) {
-                        message.success(summaryMessage)
+                        toast.success(summaryMessage)
                     } else if (summary.success === 0) {
-                        message.error(summaryMessage)
+                        toast.error(summaryMessage)
                     } else {
-                        message.warning(summaryMessage)
+                        toast.warning(summaryMessage)
                     }
                 }
 
                 setSelectedFile(null)
                 refreshHistory = true
             } catch (error) {
-                console.error('Unable to import students', error)
+                logError('Unable to import students', error)
                 const parsedError = await parseImportError(
                     error,
                     'นำเข้านักศึกษาไม่สำเร็จ',
                 )
-                message.error(parsedError.message)
+                toast.error(parsedError.message)
+                // After a 401 the interceptor is already leaving the page.
                 refreshHistory = parsedError.status !== 401
-
-                if (parsedError.status === 401) {
-                    clearSession()
-                }
             } finally {
                 if (refreshHistory) {
                     await onImportComplete()

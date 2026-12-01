@@ -1,6 +1,7 @@
 import axios from 'axios'
 import api from '../config/axios'
 
+import { logError, logDebug } from './logger'
 export type BackendConnectivityResult =
     | { ok: true; status: number }
     | { ok: false; message: string }
@@ -14,7 +15,7 @@ export async function checkBackendConnectivity(): Promise<BackendConnectivityRes
     try {
         const res = await api.get('/me', { timeout: 8000 })
 
-        console.log(
+        logDebug(
             `[backend-connectivity] เชื่อมต่อสำเร็จ — ${baseURL}/me → HTTP ${res.status}`,
         )
 
@@ -22,7 +23,7 @@ export async function checkBackendConnectivity(): Promise<BackendConnectivityRes
     } catch (err) {
         if (axios.isAxiosError(err)) {
             if (err.response) {
-                console.log(
+                logDebug(
                     `[backend-connectivity] เชื่อมต่อสำเร็จ (ได้ response จาก server) — ${baseURL}/me → HTTP ${err.response.status}`,
                 )
 
@@ -34,7 +35,7 @@ export async function checkBackendConnectivity(): Promise<BackendConnectivityRes
                     ? `หมดเวลาเชื่อมต่อ (timeout) หลัง 8 วินาที`
                     : `ไม่ได้รับ response จาก server เลย (${err.message}) — สาเหตุที่เป็นไปได้: backend ไม่ได้รันอยู่, ผิด URL/พอร์ต, network ล่ม, หรือถูก CORS บล็อก (เปิด DevTools > Console/Network เพื่อดู error ตัวจริงจาก browser)`
 
-            console.error(
+            logError(
                 `[backend-connectivity] เชื่อมต่อ backend ไม่สำเร็จ — ${baseURL}/me\n${detail}`,
                 err,
             )
@@ -42,7 +43,7 @@ export async function checkBackendConnectivity(): Promise<BackendConnectivityRes
             return { ok: false, message: detail }
         }
 
-        console.error(
+        logError(
             `[backend-connectivity] เกิดข้อผิดพลาดที่ไม่คาดคิดระหว่างเชื่อมต่อ backend — ${baseURL}/me`,
             err,
         )

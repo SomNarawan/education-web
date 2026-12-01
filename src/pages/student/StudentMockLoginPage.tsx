@@ -1,4 +1,5 @@
-import { Button, Card, Input, List, Tag, Typography, message } from 'antd'
+import { Button, Card, Input, List, Tag, Typography } from 'antd'
+import { toast } from '../../config/toast'
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
@@ -7,6 +8,7 @@ import {
     searchMockLoginStudents,
 } from '../../services/mockLoginService'
 import type { MockLoginStudent } from '../../types/MockLogin'
+import { logError } from '../../utils/logger'
 
 export default function StudentMockLoginPage() {
     const { currentRole, user } = useAuth()
@@ -31,8 +33,8 @@ export default function StudentMockLoginPage() {
         try {
             setResults(await searchMockLoginStudents(normalizedQuery))
         } catch (error) {
-            console.error(error)
-            message.error('ค้นหาผู้ใช้ไม่สำเร็จ')
+            logError(error)
+            toast.error('ค้นหาผู้ใช้ไม่สำเร็จ')
         } finally {
             setLoading(false)
         }
