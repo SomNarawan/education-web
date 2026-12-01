@@ -28,6 +28,29 @@ export default defineConfig(({ mode }) => {
         optimizeDeps: {
             include: ['@ant-design/plots'],
         },
+        build: {
+            // @ant-design/plots bundles all of G2 (~1 MB, ~290 kB gzip). It
+            // sits in its own "charts" chunk, loaded only by the pages that
+            // draw charts and cached once for all of them; start-up loads
+            // about 260 kB gzip without it. The limit is set just above that
+            // chunk so any other oversized chunk still warns.
+            chunkSizeWarningLimit: 1100,
+            rolldownOptions: {
+                output: {
+                    codeSplitting: {
+                        groups: [
+                            {
+                                name: 'charts',
+                                test: /node_modules[\\/](@ant-design[\\/]plots|@antv)[\\/]/,
+                                // Leave shared helpers (used by antd too) where
+                                // they were, or start-up would load this chunk.
+                                includeDependenciesRecursively: false,
+                            },
+                        ],
+                    },
+                },
+            },
+        },
         server:
             apiProxyTarget && apiProxyPath
                 ? {
