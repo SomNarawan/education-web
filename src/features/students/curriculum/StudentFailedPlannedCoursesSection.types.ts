@@ -1,7 +1,7 @@
 import type { FailedPlannedCourseRow } from '../../../types/CurriculumDetail'
 
 export interface StudentFailedPlannedCoursesSectionProps {
-    studentCode: string
+    studentId: number | null
 }
 
 export interface CourseResultTableProps {

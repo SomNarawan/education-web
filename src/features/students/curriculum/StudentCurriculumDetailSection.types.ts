@@ -2,7 +2,7 @@ import type { DataNode } from 'antd/es/tree'
 import type { CurriculumCourseRow } from '../../../types/CurriculumDetail'
 
 export interface StudentCurriculumDetailSectionProps {
-    studentCode: string
+    studentId: number | null
     studyPlanId: number
 }
 
@@ -19,6 +19,6 @@ export interface CurriculumTreeData {
 }
 
 export interface TreeSelection {
-    studentCode: string
+    studentId: number | null
     categoryId: number
 }

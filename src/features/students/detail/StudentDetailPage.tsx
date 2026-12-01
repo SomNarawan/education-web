@@ -6,11 +6,11 @@ import {
     Form,
     Row,
     Skeleton,
-    message,
 } from 'antd'
+import { toast } from '../../../config/toast'
 import TextArea from 'antd/es/input/TextArea'
 import { FileTextOutlined, ReloadOutlined } from '@ant-design/icons'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import type { StudentDetailResponse } from '../../../types/StudentDetailResponse'
 import {
@@ -28,34 +28,68 @@ import { useStudentPerformance } from '../performance/useStudentPerformance'
 import { useStudentNotes } from '../notes/useStudentNotes'
 import DetailItem from '../../../components/custom/DetailItem'
 import ListOfValueSelect from '../../../components/custom/ListOfValueSelect'
-import type { ListOfValue } from '../../../types/ListOfValue'
 import { toListOfValueOptions } from '../../../utils/listOfValue'
 import { useAuth } from '../../../hooks/useAuth'
-import { useLatestRequest } from '../../../hooks/useLatestRequest'
+import { useAsyncData } from '../../../hooks/useAsyncData'
 import ResetStudentGradesModal from './ResetStudentGradesModal'
 import type { ResetStudentGradesSelection } from './ResetStudentGradesModal'
 import { OTHER_NOTE_NAME } from '../notes/noteConstants'
 import GuardianPhoneHistory from '../GuardianPhoneHistory'
+import { logError } from '../../../utils/logger'
 
 interface NoteFormValues {
     note_type_id: number
     remark?: string
 }
 
+const NOTE_TYPES_ERROR = 'โหลดประเภท Note ไม่สำเร็จ'
+
+function handleNoteTypesError(error: unknown) {
+    logError(error)
+    toast.error(NOTE_TYPES_ERROR)
+}
+
+function handleStudentError(error: unknown) {
+    logError(error)
+    toast.error('โหลดข้อมูลนิสิตไม่สำเร็จ')
+}
+
 export default function StudentDetailPage() {
     const { id } = useParams()
-    const { currentRole } = useAuth()
+    const { currentRole, user } = useAuth()
 
-    const [student, setStudent] = useState<StudentDetailResponse | null>(null)
-    const [loading, setLoading] = useState(false)
+    const fetchStudent = useCallback(async () => {
+        const studentId = Number(id)
+
+        if (!id || Number.isNaN(studentId)) {
+            toast.error('รหัสนิสิตไม่ถูกต้อง')
+            return null
+        }
+
+        return getStudentDetail(studentId)
+    }, [id])
+    const {
+        data: student,
+        loading,
+        reload: loadStudent,
+    } = useAsyncData<StudentDetailResponse | null>(fetchStudent, {
+        initialData: null,
+        onError: handleStudentError,
+    })
     const [resetGradesOpen, setResetGradesOpen] = useState(false)
     const [resettingGrades, setResettingGrades] = useState(false)
     const [gradeDataVersion, setGradeDataVersion] = useState(0)
 
     const [noteForm] = Form.useForm<NoteFormValues>()
-    const [noteTypes, setNoteTypes] = useState<ListOfValue[]>([])
-    const [noteTypesLoading, setNoteTypesLoading] = useState(false)
-    const [noteTypesError, setNoteTypesError] = useState<string | null>(null)
+    const {
+        data: noteTypes,
+        loading: noteTypesLoading,
+        error: noteTypesLoadError,
+    } = useAsyncData(getNoteTypes, {
+        initialData: [],
+        onError: handleNoteTypesError,
+    })
+    const noteTypesError = noteTypesLoadError ? NOTE_TYPES_ERROR : null
     const [savingNote, setSavingNote] = useState(false)
 
     const [noteHistoryOpen, setNoteHistoryOpen] = useState(false)
@@ -70,10 +104,7 @@ export default function StudentDetailPage() {
         semesterRows,
         courseGroupDatasets,
         loading: loadingPerformance,
-    } = useStudentPerformance(
-        student?.student_code ?? '',
-        gradeDataVersion,
-    )
+    } = useStudentPerformance(student?.id ?? null, gradeDataVersion)
 
     const noteTypeId = Form.useWatch('note_type_id', noteForm)
     const selectedNoteType = noteTypes.find(
@@ -93,70 +124,19 @@ export default function StudentDetailPage() {
               .join('/')
         : '-'
 
-    const loadNoteTypes = useCallback(async () => {
-        try {
-            setNoteTypesLoading(true)
-            setNoteTypesError(null)
-            const data = await getNoteTypes()
-            setNoteTypes(data)
-        } catch (error) {
-            console.error(error)
-            const errorMessage = 'โหลดประเภท Note ไม่สำเร็จ'
-            setNoteTypesError(errorMessage)
-            message.error(errorMessage)
-        } finally {
-            setNoteTypesLoading(false)
-        }
-    }, [])
-
-    const startStudentRequest = useLatestRequest()
-
-    const loadStudent = useCallback(async () => {
-        const isLatest = startStudentRequest()
-
-        try {
-            setLoading(true)
-
-            const studentId = Number(id)
-
-            if (!id || Number.isNaN(studentId)) {
-                message.error('รหัสนิสิตไม่ถูกต้อง')
-                setStudent(null)
-                return
-            }
-
-            const student = await getStudentDetail(studentId)
-            if (isLatest()) setStudent(student)
-        } catch (error) {
-            if (!isLatest()) return
-
-            console.error(error)
-            message.error('โหลดข้อมูลนิสิตไม่สำเร็จ')
-            setStudent(null)
-        } finally {
-            if (isLatest()) setLoading(false)
-        }
-    }, [id, startStudentRequest])
-
-    useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        loadStudent()
-        loadNoteTypes()
-    }, [loadNoteTypes, loadStudent])
-
     const handleOpenNoteHistory = async () => {
         if (!student?.id) {
-            message.error('ไม่พบข้อมูลนิสิต')
+            toast.error('ไม่พบข้อมูลนิสิต')
             return
         }
 
-        setNoteHistoryOpen(true)
-        await loadNotes()
+        // Open with the notes already loaded.
+        if (await loadNotes()) setNoteHistoryOpen(true)
     }
 
     const handleAddNote = async () => {
         if (!student?.id) {
-            message.error('ไม่พบข้อมูลนิสิต')
+            toast.error('ไม่พบข้อมูลนิสิต')
             return
         }
 
@@ -177,15 +157,15 @@ export default function StudentDetailPage() {
                 remark: isOtherNoteType ? values.remark?.trim() : null,
             })
 
-            message.success('บันทึก Note สำเร็จ')
+            toast.success('บันทึก Note สำเร็จ')
             noteForm.resetFields()
 
             if (noteHistoryOpen) {
                 await loadNotes()
             }
         } catch (error) {
-            console.error(error)
-            message.error('บันทึก Note ไม่สำเร็จ')
+            logError(error)
+            toast.error('บันทึก Note ไม่สำเร็จ')
         } finally {
             setSavingNote(false)
         }
@@ -199,14 +179,14 @@ export default function StudentDetailPage() {
         selection: ResetStudentGradesSelection,
     ): Promise<boolean> => {
         if (!student?.student_code) {
-            message.error('ไม่พบรหัสนิสิต')
+            toast.error('ไม่พบรหัสนิสิต')
             return false
         }
 
         try {
             setResettingGrades(true)
             const result = await resetStudentGrades(
-                student.student_code,
+                student.id,
                 selection.scope === 'all'
                     ? { scope: 'all' }
                     : {
@@ -217,20 +197,20 @@ export default function StudentDetailPage() {
             )
 
             if (result.reset_count > 0) {
-                message.success(
+                toast.success(
                     `รีเซ็ตผลการเรียนสำเร็จ ${result.reset_count} รายการ`,
                 )
             } else {
-                message.warning('ไม่พบผลการเรียนในปีและเทอมที่เลือก')
+                toast.warning('ไม่พบผลการเรียนในปีและเทอมที่เลือก')
             }
 
             setResetGradesOpen(false)
             setGradeDataVersion((version) => version + 1)
-            await loadStudent()
+            loadStudent()
             return true
         } catch (error) {
-            console.error('Unable to reset student grades', error)
-            message.error('รีเซ็ตผลการเรียนไม่สำเร็จ')
+            logError('Unable to reset student grades', error)
+            toast.error('รีเซ็ตผลการเรียนไม่สำเร็จ')
             return false
         } finally {
             setResettingGrades(false)
@@ -423,6 +403,7 @@ export default function StudentDetailPage() {
                                     extra={
                                         <Button
                                             icon={<FileTextOutlined />}
+                                            loading={loadingNotes && !noteHistoryOpen}
                                             onClick={handleOpenNoteHistory}
                                         >
                                             ดูประวัติ Note
@@ -521,14 +502,14 @@ export default function StudentDetailPage() {
                                     <Col xs={24}>
                                         <StudentFailedPlannedCoursesSection
                                             key={`failed-${gradeDataVersion}`}
-                                            studentCode={student.student_code}
+                                            studentId={student.id}
                                         />
                                     </Col>
 
                                     <Col xs={24}>
                                         <StudentCurriculumDetailSection
                                             key={`curriculum-${gradeDataVersion}`}
-                                            studentCode={student.student_code}
+                                            studentId={student.id}
                                             studyPlanId={student.study_plan_id}
                                         />
                                     </Col>
@@ -551,6 +532,11 @@ export default function StudentDetailPage() {
                             onClose={() => setNoteHistoryOpen(false)}
                             onDelete={handleDeleteNote}
                             showDelete={true}
+                            canDelete={(note) =>
+                                currentRole === 'admin' ||
+                                (Boolean(user?.teacherId) &&
+                                    note.created_by === user?.teacherId)
+                            }
                         />
                         <ResetStudentGradesModal
                             open={resetGradesOpen}

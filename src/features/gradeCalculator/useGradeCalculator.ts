@@ -1,4 +1,5 @@
-import { Form, message } from 'antd'
+import { Form } from 'antd'
+import { toast } from '../../config/toast'
 import { useEffect, useMemo, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { appMode } from '../../config/appMode'
@@ -16,7 +17,7 @@ import {
     isStudentGradeDataMissingError,
 } from '../../services/studentJsonDataService'
 import {
-    getStudentDetailByCode,
+    getStudentDetail,
     getStudyingStudents,
 } from '../../services/studentService'
 import type { StudentAcademicOverview } from '../../types/StudentAcademicOverview'
@@ -37,6 +38,7 @@ import {
     restoreGradePrediction,
     updateOtherCourseSelection,
 } from './gradeCalculatorUtils'
+import { logError } from '../../utils/logger'
 
 interface GradeCalculatorData {
     overview: StudentAcademicOverview
@@ -46,9 +48,11 @@ interface GradeCalculatorData {
 
 async function loadStudentOptions(
     isStudent: boolean,
+    studentId: number | null,
     studentCode: string,
 ): Promise<StudentOption[]> {
-    const student = isStudent ? await getStudentDetailByCode(studentCode) : null
+    const student =
+        isStudent && studentId ? await getStudentDetail(studentId) : null
     const students = isStudent ? (student ? [student] : []) : await getStudyingStudents()
 
     return students.map((item) => ({
@@ -59,12 +63,10 @@ async function loadStudentOptions(
 }
 
 async function loadCourseGroupPerformance(
-    studentCode: string,
+    studentId: number,
 ): Promise<StudentGraphData['by_group']> {
-    if (!/^\d+$/.test(studentCode.trim())) return {}
-
     try {
-        const data = await getStudentGraphs(studentCode)
+        const data = await getStudentGraphs(studentId)
         return data.by_group
     } catch (error) {
         if (isStudentGradeDataMissingError(error)) return {}
@@ -74,12 +76,11 @@ async function loadCourseGroupPerformance(
 
 async function loadCalculatorData(
     studentId: number,
-    studentCode: string,
 ): Promise<GradeCalculatorData> {
     const [overview, unattempted, performanceByGroup] = await Promise.all([
         getStudentAcademicOverview(studentId),
         getStudentUnattemptedCourses(studentId),
-        loadCourseGroupPerformance(studentCode),
+        loadCourseGroupPerformance(studentId),
     ])
 
     return {
@@ -93,7 +94,7 @@ async function loadCalculatorData(
 }
 
 export function useGradeCalculator() {
-    const { currentRole, studentCode } = useCurrentStudent()
+    const { currentRole, studentCode, studentId } = useCurrentStudent()
     const isStudent = appMode === 'student' || currentRole === 'student'
     const [studentOptions, setStudentOptions] = useState<StudentOption[]>([])
     const [selectedStudentId, setSelectedStudentId] = useState<number | null>(null)
@@ -117,7 +118,7 @@ export function useGradeCalculator() {
         const loadStudents = async () => {
             try {
                 setLoadingStudents(true)
-                const options = await loadStudentOptions(isStudent, studentCode)
+                const options = await loadStudentOptions(isStudent, studentId, studentCode)
 
                 if (cancelled) return
 
@@ -130,13 +131,13 @@ export function useGradeCalculator() {
             } catch (error) {
                 if (cancelled) return
 
-                console.error('Unable to load grade calculator students', error)
+                logError('Unable to load grade calculator students', error)
                 setStudentOptions([])
                 setSelectedStudentId(null)
                 setData(null)
                 setSelectedCourseIds([])
                 setCalculationResult(null)
-                message.error('โหลดรายชื่อนิสิตไม่สำเร็จ')
+                toast.error('โหลดรายชื่อนิสิตไม่สำเร็จ')
             } finally {
                 if (!cancelled) setLoadingStudents(false)
             }
@@ -147,7 +148,7 @@ export function useGradeCalculator() {
         return () => {
             cancelled = true
         }
-    }, [isStudent, studentCode])
+    }, [isStudent, studentCode, studentId])
 
     useEffect(() => {
         if (!selectedStudentId || !selectedStudentCode) return
@@ -157,10 +158,7 @@ export function useGradeCalculator() {
         const loadOverview = async () => {
             try {
                 setLoadingOverview(true)
-                const calculatorData = await loadCalculatorData(
-                    selectedStudentId,
-                    selectedStudentCode,
-                )
+                const calculatorData = await loadCalculatorData(selectedStudentId)
 
                 if (cancelled) return
 
@@ -171,10 +169,10 @@ export function useGradeCalculator() {
             } catch (error) {
                 if (cancelled) return
 
-                console.error('Unable to load grade calculator data', error)
+                logError('Unable to load grade calculator data', error)
                 setData(null)
                 setSelectedCourseIds([])
-                message.error('โหลดข้อมูลผลการเรียนไม่สำเร็จ')
+                toast.error('โหลดข้อมูลผลการเรียนไม่สำเร็จ')
             } finally {
                 if (!cancelled) setLoadingOverview(false)
             }
@@ -251,14 +249,14 @@ export function useGradeCalculator() {
             })
 
             if (!latest) {
-                message.warning('ยังไม่มีประวัติการคำนวณผลการเรียน')
+                toast.warning('ยังไม่มีประวัติการคำนวณผลการเรียน')
                 return
             }
 
             const restored = restoreGradePrediction(latest.courses, predictionCourses)
 
             if (restored.courseIds.length === 0) {
-                message.warning('ไม่พบรายวิชาจากการคำนวณล่าสุดในข้อมูลรายวิชาปัจจุบัน')
+                toast.warning('ไม่พบรายวิชาจากการคำนวณล่าสุดในข้อมูลรายวิชาปัจจุบัน')
                 return
             }
 
@@ -269,16 +267,16 @@ export function useGradeCalculator() {
             clearCalculation()
 
             if (restored.unavailableCourseCount > 0) {
-                message.warning(
+                toast.warning(
                     `ดึงข้อมูลล่าสุดแล้ว แต่ข้าม ${restored.unavailableCourseCount} วิชาที่ไม่มีในข้อมูลปัจจุบัน`,
                 )
                 return
             }
 
-            message.success('ดึงข้อมูลการคำนวณล่าสุดแล้ว สามารถแก้ไขและคำนวณใหม่ได้')
+            toast.success('ดึงข้อมูลการคำนวณล่าสุดแล้ว สามารถแก้ไขและคำนวณใหม่ได้')
         } catch (error) {
-            console.error('Unable to load latest grade calculation', error)
-            message.error('ดึงข้อมูลการคำนวณล่าสุดไม่สำเร็จ')
+            logError('Unable to load latest grade calculation', error)
+            toast.error('ดึงข้อมูลการคำนวณล่าสุดไม่สำเร็จ')
         } finally {
             setLoadingLatestCalculation(false)
         }
@@ -286,7 +284,7 @@ export function useGradeCalculator() {
 
     const calculate = async () => {
         if (selectedCourses.length === 0) {
-            message.warning('กรุณาเลือกอย่างน้อย 1 รายวิชา')
+            toast.warning('กรุณาเลือกอย่างน้อย 1 รายวิชา')
             return
         }
 
@@ -307,7 +305,7 @@ export function useGradeCalculator() {
         )
 
         if (!result) {
-            message.warning('รายวิชาที่เลือกไม่มีหน่วยกิตสำหรับคำนวณ')
+            toast.warning('รายวิชาที่เลือกไม่มีหน่วยกิตสำหรับคำนวณ')
             return
         }
 
@@ -328,8 +326,8 @@ export function useGradeCalculator() {
             await createGradeCalculation(request)
             setCalculationSaved(true)
         } catch (error) {
-            console.error('Unable to save grade calculation', error)
-            message.error('คำนวณสำเร็จ แต่บันทึกประวัติไม่สำเร็จ')
+            logError('Unable to save grade calculation', error)
+            toast.error('คำนวณสำเร็จ แต่บันทึกประวัติไม่สำเร็จ')
         } finally {
             setSavingCalculation(false)
             setResultOpen(true)

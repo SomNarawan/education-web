@@ -1,4 +1,4 @@
-import { message } from 'antd'
+import { toast } from '../../../config/toast'
 import { useEffect, useState } from 'react'
 import {
     getStudentGraphs,
@@ -11,6 +11,7 @@ import type {
     StudentSemesterPerformance,
     StudentSemesterPerformanceRow,
 } from '../../../types/StudentSemesterPerformance'
+import { logError } from '../../../utils/logger'
 
 const creditStatusLabels: Record<string, string> = {
     credit_study: 'หน่วยกิตที่เรียน',
@@ -54,7 +55,7 @@ function buildCreditStatuses(
     }))
 }
 
-export function useStudentPerformance(studentCode: string, refreshKey = 0) {
+export function useStudentPerformance(studentId: number | null, refreshKey = 0) {
     const [creditStatuses, setCreditStatuses] = useState<
         SemesterCreditStatus[]
     >([])
@@ -64,10 +65,10 @@ export function useStudentPerformance(studentCode: string, refreshKey = 0) {
     const [courseGroupDatasets, setCourseGroupDatasets] = useState<
         CourseGroupDataset[]
     >([])
-    const [loading, setLoading] = useState(Boolean(studentCode))
+    const [loading, setLoading] = useState(Boolean(studentId))
 
     useEffect(() => {
-        if (!studentCode) {
+        if (!studentId) {
             return
         }
 
@@ -76,7 +77,7 @@ export function useStudentPerformance(studentCode: string, refreshKey = 0) {
         const loadPerformance = async () => {
             try {
                 setLoading(true)
-                const data = await getStudentGraphs(studentCode)
+                const data = await getStudentGraphs(studentId)
 
                 if (cancelled) return
 
@@ -97,8 +98,8 @@ export function useStudentPerformance(studentCode: string, refreshKey = 0) {
                 if (cancelled) return
 
                 if (!isStudentGradeDataMissingError(error)) {
-                    console.error(error)
-                    message.error('โหลดรายงานผลการเรียนไม่สำเร็จ')
+                    logError(error)
+                    toast.error('โหลดรายงานผลการเรียนไม่สำเร็จ')
                 }
                 setCreditStatuses([])
                 setSemesterRows([])
@@ -115,7 +116,7 @@ export function useStudentPerformance(studentCode: string, refreshKey = 0) {
         return () => {
             cancelled = true
         }
-    }, [refreshKey, studentCode])
+    }, [refreshKey, studentId])
 
     return {
         creditStatuses,

@@ -7,14 +7,12 @@ import type {
     StudentGraphData,
 } from '../types/StudentJsonData'
 
-function getStudentDataPath(studentCode: string, resource: string) {
-    const normalizedStudentCode = studentCode.trim()
-
-    if (!/^\d+$/.test(normalizedStudentCode)) {
-        throw new Error('Student code must contain digits only')
+function getStudentDataPath(studentId: number, resource: string) {
+    if (!Number.isInteger(studentId) || studentId < 1) {
+        throw new Error('Student id must be a positive integer')
     }
 
-    return `/students/${encodeURIComponent(normalizedStudentCode)}/${resource}`
+    return `/students/${studentId}/${resource}`
 }
 
 export function isStudentGradeDataMissingError(error: unknown): boolean {
@@ -22,30 +20,30 @@ export function isStudentGradeDataMissingError(error: unknown): boolean {
 }
 
 export async function getStudentEnrollment(
-    studentCode: string,
+    studentId: number,
 ): Promise<StudentEnrollmentData> {
     const response = await api.get<ApiResponse<StudentEnrollmentData>>(
-        getStudentDataPath(studentCode, 'enrollments'),
+        getStudentDataPath(studentId, 'enrollments'),
     )
 
     return response.data.data
 }
 
 export async function getStudentEnrollmentStatuses(
-    studentCode: string,
+    studentId: number,
 ): Promise<StudentEnrollmentStatusesData> {
     const response = await api.get<ApiResponse<StudentEnrollmentStatusesData>>(
-        getStudentDataPath(studentCode, 'enrollment-statuses'),
+        getStudentDataPath(studentId, 'enrollment-statuses'),
     )
 
     return response.data.data
 }
 
 export async function getStudentGraphs(
-    studentCode: string,
+    studentId: number,
 ): Promise<StudentGraphData> {
     const response = await api.get<ApiResponse<StudentGraphData>>(
-        getStudentDataPath(studentCode, 'performance-summary'),
+        getStudentDataPath(studentId, 'performance-summary'),
     )
 
     return response.data.data

@@ -5,7 +5,7 @@ import React, {
     useState,
     useRef,
 } from 'react'
-import { message } from 'antd'
+import { toast } from '../config/toast'
 import type {
     AppRole,
     AuthUser,
@@ -16,10 +16,12 @@ import {
 } from '../config/appMode'
 import {
     authProvider,
+    authStorageKeys,
     clearStoredAuth,
     portalLogoutUrl,
 } from '../config/auth'
 import { getMe, logout as logoutRequest } from '../services/authService'
+import { logError } from '../utils/logger'
 
 type AuthContextType = {
     token: string | null
@@ -71,7 +73,7 @@ function parseStoredUser(value: string | null): AuthUser | null {
 }
 
 function getStoredRole(): AppRole | null {
-    const role = localStorage.getItem('current_role')
+    const role = localStorage.getItem(authStorageKeys.currentRole)
     if (role !== 'admin' && role !== 'teacher' && role !== 'student') {
         return null
     }
@@ -83,11 +85,11 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({
     children,
 }) => {
     const [token, setToken] = useState<string | null>(() => {
-        return localStorage.getItem('auth_token')
+        return localStorage.getItem(authStorageKeys.token)
     })
 
     const [user, setUser] = useState<AuthUser | null>(() =>
-        parseStoredUser(localStorage.getItem('auth_user')),
+        parseStoredUser(localStorage.getItem(authStorageKeys.user)),
     )
 
     const [currentRole, setCurrentRoleState] = useState<AppRole | null>(
@@ -113,6 +115,10 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({
                 const studentCode = roles.includes('student')
                     ? payload.nontri_id
                     : null
+                const studentId =
+                    roles.includes('student') && payload.student_id
+                        ? Number(payload.student_id)
+                        : null
                 const studyPlanId =
                     payload.study_plan_id === null
                         ? null
@@ -125,6 +131,7 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({
                 const authUser: AuthUser = {
                     teacherId,
                     studentCode,
+                    studentId,
                     studyPlanId,
                     name,
                     roles,
@@ -133,7 +140,7 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({
                 }
 
                 setUser(authUser)
-                localStorage.setItem('auth_user', JSON.stringify(authUser))
+                localStorage.setItem(authStorageKeys.user, JSON.stringify(authUser))
 
                 const storedRole = getStoredRole()
                 const responseRole = payload.current_role
@@ -153,25 +160,23 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({
 
                 if (roleToSet) {
                     setCurrentRoleState(roleToSet)
-                    localStorage.setItem('current_role', roleToSet)
+                    localStorage.setItem(authStorageKeys.currentRole, roleToSet)
                 } else {
                     setCurrentRoleState(null)
-                    localStorage.removeItem('current_role')
+                    localStorage.removeItem(authStorageKeys.currentRole)
                 }
             })
             .catch((err) => {
                 if (cancelled) return
 
-                console.error(err)
-                message.error('ไม่สามารถโหลดข้อมูลผู้ใช้ได้')
+                logError(err)
+                toast.error('ไม่สามารถโหลดข้อมูลผู้ใช้ได้')
 
                 setToken(null)
                 setUser(null)
                 setCurrentRoleState(null)
 
-                localStorage.removeItem('auth_token')
-                localStorage.removeItem('auth_user')
-                localStorage.removeItem('current_role')
+                clearStoredAuth()
             })
             .finally(() => {
                 fetchingRef.current = false
@@ -186,11 +191,11 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({
     const loginWithToken = useCallback(async (t: string) => {
         setUser(null)
         setCurrentRoleState(null)
-        localStorage.removeItem('auth_user')
-        localStorage.removeItem('current_role')
+        localStorage.removeItem(authStorageKeys.user)
+        localStorage.removeItem(authStorageKeys.currentRole)
 
         setToken(t)
-        localStorage.setItem('auth_token', t)
+        localStorage.setItem(authStorageKeys.token, t)
     }, [])
 
     const clearSession = useCallback(() => {
@@ -221,7 +226,7 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({
         if (!appAllowedRoles.includes(role)) return
 
         setCurrentRoleState(role)
-        localStorage.setItem('current_role', role)
+        localStorage.setItem(authStorageKeys.currentRole, role)
     }, [])
 
     return (

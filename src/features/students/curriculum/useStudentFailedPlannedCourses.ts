@@ -1,4 +1,4 @@
-import { message } from 'antd'
+import { toast } from '../../../config/toast'
 import { useEffect, useState } from 'react'
 import {
     getStudentEnrollmentStatuses,
@@ -8,6 +8,7 @@ import type {
     CurriculumEnrollmentRecord,
     FailedPlannedCourseRow,
 } from '../../../types/CurriculumDetail'
+import { logError } from '../../../utils/logger'
 
 function buildRows(
     rows: CurriculumEnrollmentRecord[],
@@ -19,7 +20,7 @@ function buildRows(
     }))
 }
 
-export function useStudentFailedPlannedCourses(studentCode: string) {
+export function useStudentFailedPlannedCourses(studentId: number | null) {
     const [failedRows, setFailedRows] = useState<FailedPlannedCourseRow[]>([])
     const [clearedBacklogRows, setClearedBacklogRows] = useState<
         FailedPlannedCourseRow[]
@@ -30,14 +31,14 @@ export function useStudentFailedPlannedCourses(studentCode: string) {
     const [loading, setLoading] = useState(false)
 
     useEffect(() => {
-        if (!studentCode) {
+        if (!studentId) {
             return
         }
 
         const loadCourses = async () => {
             try {
                 setLoading(true)
-                const data = await getStudentEnrollmentStatuses(studentCode)
+                const data = await getStudentEnrollmentStatuses(studentId)
                 setFailedRows(buildRows(data.enrollment_not_pass, 'not-pass'))
                 setClearedBacklogRows(
                     buildRows(data.enrollment_pass, 'pass'),
@@ -47,8 +48,8 @@ export function useStudentFailedPlannedCourses(studentCode: string) {
                 )
             } catch (error) {
                 if (!isStudentGradeDataMissingError(error)) {
-                    console.error(error)
-                    message.error('โหลดข้อมูลผลการเรียนไม่สำเร็จ')
+                    logError(error)
+                    toast.error('โหลดข้อมูลผลการเรียนไม่สำเร็จ')
                 }
                 setFailedRows([])
                 setClearedBacklogRows([])
@@ -59,7 +60,7 @@ export function useStudentFailedPlannedCourses(studentCode: string) {
         }
 
         loadCourses()
-    }, [studentCode])
+    }, [studentId])
 
     return {
         failedRows,

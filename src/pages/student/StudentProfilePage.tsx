@@ -1,59 +1,51 @@
 import { EditOutlined } from '@ant-design/icons'
-import { Alert, Button, Empty, Skeleton, message } from 'antd'
-import { useCallback, useEffect, useState } from 'react'
+import { Alert, Button, Empty, Skeleton } from 'antd'
+import { toast } from '../../config/toast'
+import { useCallback, useState } from 'react'
 import StudentContactModal from '../../features/students/profile/StudentContactModal'
 import type { StudentContactValues } from '../../features/students/profile/StudentContactModal'
 import StudentProfileDetails from '../../features/students/profile/StudentProfileDetails'
+import { useAsyncData } from '../../hooks/useAsyncData'
 import { useCurrentStudent } from '../../hooks/useCurrentStudent'
 import {
-    getStudentDetailByCode,
+    getStudentDetail,
     updateStudent,
 } from '../../services/studentService'
 import type { StudentDetailResponse } from '../../types/StudentDetailResponse'
+import { logError } from '../../utils/logger'
 
 export default function StudentProfilePage() {
-    const { studentCode } = useCurrentStudent()
-    const [student, setStudent] = useState<StudentDetailResponse | null>(null)
-    const [loading, setLoading] = useState(true)
-    const [error, setError] = useState<string | null>(null)
+    const { studentCode, studentId } = useCurrentStudent()
     const [editing, setEditing] = useState(false)
     const [saving, setSaving] = useState(false)
 
-    const loadStudent = useCallback(async () => {
-        if (!studentCode) {
-            setStudent(null)
-            setError('ไม่พบรหัสนิสิตจากข้อมูลผู้ใช้')
-            setLoading(false)
-            return
-        }
+    const fetchStudent = useCallback(
+        async () => (studentId ? getStudentDetail(studentId) : null),
+        [studentId],
+    )
+    const {
+        data: student,
+        setData: setStudent,
+        loading,
+        error: loadError,
+        reload: loadStudent,
+    } = useAsyncData<StudentDetailResponse | null>(fetchStudent, {
+        initialData: null,
+        enabled: Boolean(studentId),
+        onError: (requestError) => {
+            logError('Unable to load student profile', requestError)
+            toast.error('โหลดข้อมูลส่วนตัวไม่สำเร็จ')
+        },
+    })
 
-        try {
-            setLoading(true)
-            setError(null)
-
-            const data = await getStudentDetailByCode(studentCode)
-
-            if (!data) {
-                setStudent(null)
-                setError(`ไม่พบข้อมูลนิสิตรหัส ${studentCode}`)
-                return
-            }
-
-            setStudent(data)
-        } catch (loadError) {
-            console.error('Unable to load student profile', loadError)
-            setStudent(null)
-            setError('โหลดข้อมูลส่วนตัวไม่สำเร็จ')
-            message.error('โหลดข้อมูลส่วนตัวไม่สำเร็จ')
-        } finally {
-            setLoading(false)
-        }
-    }, [studentCode])
-
-    useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        void loadStudent()
-    }, [loadStudent])
+    let error: string | null = null
+    if (!studentId) {
+        error = 'ไม่พบข้อมูลนิสิตของผู้ใช้ กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่'
+    } else if (loadError) {
+        error = 'โหลดข้อมูลส่วนตัวไม่สำเร็จ'
+    } else if (!loading && !student) {
+        error = `ไม่พบข้อมูลนิสิตรหัส ${studentCode}`
+    }
 
     const saveContact = async (values: StudentContactValues) => {
         if (!student) return
@@ -67,10 +59,10 @@ export default function StudentProfilePage() {
 
             setStudent(updatedStudent)
             setEditing(false)
-            message.success('แก้ไขข้อมูลส่วนตัวเรียบร้อยแล้ว')
+            toast.success('แก้ไขข้อมูลส่วนตัวเรียบร้อยแล้ว')
         } catch (saveError) {
-            console.error('Unable to update student contact', saveError)
-            message.error('แก้ไขข้อมูลส่วนตัวไม่สำเร็จ')
+            logError('Unable to update student contact', saveError)
+            toast.error('แก้ไขข้อมูลส่วนตัวไม่สำเร็จ')
         } finally {
             setSaving(false)
         }
@@ -99,7 +91,7 @@ export default function StudentProfilePage() {
                     showIcon
                     message={error}
                     action={
-                        <Button size="small" onClick={() => void loadStudent()}>
+                        <Button size="small" onClick={loadStudent}>
                             ลองใหม่
                         </Button>
                     }

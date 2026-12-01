@@ -1,4 +1,4 @@
-import { message } from 'antd'
+import { toast } from '../../../config/toast'
 import { useEffect, useState } from 'react'
 import { getCurriculumCategories } from '../../../services/masterDataService'
 import {
@@ -11,6 +11,7 @@ import type {
     CurriculumCourseRow,
     CurriculumEnrollmentRecord,
 } from '../../../types/CurriculumDetail'
+import { logError } from '../../../utils/logger'
 
 function normalizeCurriculumCourse(
     course: CurriculumCourse,
@@ -81,7 +82,7 @@ function getErrorMessage(error: unknown, fallback: string) {
 }
 
 export function useStudentCurriculumDetail(
-    studentCode: string,
+    studentId: number | null,
     studyPlanId: number,
 ) {
     const [categories, setCategories] = useState<CurriculumCategory[]>([])
@@ -109,8 +110,8 @@ export function useStudentCurriculumDetail(
             } catch (error) {
                 if (cancelled) return
 
-                console.error(error)
-                message.error(
+                logError(error)
+                toast.error(
                     getErrorMessage(
                         error,
                         'โหลดหมวดหมู่หลักสูตรไม่สำเร็จ',
@@ -133,14 +134,19 @@ export function useStudentCurriculumDetail(
 
     useEffect(() => {
         const loadCourses = async () => {
+            if (!studentId) {
+                setRows([])
+                return
+            }
+
             try {
                 setLoadingCourses(true)
-                const data = await getStudentEnrollment(studentCode)
+                const data = await getStudentEnrollment(studentId)
                 setRows(buildRows(normalizeEnrollment(data.enrollment)))
             } catch (error) {
                 if (!isStudentGradeDataMissingError(error)) {
-                    console.error(error)
-                    message.error('โหลดข้อมูลผลการเรียนไม่สำเร็จ')
+                    logError(error)
+                    toast.error('โหลดข้อมูลผลการเรียนไม่สำเร็จ')
                 }
                 setRows([])
             } finally {
@@ -149,7 +155,7 @@ export function useStudentCurriculumDetail(
         }
 
         loadCourses()
-    }, [studentCode])
+    }, [studentId])
 
     return {
         categories,

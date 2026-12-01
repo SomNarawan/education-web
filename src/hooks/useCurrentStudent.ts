@@ -7,6 +7,7 @@ export function useCurrentStudent() {
         currentRole,
         user,
         studentCode: user?.studentCode?.trim() ?? '',
+        studentId: user?.studentId ?? null,
         studyPlanId: user?.studyPlanId ?? null,
     }
 }

@@ -4,7 +4,7 @@ import StudentFailedPlannedCoursesSection from '../../features/students/curricul
 import { useCurrentStudent } from '../../hooks/useCurrentStudent'
 
 export default function StudentGradesPage() {
-    const { studentCode, studyPlanId } = useCurrentStudent()
+    const { studentId, studyPlanId } = useCurrentStudent()
 
     return (
         <div className="student-page student-performance-page">
@@ -15,10 +15,10 @@ export default function StudentGradesPage() {
                 </div>
             </div>
 
-            <StudentFailedPlannedCoursesSection studentCode={studentCode} />
+            <StudentFailedPlannedCoursesSection studentId={studentId} />
             {studyPlanId ? (
                 <StudentCurriculumDetailSection
-                    studentCode={studentCode}
+                    studentId={studentId}
                     studyPlanId={studyPlanId}
                 />
             ) : (

@@ -5,13 +5,13 @@ import { useStudentPerformance } from '../../features/students/performance/useSt
 import { useCurrentStudent } from '../../hooks/useCurrentStudent'
 
 export default function StudentHomePage() {
-    const { studentCode } = useCurrentStudent()
+    const { studentId } = useCurrentStudent()
     const {
         creditStatuses,
         semesterRows,
         courseGroupDatasets,
         loading,
-    } = useStudentPerformance(studentCode)
+    } = useStudentPerformance(studentId)
     const hasPerformanceData =
         semesterRows.length > 0 || courseGroupDatasets.length > 0
 
