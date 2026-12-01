@@ -14,10 +14,9 @@ This repository is a frontend for an education/student information system.
 - Backend URL: `VITE_API_URL`, currently expected to point to an API whose
   responses usually have the shape `{ success, message, data }`
 
-`@tanstack/react-query`, React Hook Form, Zod, and their resolver are installed,
-but the current application does not use them. Do not introduce a second data or
-form pattern solely because these packages are available. Adopt one only when a
-task specifically benefits from it and keep the change internally consistent.
+Data loading uses `useAsyncData` and forms use Ant Design `Form`. Do not add a
+second data or form library (React Query, React Hook Form, Zod) for one screen;
+adopt one only for the whole app and keep the change internally consistent.
 
 ## Commands
 
@@ -27,12 +26,16 @@ Run commands from the repository root.
 npm run dev
 npm run lint
 npm run build
+npm test
 npm run preview
 ```
 
-Before handing off a code change, run `npm run lint` and `npm run build`.
-There is currently no automated test framework. For behavior that cannot be
-covered by the existing checks, describe the manual verification performed.
+Before handing off a code change, run `npm run lint`, `npm test` and
+`npm run build`. Unit tests (Vitest) sit next to the code they cover as
+`src/**/*.test.ts` and cover pure logic; run them through `npm test`, which
+works around a Windows drive-letter case issue (see `scripts/vitest.mjs`).
+For behavior that cannot be covered by the existing checks, describe the manual
+verification performed.
 
 ## Source structure
 
@@ -44,12 +47,12 @@ covered by the existing checks, describe the manual verification performed.
 - `src/layouts/`: shared page shells rendered around nested routes
 - `src/context/`: application-wide React context (authentication, address
   master data)
-- `src/hooks/`: shared hooks, including `useLatestRequest` for ignoring stale
-  async responses
+- `src/hooks/`: shared hooks, including `useAsyncData` for loading data
 - `src/services/`: API calls and request parameter construction
 - `src/config/`: the Axios client, app mode, auth and color configuration
 - `src/types/`: shared request and response types
 - `src/utils/`: shared helpers; read API errors with `src/utils/apiError.ts`
+  and log with `src/utils/logger.ts`
 - `src/assets/`: imported static assets
 - `src/styles.css`: active global application styles imported by `main.tsx`
 
@@ -58,10 +61,20 @@ components when practical. Add API operations to a domain service and reusable
 data contracts to `src/types/`. Keep route declarations centralized in
 `src/App.tsx`.
 
-For async loads whose inputs can change (route params, filters), ignore stale
-responses with `useLatestRequest` or an effect `cancelled` flag. Read error
-messages with `getApiErrorReason`, `getApiErrorBody` or `getApiErrorMessage`
-instead of calling `axios.isAxiosError` in components.
+Load data shown on a page with `useAsyncData`: pass a fetcher wrapped in
+`useCallback` with its inputs (route params, filters) as dependencies. It
+ignores stale responses and needs no `react-hooks/set-state-in-effect`
+suppression. Read error messages and statuses with the helpers in
+`src/utils/apiError.ts` instead of calling `axios.isAxiosError` in components.
+A 401 is handled once by the Axios interceptor in `src/config/axios.ts`; pages
+do not end the session themselves. Use `logError` / `logDebug` from
+`src/utils/logger.ts` instead of `console` (ESLint enforces `no-console`).
+Read and write auth storage through `authStorageKeys` in `src/config/auth.ts`.
+
+Load the data a modal needs before opening it, so it is usable as soon as it
+shows: show `loading` on the button that opens it, await the load, then open
+(and stay closed if the load failed). A modal may still load in place for
+changes made inside it, such as paging or a dependent select.
 
 ## TypeScript and React conventions
 
