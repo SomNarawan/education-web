@@ -24,11 +24,15 @@ import {
     mapSyncResult,
 } from './syncData'
 import { createSyncResultColumns } from './syncResultColumns'
+import { getStudyPlanSyncOutcome } from './studyPlanSyncOutcome'
+import { useStudyPlanSyncSelection } from './useStudyPlanSyncSelection'
+import ListOfValueSelect from '../../components/custom/ListOfValueSelect'
 import { describeApiError } from '../../utils/apiError'
 import { syncAcademicCalendars } from '../../services/academicCalendarService'
 import {
     getSyncHistory,
     syncMasterData,
+    syncStudyPlan,
 } from '../../services/syncService'
 import type {
     SyncTableDataType,
@@ -75,6 +79,7 @@ export default function SyncData() {
     )
     const [academicYearValidationError, setAcademicYearValidationError] =
         useState(false)
+    const studyPlanSelection = useStudyPlanSyncSelection()
 
     const updateRecord = (
         dataType: SyncTableDataType,
@@ -103,6 +108,15 @@ export default function SyncData() {
             setAcademicYearValidationError(false)
         }
 
+        const studyPlanTarget = dataType === 'study-plan'
+            ? studyPlanSelection.validate()
+            : null
+
+        if (dataType === 'study-plan' && studyPlanTarget === null) {
+            toast.warning('กรุณาเลือกหลักสูตรและแผนการเรียน')
+            return
+        }
+
         try {
             setSyncingType(dataType)
 
@@ -110,6 +124,20 @@ export default function SyncData() {
                 status: 'running',
                 resultMessage: null,
             })
+
+            if (dataType === 'study-plan') {
+                if (studyPlanTarget === null) return
+
+                const outcome = getStudyPlanSyncOutcome(
+                    await syncStudyPlan(
+                        studyPlanTarget.curriculumId,
+                        studyPlanTarget.studyPlanId,
+                    ),
+                )
+                updateRecord(dataType, outcome.record)
+                toast[outcome.notice.type](outcome.notice.message)
+                return
+            }
 
             const result = dataType === 'academic-calendar'
                 ? await syncAcademicCalendars(selectedAcademicYears)
@@ -178,11 +206,93 @@ export default function SyncData() {
     const columns: ColumnsType<SyncTableRecord> = [
         ...createSyncResultColumns(setResultRecord),
         {
-            title: renderRequiredFormMark('ปีการศึกษา', { required: true }),
-            key: 'academicYears',
-            width: 280,
+            title: renderRequiredFormMark('ตัวเลือก', { required: true }),
+            key: 'options',
+            width: 320,
             render: (_, record) =>
-                record.key === 'academic-calendar' ? (
+                record.key === 'study-plan' ? (
+                    <Space orientation="vertical" style={{ width: '100%' }}>
+                        <Form.Item
+                            validateStatus={
+                                studyPlanSelection.curriculumError
+                                    ? 'error'
+                                    : undefined
+                            }
+                            help={studyPlanSelection.curriculumError
+                                ? 'กรุณาเลือกหลักสูตร'
+                                : undefined}
+                            style={{ marginBottom: 0 }}
+                        >
+                            <ListOfValueSelect<number>
+                                allowClear
+                                showSearch
+                                optionFilterProp="label"
+                                value={studyPlanSelection.curriculumId ?? undefined}
+                                options={studyPlanSelection.curriculums.map(
+                                    (item) => ({
+                                        label: item.name_th,
+                                        value: item.id,
+                                    }),
+                                )}
+                                loading={studyPlanSelection.curriculumsLoading}
+                                placeholder="เลือกหลักสูตร"
+                                aria-label="เลือกหลักสูตรที่ต้องการ Sync แผนการเรียน"
+                                status={studyPlanSelection.curriculumError
+                                    ? 'error'
+                                    : undefined}
+                                disabled={syncingType !== null}
+                                onChange={(id) =>
+                                    studyPlanSelection.changeCurriculum(
+                                        id ?? null,
+                                    )}
+                                style={{ width: '100%' }}
+                            />
+                        </Form.Item>
+                        <Form.Item
+                            validateStatus={
+                                studyPlanSelection.studyPlanError
+                                    ? 'error'
+                                    : undefined
+                            }
+                            help={studyPlanSelection.studyPlanError
+                                ? 'กรุณาเลือกแผนการเรียน'
+                                : undefined}
+                            style={{ marginBottom: 0 }}
+                        >
+                            <ListOfValueSelect<number>
+                                allowClear
+                                showSearch
+                                optionFilterProp="label"
+                                value={studyPlanSelection.studyPlanId ?? undefined}
+                                options={studyPlanSelection.studyPlans.map(
+                                    (item) => ({
+                                        label: item.name_th,
+                                        value: item.id,
+                                    }),
+                                )}
+                                loading={studyPlanSelection.studyPlansLoading}
+                                placeholder={
+                                    studyPlanSelection.curriculumId === null
+                                        ? 'เลือกหลักสูตรก่อน'
+                                        : 'เลือกแผนการเรียน'
+                                }
+                                aria-label="เลือกแผนการเรียนที่ต้องการ Sync"
+                                status={studyPlanSelection.studyPlanError
+                                    ? 'error'
+                                    : undefined}
+                                disabled={
+                                    syncingType !== null ||
+                                    studyPlanSelection.curriculumId === null
+                                }
+                                onChange={(id) =>
+                                    studyPlanSelection.changeStudyPlan(
+                                        id ?? null,
+                                    )}
+                                style={{ width: '100%' }}
+                            />
+                        </Form.Item>
+                    </Space>
+                ) : record.key === 'academic-calendar' ? (
                     <Form.Item
                         validateStatus={
                             academicYearValidationError ? 'error' : undefined
@@ -241,19 +351,22 @@ export default function SyncData() {
                     >
                         Sync
                     </Button>
-                    <Button
-                        icon={<EyeOutlined />}
-                        aria-label={'ดูข้อมูล ' + record.label}
-                        style={{
-                            borderColor: appColors.info,
-                            color: appColors.info,
-                        }}
-                        onClick={() =>
-                            navigate(record.key === 'academic-calendar'
-                                ? '/central-data/academic-calendar'
-                                : `/central-data/${record.key}`)
-                        }
-                    />
+                    {/* Study plans have no page of their own to open. */}
+                    {record.key !== 'study-plan' && (
+                        <Button
+                            icon={<EyeOutlined />}
+                            aria-label={'ดูข้อมูล ' + record.label}
+                            style={{
+                                borderColor: appColors.info,
+                                color: appColors.info,
+                            }}
+                            onClick={() =>
+                                navigate(record.key === 'academic-calendar'
+                                    ? '/central-data/academic-calendar'
+                                    : `/central-data/${record.key}`)
+                            }
+                        />
+                    )}
                 </Space>
             ),
         },

@@ -16,12 +16,14 @@ const syncOptions: {
     { label: 'คณะ', value: 'faculty' },
     { label: 'ภาควิชา', value: 'department' },
     { label: 'ปฏิทินการศึกษา', value: 'academic-calendar' },
+    { label: 'แผนการเรียน', value: 'study-plan' },
 ]
 
 const syncTypeByDataType: Record<SyncTableDataType, SyncType> = {
     faculty: 1,
     department: 2,
     'academic-calendar': 3,
+    'study-plan': 4,
 }
 
 export const syncFailureMessage = 'Sync ข้อมูลไม่สำเร็จ'
