@@ -1,6 +1,7 @@
 import { SearchOutlined } from '@ant-design/icons'
 import { Button, Form, Input, Typography } from 'antd'
 import type { FormInstance } from 'antd'
+import { renderRequiredFormMark } from '../../../components/custom/RequiredFormMark'
 
 const { Text } = Typography
 
@@ -23,7 +24,10 @@ export default function StudentFacultySearch({
         <div className="student-search-card">
             <div className="student-search-title">
                 <Text strong>
-                    ค้นหานิสิตในคณะจากรหัสนิสิต / ชื่อ-นามสกุล / เลขบัตรประชาชน
+                    {renderRequiredFormMark(
+                        'ค้นหานิสิตในคณะจากรหัสนิสิต / ชื่อ-นามสกุล / เลขบัตรประชาชน',
+                        { required: true },
+                    )}
                 </Text>
             </div>
 

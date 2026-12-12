@@ -7,7 +7,6 @@ import {
     Tag,
     type FormInstance,
 } from 'antd'
-import { renderRequiredFormMark } from '../../components/custom/RequiredFormMark'
 import type { ManagedMasterDataRecord } from '../../types/MasterData'
 import { formatThaiDateTime } from '../../utils/dateFormat'
 import type { MasterDataDefinition } from './masterDataConfig'
@@ -125,7 +124,6 @@ export function MasterDataFormModal({
             <Form<MasterDataFormValues>
                 form={form}
                 layout="vertical"
-                requiredMark={renderRequiredFormMark}
                 onFinish={onSubmit}
             >
                 {definition.fields.map((field) => (

@@ -4,6 +4,7 @@ import type { FormInstance } from 'antd'
 import ListOfValueSelect from '../../../components/custom/ListOfValueSelect'
 import type { ListOfValue } from '../../../types/ListOfValue'
 import type { SelectOption } from '../../../types/MasterData'
+import { renderRequiredFormMark } from '../../../components/custom/RequiredFormMark'
 import { toListOfValueOptions } from '../../../utils/listOfValue'
 
 const { Text } = Typography
@@ -62,7 +63,11 @@ export default function StudentNoteSearch({
 
                     {showDepartment && (
                         <div>
-                            <Text strong>ภาควิชา</Text>
+                            <Text strong>
+                                {renderRequiredFormMark('ภาควิชา', {
+                                    required: true,
+                                })}
+                            </Text>
                             <Form.Item
                                 name="departmentId"
                                 rules={[
@@ -123,7 +128,11 @@ export default function StudentNoteSearch({
 
                     {showNoteText && (
                         <div>
-                            <Text strong>รายละเอียด Note</Text>
+                            <Text strong>
+                                {renderRequiredFormMark('รายละเอียด Note', {
+                                    required: true,
+                                })}
+                            </Text>
                             <Form.Item
                                 name="noteText"
                                 rules={[
