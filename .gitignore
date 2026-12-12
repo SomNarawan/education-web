@@ -35,8 +35,3 @@ dist-ssr
 *.gz
 Makefile
 
-# Playwright
-/test-results/
-/playwright-report/
-/blob-report/
-/playwright/.auth/

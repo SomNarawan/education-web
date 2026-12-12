@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config'
 
-// Unit tests for pure logic. Browser tests live in tests/e2e (Playwright).
+// Unit tests for pure logic.
 // Run them with `npm test`, which goes through scripts/vitest.mjs.
 export default defineConfig({
     test: {
