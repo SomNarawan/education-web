@@ -1,15 +1,13 @@
-import { ReloadOutlined } from '@ant-design/icons'
-import { Alert, Button, Card, Typography } from 'antd'
-import { toast } from '../../../config/toast'
+import { Card, Typography } from 'antd'
+import { toast, toastApiError } from '../../../config/toast'
 import { useCallback, useState } from 'react'
+import RefreshButton from '../../../components/custom/RefreshButton'
 import { useAsyncData } from '../../../hooks/useAsyncData'
 import StudentImportHistoryTable from './StudentImportHistoryTable'
 import StudentImportPicker from './StudentImportPicker'
 import {
     canDownloadImportResult,
     downloadBlob,
-    getImportResultDownloadErrorMessage,
-    parseImportError,
 } from '../../imports/importUtils'
 import {
     downloadStudentImportResult,
@@ -18,28 +16,21 @@ import {
 import type { StudentImportHistory } from '../../../types/StudentImport'
 import { logError } from '../../../utils/logger'
 
-// API เรียงรายการล่าสุดมาก่อนอยู่แล้ว จึงคงลำดับตาม response
-async function fetchImportHistory(): Promise<StudentImportHistory[]> {
-    try {
-        return await getStudentImportHistory()
-    } catch (error) {
-        logError('Unable to load student import history', error)
-        const parsedError = await parseImportError(
-            error,
-            'โหลดประวัติการ Import นักศึกษาไม่สำเร็จ',
-        )
-        throw new Error(parsedError.message, { cause: error })
-    }
+function handleHistoryError(error: unknown) {
+    logError('Unable to load student import history', error)
+    toastApiError(error, 'โหลดประวัติการ Import นักศึกษาไม่สำเร็จ')
 }
 
 export default function StudentImport() {
+    // API เรียงรายการล่าสุดมาก่อนอยู่แล้ว จึงคงลำดับตาม response
     const {
         data: history,
         loading: historyLoading,
-        error,
         reload: loadHistory,
-    } = useAsyncData(fetchImportHistory, { initialData: [] })
-    const historyError = error instanceof Error ? error.message : null
+    } = useAsyncData<StudentImportHistory[]>(getStudentImportHistory, {
+        initialData: [],
+        onError: handleHistoryError,
+    })
     const [downloadingId, setDownloadingId] = useState<number | null>(null)
 
     const handleDownload = useCallback(
@@ -55,16 +46,7 @@ export default function StudentImport() {
                 toast.success('ดาวน์โหลดไฟล์ผลลัพธ์สำเร็จ')
             } catch (error) {
                 logError('Unable to download student import result', error)
-                const parsedError = await parseImportError(
-                    error,
-                    'ดาวน์โหลดไฟล์ผลลัพธ์ไม่สำเร็จ',
-                )
-                toast.error(
-                    getImportResultDownloadErrorMessage(
-                        parsedError.status,
-                        parsedError.message,
-                    ),
-                )
+                toastApiError(error, 'ดาวน์โหลดไฟล์ผลลัพธ์ไม่สำเร็จ')
             } finally {
                 setDownloadingId(null)
             }
@@ -96,34 +78,11 @@ export default function StudentImport() {
                     <Typography.Title level={4}>
                         รายการ Import ล่าสุด
                     </Typography.Title>
-                    <Button
-                        icon={<ReloadOutlined />}
+                    <RefreshButton
                         loading={historyLoading}
                         onClick={loadHistory}
-                    >
-                        รีเฟรช
-                    </Button>
-                </div>
-
-                {historyError && (
-                    <Alert
-                        className="student-import-history-error"
-                        type="error"
-                        showIcon
-                        title="โหลดประวัติการ Import ไม่สำเร็จ"
-                        description={historyError}
-                        action={
-                            <Button
-                                danger
-                                size="small"
-                                icon={<ReloadOutlined />}
-                                onClick={loadHistory}
-                            >
-                                รีเฟรช
-                            </Button>
-                        }
                     />
-                )}
+                </div>
 
                 <StudentImportHistoryTable
                     data={history}

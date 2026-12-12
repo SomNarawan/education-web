@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { Button, Card, Input, List, Tag, Typography } from 'antd'
-import { toast } from '../config/toast'
+import { toastApiError } from '../config/toast'
 import {
     mockLoginRedirectUrl,
     searchMockLoginUsers,
@@ -33,7 +33,7 @@ export default function MockLoginPage() {
             setResults(await searchMockLoginUsers(q))
         } catch (err) {
             logError(err)
-            toast.error('ค้นหาผู้ใช้ไม่สำเร็จ')
+            toastApiError(err, 'ค้นหาผู้ใช้ไม่สำเร็จ')
         } finally {
             setLoading(false)
         }

@@ -5,7 +5,7 @@ import React, {
     useState,
     useRef,
 } from 'react'
-import { toast } from '../config/toast'
+import { toastApiError } from '../config/toast'
 import type {
     AppRole,
     AuthUser,
@@ -169,8 +169,8 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({
             .catch((err) => {
                 if (cancelled) return
 
-                logError(err)
-                toast.error('ไม่สามารถโหลดข้อมูลผู้ใช้ได้')
+                logError('Unable to load the signed-in user', err)
+                toastApiError(err, 'โหลดข้อมูลผู้ใช้ไม่สำเร็จ')
 
                 setToken(null)
                 setUser(null)

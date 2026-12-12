@@ -17,14 +17,12 @@ import {
     Typography,
     Upload,
 } from 'antd'
-import { toast } from '../../../config/toast'
+import { toast, toastApiError } from '../../../config/toast'
 import type { UploadProps } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import ListOfValueSelect from '../../../components/custom/ListOfValueSelect'
-import { renderRequiredFormMark } from '../../../components/custom/RequiredFormMark'
 import {
     downloadBlob,
-    parseImportError,
     validateXlsxImportFile,
 } from '../../imports/importUtils'
 import {
@@ -39,7 +37,19 @@ import {
 import type { Curriculum, StudyPlan } from '../../../types/MasterData'
 import type { ListOfValue } from '../../../types/ListOfValue'
 import { runStudentImportOnce } from './studentImportUtils'
+import {
+    applyApiFieldErrors,
+    getApiErrorStatus,
+    getApiFieldErrors,
+} from '../../../utils/apiError'
 import { logError } from '../../../utils/logger'
+
+// The API names these fields differently from the form.
+const apiFieldNames = {
+    system_department_id: 'departmentId',
+    curriculum_id: 'curriculumId',
+    study_plan_id: 'studyPlanId',
+}
 
 const excelMimeType =
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -88,7 +98,7 @@ export default function StudentImportPicker({
             } catch (error) {
                 if (!cancelled) {
                     logError('Unable to load curriculums', error)
-                    toast.error('โหลดข้อมูลหลักสูตรไม่สำเร็จ')
+                    toastApiError(error, 'โหลดข้อมูลหลักสูตรไม่สำเร็จ')
                 }
             } finally {
                 if (!cancelled) {
@@ -118,7 +128,7 @@ export default function StudentImportPicker({
             } catch (error) {
                 if (!cancelled) {
                     logError('Unable to load system departments', error)
-                    toast.error('โหลดข้อมูลภาควิชาไม่สำเร็จ')
+                    toastApiError(error, 'โหลดข้อมูลภาควิชาไม่สำเร็จ')
                 }
             } finally {
                 if (!cancelled) {
@@ -152,7 +162,7 @@ export default function StudentImportPicker({
             } catch (error) {
                 if (!cancelled) {
                     logError('Unable to load study plans', error)
-                    toast.error('โหลดข้อมูลแผนการเรียนไม่สำเร็จ')
+                    toastApiError(error, 'โหลดข้อมูลแผนการเรียนไม่สำเร็จ')
                 }
             } finally {
                 if (!cancelled) {
@@ -194,11 +204,8 @@ export default function StudentImportPicker({
             toast.success('ดาวน์โหลดไฟล์ Template สำเร็จ')
         } catch (error) {
             logError('Unable to download student import template', error)
-            const parsedError = await parseImportError(
-                error,
-                'ดาวน์โหลดไฟล์ Template นักศึกษาไม่สำเร็จ',
-            )
-            toast.error(parsedError.message)
+            applyApiFieldErrors(selectionForm, error, apiFieldNames)
+            toastApiError(error, 'ดาวน์โหลดไฟล์ Template นักศึกษาไม่สำเร็จ')
         } finally {
             setTemplateDownloading(false)
         }
@@ -282,13 +289,11 @@ export default function StudentImportPicker({
                 refreshHistory = true
             } catch (error) {
                 logError('Unable to import students', error)
-                const parsedError = await parseImportError(
-                    error,
-                    'นำเข้านักศึกษาไม่สำเร็จ',
-                )
-                toast.error(parsedError.message)
+                applyApiFieldErrors(selectionForm, error, apiFieldNames)
+                setFileError(getApiFieldErrors(error).file?.[0] ?? null)
+                toastApiError(error, 'นำเข้านักศึกษาไม่สำเร็จ')
                 // After a 401 the interceptor is already leaving the page.
-                refreshHistory = parsedError.status !== 401
+                refreshHistory = getApiErrorStatus(error) !== 401
             } finally {
                 if (refreshHistory) {
                     await onImportComplete()
@@ -331,7 +336,6 @@ export default function StudentImportPicker({
             <Form
                 form={selectionForm}
                 layout={'vertical'}
-                requiredMark={renderRequiredFormMark}
             >
                 <Row gutter={[16, 16]}>
                     <Col xs={24} md={8}>

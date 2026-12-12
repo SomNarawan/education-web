@@ -1,4 +1,4 @@
-import { toast } from '../../../config/toast'
+import { toastApiError } from '../../../config/toast'
 import { useEffect, useState } from 'react'
 import {
     getNoteTypes,
@@ -47,10 +47,10 @@ export function useStudentSearchOptions({
             } catch (error) {
                 if (cancelled) return
 
-                logError(error)
+                logError('Unable to load note types', error)
                 const errorMessage = 'โหลดประเภท Note ไม่สำเร็จ'
                 setNoteTypesError(errorMessage)
-                toast.error(errorMessage)
+                toastApiError(error, errorMessage)
             } finally {
                 if (!cancelled) setNoteTypesLoading(false)
             }
@@ -90,10 +90,10 @@ export function useStudentSearchOptions({
             } catch (error) {
                 if (cancelled) return
 
-                logError(error)
+                logError('Unable to load search options', error)
                 const errorMessage = 'โหลดข้อมูลตัวเลือกค้นหาไม่สำเร็จ'
                 setLookupError(errorMessage)
-                toast.error(errorMessage)
+                toastApiError(error, errorMessage)
             } finally {
                 if (!cancelled) setLookupLoading(false)
             }

@@ -1,4 +1,4 @@
-import { toast } from '../../config/toast'
+import { toastApiError } from '../../config/toast'
 import { useCallback } from 'react'
 import { useAsyncData } from '../../hooks/useAsyncData'
 import {
@@ -23,8 +23,8 @@ import {
 
 function reportError(errorMessage: string) {
     return (error: unknown) => {
-        logError(error)
-        toast.error(errorMessage)
+        logError(errorMessage, error)
+        toastApiError(error, errorMessage)
     }
 }
 

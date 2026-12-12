@@ -1,4 +1,4 @@
-import { toast } from '../../../config/toast'
+import { toastApiError } from '../../../config/toast'
 import { useCallback } from 'react'
 import { useAsyncData } from '../../../hooks/useAsyncData'
 import { getCurriculumCategories } from '../../../services/masterDataService'
@@ -72,12 +72,12 @@ function normalizeEnrollment(
 
 function handleCategoriesError(error: unknown) {
     logError('Unable to load curriculum categories', error)
-    toast.error('โหลดหมวดหมู่หลักสูตรไม่สำเร็จ')
+    toastApiError(error, 'โหลดหมวดหมู่หลักสูตรไม่สำเร็จ')
 }
 
 function handleCoursesError(error: unknown) {
     logError('Unable to load student enrollment', error)
-    toast.error('โหลดข้อมูลผลการเรียนไม่สำเร็จ')
+    toastApiError(error, 'โหลดข้อมูลผลการเรียนไม่สำเร็จ')
 }
 
 function buildRows(

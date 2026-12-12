@@ -9,6 +9,7 @@ import {
     notification,
     Row,
 } from 'antd'
+import type { FormInstance } from 'antd'
 import { toast } from '../../../config/toast'
 import dayjs from 'dayjs'
 import { useEffect, useMemo } from 'react'
@@ -16,7 +17,6 @@ import type { StudentFormValues } from '../../../types/StudentFormValues'
 import type { StudentDetailResponse } from '../../../types/StudentDetailResponse'
 import { useStudentFormOptions } from './useStudentFormOptions'
 import type { StudentCreateFormOptionsState } from './useStudentCreateFormOptions'
-import { renderRequiredFormMark } from '../../../components/custom/RequiredFormMark'
 import { toBuddhistYear } from '../../../utils/academicYear'
 import OptionListSelect from './OptionListSelect'
 import {
@@ -32,7 +32,10 @@ interface StudentFormModalProps {
     editingStudent: StudentDetailResponse | null
     createFormOptions: StudentCreateFormOptionsState
     onCancel: () => void
-    onSave: (values: StudentFormValues) => void | Promise<void>
+    onSave: (
+        values: StudentFormValues,
+        form: FormInstance,
+    ) => void | Promise<void>
 }
 
 const sectionStyle = { marginBottom: 16 }
@@ -181,6 +184,7 @@ export default function StudentFormModal({
                 studyPlan,
                 teachers: dropdownData.systemTeachers.options,
             }),
+            form,
         )
     }
 
@@ -200,7 +204,7 @@ export default function StudentFormModal({
             okButtonProps={{ disabled: !!baseOptionsError }}
             confirmLoading={loading || baseOptionsLoading || optionsLoading}
         >
-            <Form layout="vertical" form={form} requiredMark={renderRequiredFormMark}>
+            <Form layout="vertical" form={form}>
                 <Card title="1. รหัสนิสิต" size="small" style={sectionStyle}>
                     <Form.Item
                         label="รหัสนิสิต"

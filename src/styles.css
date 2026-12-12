@@ -112,20 +112,6 @@ body {
     --calendar-holiday: #ffccc7;
 }
 
-.academic-calendar-title-actions {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 8px;
-}
-
-.academic-calendar-title-actions .ant-typography {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 13px;
-}
-
 .academic-calendar-toolbar-card,
 .academic-month-card,
 .academic-schedule-card {

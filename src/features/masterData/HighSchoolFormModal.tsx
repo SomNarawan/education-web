@@ -1,7 +1,6 @@
 import { Form, Input, InputNumber, Modal, type FormInstance } from 'antd'
-import { toast } from '../../config/toast'
+import { toastApiError } from '../../config/toast'
 import ListOfValueSelect from '../../components/custom/ListOfValueSelect'
-import { renderRequiredFormMark } from '../../components/custom/RequiredFormMark'
 import { useAddressMasterData } from '../../hooks/useAddressMasterData'
 import { toListOfValueOptions } from '../../utils/listOfValue'
 import { logError } from '../../utils/logger'
@@ -68,7 +67,7 @@ export default function HighSchoolFormModal({
             await loadDistricts(nextProvinceId)
         } catch (error) {
             logError('Unable to load districts', error)
-            toast.error('ไม่สามารถโหลดข้อมูลอำเภอได้')
+            toastApiError(error, 'โหลดข้อมูลอำเภอไม่สำเร็จ')
         }
     }
 
@@ -77,7 +76,7 @@ export default function HighSchoolFormModal({
             await loadSubdistricts(nextDistrictId)
         } catch (error) {
             logError('Unable to load subdistricts', error)
-            toast.error('ไม่สามารถโหลดข้อมูลตำบลได้')
+            toastApiError(error, 'โหลดข้อมูลตำบลไม่สำเร็จ')
         }
     }
 
@@ -139,7 +138,6 @@ export default function HighSchoolFormModal({
             <Form<HighSchoolFormValues>
                 form={form}
                 layout="vertical"
-                requiredMark={renderRequiredFormMark}
                 onFinish={onSubmit}
             >
                 <Form.Item

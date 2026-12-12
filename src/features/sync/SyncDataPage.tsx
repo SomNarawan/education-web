@@ -1,6 +1,5 @@
-import { EyeOutlined, ReloadOutlined, SyncOutlined } from '@ant-design/icons'
+import { EyeOutlined, SyncOutlined } from '@ant-design/icons'
 import {
-    Alert,
     Button,
     Form,
     Modal,
@@ -8,11 +7,13 @@ import {
     Space,
     Typography,
 } from 'antd'
-import { toast } from '../../config/toast'
+import { toast, toastApiError } from '../../config/toast'
 import type { ColumnsType } from 'antd/es/table'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import CustomTable from '../../components/custom/CustomTable'
+import RefreshButton from '../../components/custom/RefreshButton'
+import { renderRequiredFormMark } from '../../components/custom/RequiredFormMark'
 import { useAsyncData } from '../../hooks/useAsyncData'
 import { appColors } from '../../config/appColors'
 import {
@@ -22,9 +23,8 @@ import {
     mapHistoryToRecords,
     mapSyncResult,
 } from './syncData'
-import { getSyncHistoryErrorMessage } from './syncError'
 import { createSyncResultColumns } from './syncResultColumns'
-import { getApiErrorMessage } from '../../utils/apiError'
+import { describeApiError } from '../../utils/apiError'
 import { syncAcademicCalendars } from '../../services/academicCalendarService'
 import {
     getSyncHistory,
@@ -48,8 +48,8 @@ async function fetchSyncRecords(): Promise<SyncTableRecord[]> {
 }
 
 function handleHistoryError(error: unknown) {
-    logError(error)
-    toast.error(getSyncHistoryErrorMessage(error))
+    logError('Unable to load sync history', error)
+    toastApiError(error, 'โหลดสถานะ Sync ล่าสุดไม่สำเร็จ')
 }
 const academicYearOptions = createAcademicYearOptions(
     createAcademicYearRange(currentAcademicYear, 9, 1),
@@ -65,15 +65,11 @@ export default function SyncData() {
         data: records,
         setData: setRecords,
         loading: historyLoading,
-        error: historyLoadError,
         reload: loadSyncHistory,
     } = useAsyncData(fetchSyncRecords, {
         initialData: emptyHistoryRecords,
         onError: handleHistoryError,
     })
-    const historyError = historyLoadError
-        ? getSyncHistoryErrorMessage(historyLoadError)
-        : null
     const [selectedAcademicYears, setSelectedAcademicYears] = useState<number[]>(
         [currentAcademicYear],
     )
@@ -147,8 +143,11 @@ export default function SyncData() {
                 toast.error('Sync ข้อมูลไม่สำเร็จ')
             }
         } catch (error) {
-            logError(error)
-            const requestErrorMessage = getApiErrorMessage(error)
+            logError(`Unable to sync ${dataType}`, error)
+            const requestErrorMessage = describeApiError(
+                error,
+                'Sync ข้อมูลไม่สำเร็จ',
+            )
             // The server may have recorded why it failed; show that if so.
             let latestRecords: SyncTableRecord[] | null = null
 
@@ -170,7 +169,7 @@ export default function SyncData() {
                     resultMessage: requestErrorMessage,
                 })
             }
-            toast.error(`Sync ข้อมูลไม่สำเร็จ: ${requestErrorMessage}`)
+            toast.error(requestErrorMessage)
         } finally {
             setSyncingType(null)
         }
@@ -179,7 +178,7 @@ export default function SyncData() {
     const columns: ColumnsType<SyncTableRecord> = [
         ...createSyncResultColumns(setResultRecord),
         {
-            title: 'ปีการศึกษา',
+            title: renderRequiredFormMark('ปีการศึกษา', { required: true }),
             key: 'academicYears',
             width: 280,
             render: (_, record) =>
@@ -267,27 +266,13 @@ export default function SyncData() {
                     <h1>Sync ข้อมูล</h1>
                     <p>อัปเดตข้อมูลส่วนกลางจากระบบต้นทาง</p>
                 </div>
+                <RefreshButton
+                    loading={historyLoading}
+                    onClick={loadSyncHistory}
+                />
             </div>
 
             <div className="table-card">
-                {historyError && (
-                    <Alert
-                        type="error"
-                        showIcon
-                        message="โหลดสถานะ Sync ล่าสุดไม่สำเร็จ"
-                        description={historyError}
-                        action={
-                            <Button
-                                size="small"
-                                icon={<ReloadOutlined />}
-                                onClick={loadSyncHistory}
-                            >
-                                รีเฟรช
-                            </Button>
-                        }
-                        style={{ marginBottom: 16 }}
-                    />
-                )}
                 <CustomTable<SyncTableRecord>
                     columns={columns}
                     dataSource={records}

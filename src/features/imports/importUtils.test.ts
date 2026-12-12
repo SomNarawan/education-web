@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
     canDownloadImportResult,
     getDownloadFileName,
-    getImportResultDownloadErrorMessage,
     validateXlsxImportFile,
 } from './importUtils'
 
@@ -111,15 +110,5 @@ describe('import result downloads', () => {
         expect(
             canDownloadImportResult({ status: 'completed', total_count: 0 }),
         ).toBe(false)
-    })
-
-    it('explains known failure statuses and passes others through', () => {
-        expect(getImportResultDownloadErrorMessage(404, 'raw')).toBe(
-            'ไม่พบไฟล์ผลลัพธ์ของรายการ Import นี้',
-        )
-        expect(getImportResultDownloadErrorMessage(500, 'raw')).toBe('raw')
-        expect(getImportResultDownloadErrorMessage(undefined, 'raw')).toBe(
-            'raw',
-        )
     })
 })

@@ -71,6 +71,24 @@ do not end the session themselves. Use `logError` / `logDebug` from
 `src/utils/logger.ts` instead of `console` (ESLint enforces `no-console`).
 Read and write auth storage through `authStorageKeys` in `src/config/auth.ts`.
 
+Errors and page chrome follow one standard on every screen:
+
+- A failed request, whether loading or saving, is reported with
+  `toastApiError(error, '<what failed>ไม่สำเร็จ')` from `src/config/toast.ts`,
+  after `logError`. It adds the server's reason and, for a server fault, the
+  reference id that matches the API log. Do not show load failures in an
+  `Alert` or build messages from `error.message`; use `toast.*` for messages
+  that are not request failures.
+- A form that saves calls `applyApiFieldErrors(form, error)` from
+  `src/utils/apiError.ts` before the toast, so 422 messages show under their
+  fields; pass a field map when the API names a field differently.
+- A page that shows server data has a `RefreshButton`
+  (`src/components/custom/RefreshButton.tsx`) in its header. It is also how
+  the user retries after a failed load.
+- Required fields get their mark from `rules={[{ required: true, ... }]}` or
+  the `required` prop; the mark itself is set once in `src/main.tsx`. A label
+  drawn outside `Form.Item` uses `renderRequiredFormMark`.
+
 Load the data a modal needs before opening it, so it is usable as soon as it
 shows: show `loading` on the button that opens it, await the load, then open
 (and stay closed if the load failed). A modal may still load in place for

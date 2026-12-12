@@ -1,4 +1,4 @@
-import { toast } from '../../config/toast'
+import { toast, toastApiError } from '../../config/toast'
 import { useCallback, useState } from 'react'
 import { useAsyncData } from '../../hooks/useAsyncData'
 import {
@@ -10,7 +10,6 @@ import type {
     StudentAcademicPeriodPreview,
     StudentAcademicPeriodSyncHistory,
 } from '../../types/StudentAcademicPeriodSync'
-import { getApiErrorMessage } from '../../utils/apiError'
 import { logError } from '../../utils/logger'
 
 interface AcademicPeriodSyncData {
@@ -27,8 +26,9 @@ async function fetchSyncData(): Promise<AcademicPeriodSyncData> {
     return { preview, history }
 }
 
-function logLoadError(error: unknown) {
+function handleLoadError(error: unknown) {
     logError('Unable to load student academic period sync', error)
+    toastApiError(error, 'โหลดข้อมูลชั้นปีและภาคการศึกษาไม่สำเร็จ')
 }
 
 export function useAcademicPeriodSync() {
@@ -38,15 +38,11 @@ export function useAcademicPeriodSync() {
     const {
         data: { preview, history },
         loading,
-        error: loadError,
         reload: loadData,
     } = useAsyncData(fetchSyncData, {
         initialData: { preview: null, history: [] },
-        onError: logLoadError,
+        onError: handleLoadError,
     })
-    const error = loadError
-        ? getApiErrorMessage(loadError, 'เกิดข้อผิดพลาดที่ไม่คาดคิด')
-        : null
 
     const syncAcademicPeriods = useCallback(async () => {
         setSyncing(true)
@@ -67,10 +63,7 @@ export function useAcademicPeriodSync() {
             loadData()
         } catch (syncError) {
             logError('Unable to sync student academic periods', syncError)
-            toast.error(getApiErrorMessage(
-                syncError,
-                'เกิดข้อผิดพลาดที่ไม่คาดคิด',
-            ))
+            toastApiError(syncError, 'Sync ชั้นปีและภาคการศึกษาไม่สำเร็จ')
         } finally {
             setSyncing(false)
         }
@@ -83,7 +76,6 @@ export function useAcademicPeriodSync() {
         loading,
         syncing,
         confirmOpen,
-        error,
         loadData,
         syncAcademicPeriods,
         setConfirmOpen,

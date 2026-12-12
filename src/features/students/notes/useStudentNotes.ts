@@ -1,4 +1,4 @@
-import { toast } from '../../../config/toast'
+import { toast, toastApiError } from '../../../config/toast'
 import { useCallback, useState } from 'react'
 import { deleteNote, getNotes } from '../../../services/noteService'
 import type { NoteListResponse } from '../../../types/NoteListResponse'
@@ -23,7 +23,7 @@ export function useStudentNotes(studentId?: number) {
             return true
         } catch (error) {
             logError(error)
-            toast.error('โหลดประวัติ Note ไม่สำเร็จ')
+            toastApiError(error, 'โหลดประวัติ Note ไม่สำเร็จ')
             return false
         } finally {
             setLoading(false)
@@ -38,7 +38,7 @@ export function useStudentNotes(studentId?: number) {
                 await loadNotes()
             } catch (error) {
                 logError(error)
-                toast.error('ลบ Note ไม่สำเร็จ')
+                toastApiError(error, 'ลบ Note ไม่สำเร็จ')
             }
         },
         [loadNotes],

@@ -1,4 +1,4 @@
-import { toast } from '../../../config/toast'
+import { toast, toastApiError } from '../../../config/toast'
 import { useRef, useState } from 'react'
 import { showConfirmModal } from '../../../components/custom/confirmModalHelpers'
 import {
@@ -9,7 +9,8 @@ import {
 } from '../../../services/studentService'
 import type { StudentDetailResponse } from '../../../types/StudentDetailResponse'
 import type { StudentFormValues } from '../../../types/StudentFormValues'
-import { getApiErrorReason } from '../../../utils/apiError'
+import type { FormInstance } from 'antd'
+import { applyApiFieldErrors } from '../../../utils/apiError'
 import { logError } from '../../../utils/logger'
 import {
     clearCurriculumOptionsCache,
@@ -70,7 +71,7 @@ export function useStudentEditor({
             setModalOpen(true)
         } catch (error) {
             logError(error)
-            toast.error('โหลดข้อมูลนิสิตสำหรับแก้ไขไม่สำเร็จ')
+            toastApiError(error, 'โหลดข้อมูลนิสิตสำหรับแก้ไขไม่สำเร็จ')
         } finally {
             openingEditIdRef.current = null
             setOpeningEditId(null)
@@ -83,7 +84,10 @@ export function useStudentEditor({
         clearCurriculumOptionsCache()
     }
 
-    const persistStudent = async (values: StudentFormValues) => {
+    const persistStudent = async (
+        values: StudentFormValues,
+        form: FormInstance,
+    ) => {
         try {
             setBusy(true)
 
@@ -101,26 +105,31 @@ export function useStudentEditor({
             closeModal()
             await onSaved()
         } catch (error) {
-            logError(error)
-            const fallbackMessage = editingStudent
-                ? 'แก้ไขข้อมูลนิสิตไม่สำเร็จ'
-                : 'เพิ่มข้อมูลนิสิตไม่สำเร็จ'
-            const reason = getApiErrorReason(error)
-
-            toast.error(reason ? `${fallbackMessage}: ${reason}` : fallbackMessage)
+            logError('Unable to save student', error)
+            applyApiFieldErrors(form, error)
+            toastApiError(
+                error,
+                editingStudent
+                    ? 'แก้ไขข้อมูลนิสิตไม่สำเร็จ'
+                    : 'เพิ่มข้อมูลนิสิตไม่สำเร็จ',
+            )
         } finally {
             setBusy(false)
         }
     }
 
-    const saveStudent = async (values: StudentFormValues) => {
+    /** `form` receives the server's field errors if the save is refused. */
+    const saveStudent = async (
+        values: StudentFormValues,
+        form: FormInstance,
+    ) => {
         if (!canManage) {
             toast.warning('เฉพาะผู้ดูแลระบบเท่านั้นที่บันทึกข้อมูลนิสิตได้')
             return
         }
 
         if (!editingStudent) {
-            await persistStudent(values)
+            await persistStudent(values, form)
             return
         }
 
@@ -139,7 +148,7 @@ export function useStudentEditor({
             okText: 'ยืนยันการแก้ไข',
             onOk: async () => {
                 try {
-                    await persistStudent(values)
+                    await persistStudent(values, form)
                 } finally {
                     finishConfirmation()
                 }
@@ -161,7 +170,7 @@ export function useStudentEditor({
             toast.success('ลบข้อมูลนิสิตสำเร็จ')
         } catch (error) {
             logError(error)
-            toast.error('ลบข้อมูลนิสิตไม่สำเร็จ')
+            toastApiError(error, 'ลบข้อมูลนิสิตไม่สำเร็จ')
         } finally {
             setBusy(false)
         }

@@ -1,14 +1,11 @@
-import { ReloadOutlined, SyncOutlined } from '@ant-design/icons'
-import {
-    Alert,
-    Button,
-    Tag,
-} from 'antd'
-import { toast } from '../../config/toast'
+import { SyncOutlined } from '@ant-design/icons'
+import { Button, Space, Tag } from 'antd'
+import { toastApiError } from '../../config/toast'
 import type { ColumnsType } from 'antd/es/table'
 import { useCallback } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import CustomTable from '../../components/custom/CustomTable'
+import RefreshButton from '../../components/custom/RefreshButton'
 import { useAsyncData } from '../../hooks/useAsyncData'
 import {
     getSyncedSystemDepartments,
@@ -20,7 +17,6 @@ import type {
     SyncedSystemFaculty,
     SystemMasterDataStatus,
 } from '../../types/SyncData'
-import { getApiErrorMessage } from '../../utils/apiError'
 import { formatThaiDateTime } from '../../utils/dateFormat'
 import { logError } from '../../utils/logger'
 
@@ -215,17 +211,15 @@ export default function SystemMasterDataDetail() {
     const {
         data: records,
         loading,
-        error: loadError,
         reload: loadRecords,
     } = useAsyncData<DetailRecord[]>(fetchRecords, {
         initialData: [],
         enabled: dataType !== null,
         onError: (requestError) => {
-            logError(requestError)
-            toast.error('โหลดรายละเอียดข้อมูลไม่สำเร็จ')
+            logError('Unable to load system master data', requestError)
+            toastApiError(requestError, 'โหลดรายละเอียดข้อมูลไม่สำเร็จ')
         },
     })
-    const error = loadError ? getApiErrorMessage(loadError) : null
 
     if (!dataType) {
         return <Navigate to="/sync" replace />
@@ -239,35 +233,19 @@ export default function SystemMasterDataDetail() {
                     <h1>{config.title}</h1>
                     <p>{config.description}</p>
                 </div>
-                <Button
-                    type="primary"
-                    icon={<SyncOutlined />}
-                    onClick={() => navigate('/sync')}
-                >
-                    ไปหน้า Sync ข้อมูล
-                </Button>
+                <Space>
+                    <RefreshButton loading={loading} onClick={loadRecords} />
+                    <Button
+                        type="primary"
+                        icon={<SyncOutlined />}
+                        onClick={() => navigate('/sync')}
+                    >
+                        ไปหน้า Sync ข้อมูล
+                    </Button>
+                </Space>
             </div>
 
             <div className="table-card">
-                {error && (
-                    <Alert
-                        type="error"
-                        showIcon
-                        message="โหลดรายละเอียดข้อมูลไม่สำเร็จ"
-                        description={error}
-                        action={
-                            <Button
-                                size="small"
-                                icon={<ReloadOutlined />}
-                                onClick={loadRecords}
-                            >
-                                รีเฟรช
-                            </Button>
-                        }
-                        style={{ marginBottom: 16 }}
-                    />
-                )}
-
                 <CustomTable<DetailRecord>
                     columns={columnsByType[dataType]}
                     dataSource={records}

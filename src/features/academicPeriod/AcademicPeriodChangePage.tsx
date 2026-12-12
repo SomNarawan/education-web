@@ -1,11 +1,8 @@
-import {
-    HistoryOutlined,
-    ReloadOutlined,
-    SyncOutlined,
-} from '@ant-design/icons'
-import { Alert, Button, Space, Spin, Tabs, Tooltip } from 'antd'
+import { HistoryOutlined, SyncOutlined } from '@ant-design/icons'
+import { Button, Space, Spin, Tabs, Tooltip } from 'antd'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import RefreshButton from '../../components/custom/RefreshButton'
 import type { StudentAcademicPeriodPreview } from '../../types/StudentAcademicPeriodSync'
 import AcademicPeriodHistory from './AcademicPeriodHistory'
 import {
@@ -45,7 +42,6 @@ export default function AcademicPeriodChangePage() {
         loading,
         syncing,
         confirmOpen,
-        error,
         loadData,
         syncAcademicPeriods,
         setConfirmOpen,
@@ -67,14 +63,11 @@ export default function AcademicPeriodChangePage() {
                     </p>
                 </div>
                 <Space wrap>
-                    <Button
-                        icon={<ReloadOutlined />}
+                    <RefreshButton
                         loading={loading}
                         disabled={syncing}
                         onClick={loadData}
-                    >
-                        รีเฟรช
-                    </Button>
+                    />
                     <Tooltip title={loading ? undefined : blockedReason}>
                         <span className="academic-period-sync-trigger">
                             <Button
@@ -90,21 +83,6 @@ export default function AcademicPeriodChangePage() {
                     </Tooltip>
                 </Space>
             </div>
-
-            {error && (
-                <Alert
-                    type="error"
-                    showIcon
-                    message="โหลดข้อมูลไม่สำเร็จ"
-                    description={error}
-                    action={
-                        <Button size="small" onClick={loadData}>
-                            ลองใหม่
-                        </Button>
-                    }
-                    className="academic-period-error"
-                />
-            )}
 
             {initialLoading ? (
                 <div

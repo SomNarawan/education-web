@@ -1,8 +1,9 @@
 import { PlusOutlined } from '@ant-design/icons'
-import { Button, Form } from 'antd'
-import { toast } from '../../config/toast'
+import { Button, Form, Space } from 'antd'
+import { toast, toastApiError } from '../../config/toast'
 import { useEffect, useState } from 'react'
 import CustomTable from '../../components/custom/CustomTable'
+import RefreshButton from '../../components/custom/RefreshButton'
 import { showConfirmModal } from '../../components/custom/confirmModalHelpers'
 import {
     createHighSchool,
@@ -15,7 +16,7 @@ import type {
     HighSchoolPayload,
 } from '../../types/MasterData'
 import { useAddressMasterData } from '../../hooks/useAddressMasterData'
-import { getApiErrorBody } from '../../utils/apiError'
+import { applyApiFieldErrors } from '../../utils/apiError'
 import { logError } from '../../utils/logger'
 import type {
     HighSchoolEditState,
@@ -26,24 +27,12 @@ import HighSchoolDetailModal from './HighSchoolDetailModal'
 import HighSchoolFormModal from './HighSchoolFormModal'
 import { useHighSchools } from './useHighSchools'
 
-const highSchoolFormFields = new Set<keyof HighSchoolFormValues>([
-    'school_name',
-    'subdistrict_id',
-    'latitude',
-    'longitude',
-])
-
-function isHighSchoolFormField(
-    field: string,
-): field is keyof HighSchoolFormValues {
-    return highSchoolFormFields.has(field as keyof HighSchoolFormValues)
-}
-
 export default function HighSchoolManagementPage() {
     const [form] = Form.useForm<HighSchoolFormValues>()
     const {
         schools,
         loading,
+        reload,
         updatingStatusId,
         replaceSchool,
         addSchool,
@@ -115,10 +104,7 @@ export default function HighSchoolManagementPage() {
             setViewingSchool(detail)
         } catch (error) {
             logError('Unable to load high school detail', error)
-            toast.error(
-                getApiErrorBody(error)?.message ??
-                    'ไม่สามารถโหลดรายละเอียดโรงเรียนได้',
-            )
+            toastApiError(error, 'โหลดรายละเอียดโรงเรียนไม่สำเร็จ')
         } finally {
             setLoadingViewId(null)
         }
@@ -134,32 +120,10 @@ export default function HighSchoolManagementPage() {
             openEditForm(detail)
         } catch (error) {
             logError('Unable to load high school for editing', error)
-            toast.error(
-                getApiErrorBody(error)?.message ??
-                    'ไม่สามารถโหลดข้อมูลโรงเรียนได้',
-            )
+            toastApiError(error, 'โหลดข้อมูลโรงเรียนไม่สำเร็จ')
         } finally {
             setLoadingEditId(null)
         }
-    }
-
-    function applyServerValidationErrors(
-        errors: Record<string, string | string[]>,
-    ) {
-        form.setFields(
-            Object.entries(errors).flatMap(([field, fieldErrors]) =>
-                isHighSchoolFormField(field)
-                    ? [
-                          {
-                              name: field,
-                              errors: Array.isArray(fieldErrors)
-                                  ? fieldErrors
-                                  : [fieldErrors],
-                          },
-                      ]
-                    : [],
-            ),
-        )
     }
 
     async function handleSubmit(values: HighSchoolFormValues) {
@@ -187,14 +151,8 @@ export default function HighSchoolManagementPage() {
             form.resetFields()
         } catch (error) {
             logError('Unable to save high school', error)
-
-            const response = getApiErrorBody(error)
-
-            if (response?.errors) {
-                applyServerValidationErrors(response.errors)
-            }
-
-            toast.error(response?.message ?? 'ไม่สามารถบันทึกโรงเรียนได้')
+            applyApiFieldErrors(form, error)
+            toastApiError(error, 'บันทึกโรงเรียนไม่สำเร็จ')
         } finally {
             setSaving(false)
         }
@@ -230,16 +188,23 @@ export default function HighSchoolManagementPage() {
                     <h1>จัดการโรงเรียนมัธยมปลาย</h1>
                     <p>จัดการข้อมูลและสถานะโรงเรียนมัธยมปลาย</p>
                 </div>
-                <Button
-                    type="primary"
-                    size="large"
-                    icon={<PlusOutlined />}
-                    disabled={loading}
-                    loading={openingCreate}
-                    onClick={() => void handleOpenCreate()}
-                >
-                    เพิ่มโรงเรียนมัธยมปลาย
-                </Button>
+                <Space>
+                    <RefreshButton
+                        size="large"
+                        loading={loading}
+                        onClick={reload}
+                    />
+                    <Button
+                        type="primary"
+                        size="large"
+                        icon={<PlusOutlined />}
+                        disabled={loading}
+                        loading={openingCreate}
+                        onClick={() => void handleOpenCreate()}
+                    >
+                        เพิ่มโรงเรียนมัธยมปลาย
+                    </Button>
+                </Space>
             </div>
 
             <div className="table-card master-data-table-card">

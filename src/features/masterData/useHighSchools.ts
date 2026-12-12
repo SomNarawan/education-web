@@ -1,4 +1,4 @@
-import { toast } from '../../config/toast'
+import { toast, toastApiError } from '../../config/toast'
 import { useCallback, useState } from 'react'
 import { useAsyncData } from '../../hooks/useAsyncData'
 import {
@@ -6,12 +6,11 @@ import {
     updateHighSchoolStatus,
 } from '../../services/masterDataService'
 import type { HighSchoolListItem } from '../../types/MasterData'
-import { getApiErrorBody } from '../../utils/apiError'
 import { logError } from '../../utils/logger'
 
 function handleLoadError(error: unknown) {
     logError('Unable to load high schools', error)
-    toast.error('ไม่สามารถโหลดข้อมูลโรงเรียนได้')
+    toastApiError(error, 'โหลดข้อมูลโรงเรียนไม่สำเร็จ')
 }
 
 /** The high school list, kept in step with edits made on the page. */
@@ -20,6 +19,7 @@ export function useHighSchools() {
         data: schools,
         setData: setSchools,
         loading,
+        reload,
     } = useAsyncData<HighSchoolListItem[]>(getHighSchools, {
         initialData: [],
         onError: handleLoadError,
@@ -61,10 +61,7 @@ export function useHighSchools() {
                 )
             } catch (error) {
                 logError('Unable to update high school status', error)
-                toast.error(
-                    getApiErrorBody(error)?.message ??
-                        'ไม่สามารถเปลี่ยนสถานะโรงเรียนได้',
-                )
+                toastApiError(error, 'เปลี่ยนสถานะโรงเรียนไม่สำเร็จ')
             } finally {
                 setUpdatingStatusId(null)
             }
@@ -75,6 +72,7 @@ export function useHighSchools() {
     return {
         schools,
         loading,
+        reload,
         updatingStatusId,
         replaceSchool,
         addSchool,

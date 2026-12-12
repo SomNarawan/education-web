@@ -1,4 +1,4 @@
-import { toast } from '../../../config/toast'
+import { toastApiError } from '../../../config/toast'
 import { useCallback } from 'react'
 import { useAsyncData } from '../../../hooks/useAsyncData'
 import {
@@ -35,7 +35,7 @@ function buildRows(
 
 function handleLoadError(error: unknown) {
     logError('Unable to load student enrollment statuses', error)
-    toast.error('โหลดข้อมูลผลการเรียนไม่สำเร็จ')
+    toastApiError(error, 'โหลดข้อมูลผลการเรียนไม่สำเร็จ')
 }
 
 export function useStudentFailedPlannedCourses(studentId: number | null) {

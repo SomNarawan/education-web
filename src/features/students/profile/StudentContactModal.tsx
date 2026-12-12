@@ -1,4 +1,5 @@
 import { Form, Input, Modal } from 'antd'
+import type { FormInstance } from 'antd'
 
 export interface StudentContactValues {
     phone: string | null
@@ -11,7 +12,11 @@ interface StudentContactModalProps {
     phone: string | null
     guardianPhone: string | null
     onCancel: () => void
-    onSave: (values: StudentContactValues) => void | Promise<void>
+    /** `form` receives the server's field errors if the save is refused. */
+    onSave: (
+        values: StudentContactValues,
+        form: FormInstance,
+    ) => void | Promise<void>
 }
 
 interface ContactFormValues {
@@ -40,10 +45,13 @@ export default function StudentContactModal({
         void form
             .validateFields()
             .then((values) =>
-                onSave({
-                    phone: values.phone?.trim() || null,
-                    guardianPhone: values.guardianPhone?.trim() || null,
-                }),
+                onSave(
+                    {
+                        phone: values.phone?.trim() || null,
+                        guardianPhone: values.guardianPhone?.trim() || null,
+                    },
+                    form,
+                ),
             )
             .catch(() => undefined)
     }

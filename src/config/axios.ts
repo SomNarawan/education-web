@@ -46,11 +46,29 @@ const authEndpoints = ['/auth/portal-login', '/auth/logout']
 
 let redirectingToLogin = false
 
+// A file download (responseType 'blob') gets its JSON error body as a Blob.
+// Turn it back into the object, so every failed request reads the same way.
+async function parseBlobErrorBody(error: unknown): Promise<void> {
+    if (!axios.isAxiosError(error) || !error.response) return
+
+    const { data } = error.response
+
+    if (!(data instanceof Blob) || !data.type.includes('json')) return
+
+    try {
+        error.response.data = JSON.parse(await data.text())
+    } catch {
+        // Not JSON after all: leave the body as it came.
+    }
+}
+
 // A 401 for a request that carried a token: the session ended (logged out,
 // expired, or withdrawn in the portal). Start over at the login page.
 api.interceptors.response.use(
     (response) => response,
-    (error: unknown) => {
+    async (error: unknown) => {
+        await parseBlobErrorBody(error)
+
         if (
             axios.isAxiosError(error) &&
             error.response?.status === 401 &&

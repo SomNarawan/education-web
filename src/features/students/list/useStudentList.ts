@@ -1,4 +1,4 @@
-import { toast } from '../../../config/toast'
+import { toast, toastApiError } from '../../../config/toast'
 import { useCallback, useState } from 'react'
 import { useAsyncData } from '../../../hooks/useAsyncData'
 import { getStudents } from '../../../services/studentService'
@@ -26,8 +26,8 @@ interface UseStudentListOptions {
 }
 
 function handleLoadError(error: unknown) {
-    logError(error)
-    toast.error('โหลดข้อมูลนิสิตไม่สำเร็จ')
+    logError('Unable to load students', error)
+    toastApiError(error, 'โหลดข้อมูลนิสิตไม่สำเร็จ')
 }
 
 export function useStudentList({
@@ -97,6 +97,7 @@ export function useStudentList({
         data: students,
         setData: setStudents,
         loading,
+        reload,
     } = useAsyncData(fetchStudents, {
         initialData: [],
         enabled: query !== null,
@@ -121,5 +122,13 @@ export function useStudentList({
         setStudents([])
     }, [setStudents])
 
-    return { students, loading, loadStudents, removeStudent, clearStudents }
+    return {
+        students,
+        loading,
+        /** Repeats the last search; there is nothing to reload before one. */
+        reload: query ? reload : null,
+        loadStudents,
+        removeStudent,
+        clearStudents,
+    }
 }

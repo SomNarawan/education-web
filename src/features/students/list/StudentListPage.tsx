@@ -1,7 +1,8 @@
 import { PlusOutlined } from '@ant-design/icons'
-import { Button, Form, Spin } from 'antd'
+import { Button, Form, Space, Spin } from 'antd'
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
+import RefreshButton from '../../../components/custom/RefreshButton'
 import { useAuth } from '../../../hooks/useAuth'
 import type { StudentGroup } from '../../../types/StudentRoute'
 import { OTHER_NOTE_NAME } from '../notes/noteConstants'
@@ -58,8 +59,14 @@ function StudentList() {
     >(isFacultyListPage ? undefined : DEFAULT_STUDENT_STATUS)
     const [hasFacultySearched, setHasFacultySearched] = useState(false)
 
-    const { students, loading, loadStudents, removeStudent, clearStudents } =
-        useStudentList({
+    const {
+        students,
+        loading,
+        reload: reloadStudents,
+        loadStudents,
+        removeStudent,
+        clearStudents,
+    } = useStudentList({
             studentGroup,
             isTeacher,
             teacherId: user?.teacherId ?? undefined,
@@ -179,17 +186,24 @@ function StudentList() {
                     <p>จัดการข้อมูลนิสิต และดูรายละเอียด</p>
                 </div>
 
-                {isAdmin && (
-                    <Button
-                        type="primary"
-                        icon={<PlusOutlined />}
-                        // The form's options load with the page; open once they are in.
-                        loading={createFormOptions.loading}
-                        onClick={editor.openAddModal}
-                    >
-                        เพิ่มนิสิต
-                    </Button>
-                )}
+                <Space>
+                    <RefreshButton
+                        loading={loading}
+                        disabled={!reloadStudents}
+                        onClick={() => reloadStudents?.()}
+                    />
+                    {isAdmin && (
+                        <Button
+                            type="primary"
+                            icon={<PlusOutlined />}
+                            // The form's options load with the page; open once they are in.
+                            loading={createFormOptions.loading}
+                            onClick={editor.openAddModal}
+                        >
+                            เพิ่มนิสิต
+                        </Button>
+                    )}
+                </Space>
             </div>
 
             {isFacultyListPage ? (

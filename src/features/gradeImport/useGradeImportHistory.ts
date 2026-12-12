@@ -1,11 +1,10 @@
-import { toast } from '../../config/toast'
+import { toast, toastApiError } from '../../config/toast'
 import { useCallback, useEffect, useRef } from 'react'
 import { useAsyncData } from '../../hooks/useAsyncData'
 import { getGradeImportHistory } from '../../services/gradeImportService'
 import type { GradeImportHistory } from '../../types/GradeImport'
 import { logError } from '../../utils/logger'
 import {
-    getErrorMessage,
     isGradeImportRunning,
     notifyGradeImportResult,
 } from './gradeImportUtils'
@@ -14,9 +13,7 @@ const POLL_INTERVAL_MS = 3000
 
 function handleLoadError(error: unknown) {
     logError('Unable to load grade import history', error)
-    toast.error(
-        getErrorMessage(error, 'โหลดประวัติการนำเข้าเกรดไม่สำเร็จ'),
-    )
+    toastApiError(error, 'โหลดประวัติการนำเข้าเกรดไม่สำเร็จ')
 }
 
 /**

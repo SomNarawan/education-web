@@ -1,9 +1,10 @@
 import { PlusOutlined } from '@ant-design/icons'
-import { Button, Empty, Form } from 'antd'
-import { toast } from '../../config/toast'
+import { Button, Empty, Form, Space } from 'antd'
+import { toast, toastApiError } from '../../config/toast'
 import { useState } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import CustomTable from '../../components/custom/CustomTable'
+import RefreshButton from '../../components/custom/RefreshButton'
 import { showConfirmModal } from '../../components/custom/confirmModalHelpers'
 import {
     createManagedMasterData,
@@ -15,13 +16,13 @@ import type {
     ManagedMasterDataRecord,
     ManagedMasterDataResource,
 } from '../../types/MasterData'
-import { getApiErrorBody, getApiErrorStatus } from '../../utils/apiError'
+import { applyApiFieldErrors } from '../../utils/apiError'
 import { logError } from '../../utils/logger'
 import { createMasterDataColumns, getTableFields } from './masterDataColumns'
 import { isMasterDataType, masterDataDefinitions } from './masterDataConfig'
 import { MasterDataDetailModal, MasterDataFormModal } from './MasterDataModals'
 import { getRecordLabel, type MasterDataFormValues } from './masterDataRecord'
-import { showRequestError, useManagedMasterData } from './useManagedMasterData'
+import { useManagedMasterData } from './useManagedMasterData'
 
 interface EditState {
     mode: 'create' | 'edit'
@@ -40,6 +41,7 @@ function MasterDataManagementContent({
     const {
         records,
         loading,
+        reload,
         updatingStatusId,
         replaceRecord,
         applySavedRecord,
@@ -78,10 +80,7 @@ function MasterDataManagementContent({
             openEditForm(detail)
         } catch (error) {
             logError(`Unable to load ${resource} for editing`, error)
-            showRequestError(
-                error,
-                `ไม่สามารถโหลดข้อมูล${definition.itemLabel}ได้`,
-            )
+            toastApiError(error, `โหลดข้อมูล${definition.itemLabel}ไม่สำเร็จ`)
         } finally {
             setLoadingEditId(null)
         }
@@ -96,34 +95,10 @@ function MasterDataManagementContent({
             setViewingRecord(detail)
         } catch (error) {
             logError(`Unable to load ${resource} detail`, error)
-            showRequestError(
-                error,
-                `ไม่สามารถโหลดรายละเอียด${definition.itemLabel}ได้`,
-            )
+            toastApiError(error, `โหลดรายละเอียด${definition.itemLabel}ไม่สำเร็จ`)
         } finally {
             setLoadingViewId(null)
         }
-    }
-
-    function applyServerValidationErrors(
-        errors: Record<string, string[] | string>,
-    ) {
-        const fieldNames = new Set(definition.fields.map((field) => field.key))
-
-        form.setFields(
-            Object.entries(errors).flatMap(([field, fieldErrors]) =>
-                fieldNames.has(field)
-                    ? [
-                          {
-                              name: field,
-                              errors: Array.isArray(fieldErrors)
-                                  ? fieldErrors
-                                  : [fieldErrors],
-                          },
-                      ]
-                    : [],
-            ),
-        )
     }
 
     async function handleSubmit(values: MasterDataFormValues) {
@@ -159,17 +134,8 @@ function MasterDataManagementContent({
             form.resetFields()
         } catch (error) {
             logError(`Unable to save ${resource}`, error)
-
-            const errors = getApiErrorBody(error)?.errors
-
-            if (getApiErrorStatus(error) === 422 && errors) {
-                applyServerValidationErrors(errors)
-            }
-
-            showRequestError(
-                error,
-                `ไม่สามารถบันทึก${definition.itemLabel}ได้`,
-            )
+            applyApiFieldErrors(form, error)
+            toastApiError(error, `บันทึก${definition.itemLabel}ไม่สำเร็จ`)
         } finally {
             setSaving(false)
         }
@@ -213,15 +179,22 @@ function MasterDataManagementContent({
                     <h1>{definition.title}</h1>
                     <p>{definition.description}</p>
                 </div>
-                <Button
-                    type="primary"
-                    size="large"
-                    icon={<PlusOutlined />}
-                    disabled={loading}
-                    onClick={handleOpenCreate}
-                >
-                    เพิ่ม{definition.itemLabel}
-                </Button>
+                <Space>
+                    <RefreshButton
+                        size="large"
+                        loading={loading}
+                        onClick={reload}
+                    />
+                    <Button
+                        type="primary"
+                        size="large"
+                        icon={<PlusOutlined />}
+                        disabled={loading}
+                        onClick={handleOpenCreate}
+                    >
+                        เพิ่ม{definition.itemLabel}
+                    </Button>
+                </Space>
             </div>
 
             <div className="table-card master-data-table-card">

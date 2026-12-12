@@ -18,6 +18,7 @@ import {
     mapAcademicCalendarEvents,
 } from './academicCalendar.utils'
 import { logError } from '../../utils/logger'
+import { toastApiError } from '../../config/toast'
 
 const ACADEMIC_YEAR_OPTION_COUNT = 5
 const CURRENT_ACADEMIC_YEAR = dayjs().year()
@@ -27,8 +28,9 @@ interface LoadedCalendar {
     calendar: AcademicCalendarData | null
 }
 
-function logLoadError(error: unknown) {
+function handleLoadError(error: unknown) {
     logError('Unable to load academic calendar', error)
+    toastApiError(error, 'โหลดข้อมูลปฏิทินการศึกษาไม่สำเร็จ')
 }
 
 export function useAcademicCalendar() {
@@ -46,15 +48,14 @@ export function useAcademicCalendar() {
         }),
         [requestedYear],
     )
-    const { data, loading, error, reload } = useAsyncData(fetchCalendar, {
+    const { data, loading, reload } = useAsyncData(fetchCalendar, {
         initialData: { year: CURRENT_ACADEMIC_YEAR, calendar: null },
         keepPreviousData: true,
-        onError: logLoadError,
+        onError: handleLoadError,
     })
     // The year shown stays on the last calendar that loaded.
     const academicYear = data.year
     const calendarData = data.calendar
-    const loadError = error ? 'โหลดข้อมูลปฏิทินการศึกษาไม่สำเร็จ' : null
 
     const academicYearOptions = useMemo(
         () => createAcademicYearOptions(
@@ -135,8 +136,7 @@ export function useAcademicCalendar() {
         selectedDate,
         selectedDateEvents,
         loading,
-        loadError,
-        retryLoad: reload,
+        reload,
         selectAcademicYear,
         selectCurriculum,
         selectTerm,

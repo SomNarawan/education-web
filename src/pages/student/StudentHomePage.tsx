@@ -1,4 +1,5 @@
 import { Empty } from 'antd'
+import RefreshButton from '../../components/custom/RefreshButton'
 import StudentCourseGroupPerformanceSection from '../../features/students/performance/StudentCourseGroupPerformanceSection'
 import StudentSemesterPerformanceSection from '../../features/students/performance/StudentSemesterPerformanceSection'
 import { useStudentPerformance } from '../../features/students/performance/useStudentPerformance'
@@ -11,6 +12,7 @@ export default function StudentHomePage() {
         semesterRows,
         courseGroupDatasets,
         loading,
+        reload,
     } = useStudentPerformance(studentId)
     const hasPerformanceData =
         semesterRows.length > 0 || courseGroupDatasets.length > 0
@@ -22,6 +24,11 @@ export default function StudentHomePage() {
                     <h1>หน้าหลัก</h1>
                     <p>ภาพรวมผลการเรียนและความก้าวหน้าของนิสิต</p>
                 </div>
+                <RefreshButton
+                    loading={loading}
+                    disabled={!studentId}
+                    onClick={reload}
+                />
             </div>
 
             {!loading && !hasPerformanceData ? (

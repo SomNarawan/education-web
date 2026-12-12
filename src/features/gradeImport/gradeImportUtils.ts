@@ -3,7 +3,6 @@ import type {
     GradeImportHistory,
     GradeImportStatus,
 } from '../../types/GradeImport'
-import { getApiErrorReason } from '../../utils/apiError'
 
 export const statusDisplay: Record<
     GradeImportStatus,
@@ -14,13 +13,6 @@ export const statusDisplay: Record<
     completed: { color: 'success', label: 'สำเร็จ' },
     completed_with_errors: { color: 'warning', label: 'สำเร็จบางส่วน' },
     failed: { color: 'error', label: 'ไม่สำเร็จ' },
-}
-
-export function getErrorMessage(error: unknown, fallback: string) {
-    const reason = getApiErrorReason(error)
-    if (reason) return reason
-
-    return error instanceof Error && error.message ? error.message : fallback
 }
 
 export function getProgress(record: GradeImportHistory) {

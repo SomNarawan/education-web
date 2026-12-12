@@ -7,7 +7,9 @@ import {
     SaveOutlined,
 } from '@ant-design/icons'
 import { Button, Card, Typography } from 'antd'
-import { toast } from '../../config/toast'
+import { toast, toastApiError } from '../../config/toast'
+import RefreshButton from '../../components/custom/RefreshButton'
+import { renderRequiredFormMark } from '../../components/custom/RequiredFormMark'
 import { useMemo, useState } from 'react'
 import type { DragEvent } from 'react'
 import { updateStudentAdvisors } from '../../services/advisorAssignmentService'
@@ -212,8 +214,8 @@ export default function AdvisorAssignmentPage() {
             setSelectedAssignedIds([])
             reloadStudents()
         } catch (error) {
-            logError(error)
-            toast.error('บันทึกอาจารย์ที่ปรึกษาไม่สำเร็จ')
+            logError('Unable to save student advisors', error)
+            toastApiError(error, 'บันทึกอาจารย์ที่ปรึกษาไม่สำเร็จ')
         } finally {
             setSaving(false)
         }
@@ -234,13 +236,18 @@ export default function AdvisorAssignmentPage() {
                     <h1>กำหนดอาจารย์ที่ปรึกษา</h1>
                     <p>กำหนดอาจารย์ที่ปรึกษาให้แก่นิสิตตามแผนการเรียน</p>
                 </div>
+                <RefreshButton
+                    loading={loadingStudents}
+                    disabled={!filtersReady || saving}
+                    onClick={reloadStudents}
+                />
             </div>
 
             <Card className="advisor-search-card" title="ค้นหา">
                 <div className="advisor-search-fields">
                     <label className="advisor-curriculum-field">
                         <Text strong>
-                            หลักสูตร <Text type="danger">*</Text>
+                            {renderRequiredFormMark('หลักสูตร', { required: true })}
                         </Text>
                         <ListOfValueSelect
                             aria-label="หลักสูตร"
@@ -260,7 +267,7 @@ export default function AdvisorAssignmentPage() {
                     </label>
                     <label>
                         <Text strong>
-                            แผนการเรียน <Text type="danger">*</Text>
+                            {renderRequiredFormMark('แผนการเรียน', { required: true })}
                         </Text>
                         <ListOfValueSelect
                             aria-label="แผนการเรียน"
@@ -285,7 +292,7 @@ export default function AdvisorAssignmentPage() {
                     </label>
                     <label>
                         <Text strong>
-                            อาจารย์ที่ปรึกษา <Text type="danger">*</Text>
+                            {renderRequiredFormMark('อาจารย์ที่ปรึกษา', { required: true })}
                         </Text>
                         <ListOfValueSelect
                             aria-label="อาจารย์ที่ปรึกษา"
@@ -307,7 +314,7 @@ export default function AdvisorAssignmentPage() {
                     </label>
                     <label>
                         <Text strong>
-                            สถานภาพนิสิต <Text type="danger">*</Text>
+                            {renderRequiredFormMark('สถานภาพนิสิต', { required: true })}
                         </Text>
                         <ListOfValueSelect
                             aria-label="สถานภาพนิสิต"

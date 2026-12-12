@@ -1,7 +1,9 @@
 import { EditOutlined } from '@ant-design/icons'
-import { Alert, Button, Empty, Skeleton } from 'antd'
-import { toast } from '../../config/toast'
+import { Alert, Button, Empty, Skeleton, Space } from 'antd'
+import type { FormInstance } from 'antd'
+import { toast, toastApiError } from '../../config/toast'
 import { useCallback, useState } from 'react'
+import RefreshButton from '../../components/custom/RefreshButton'
 import StudentContactModal from '../../features/students/profile/StudentContactModal'
 import type { StudentContactValues } from '../../features/students/profile/StudentContactModal'
 import StudentProfileDetails from '../../features/students/profile/StudentProfileDetails'
@@ -12,6 +14,7 @@ import {
     updateStudent,
 } from '../../services/studentService'
 import type { StudentDetailResponse } from '../../types/StudentDetailResponse'
+import { applyApiFieldErrors } from '../../utils/apiError'
 import { logError } from '../../utils/logger'
 
 export default function StudentProfilePage() {
@@ -34,20 +37,22 @@ export default function StudentProfilePage() {
         enabled: Boolean(studentId),
         onError: (requestError) => {
             logError('Unable to load student profile', requestError)
-            toast.error('โหลดข้อมูลส่วนตัวไม่สำเร็จ')
+            toastApiError(requestError, 'โหลดข้อมูลส่วนตัวไม่สำเร็จ')
         },
     })
 
+    // A failed load is reported by toast; these are the states with no data.
     let error: string | null = null
     if (!studentId) {
         error = 'ไม่พบข้อมูลนิสิตของผู้ใช้ กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่'
-    } else if (loadError) {
-        error = 'โหลดข้อมูลส่วนตัวไม่สำเร็จ'
-    } else if (!loading && !student) {
+    } else if (!loading && !student && !loadError) {
         error = `ไม่พบข้อมูลนิสิตรหัส ${studentCode}`
     }
 
-    const saveContact = async (values: StudentContactValues) => {
+    const saveContact = async (
+        values: StudentContactValues,
+        form: FormInstance,
+    ) => {
         if (!student) return
 
         try {
@@ -62,7 +67,10 @@ export default function StudentProfilePage() {
             toast.success('แก้ไขข้อมูลส่วนตัวเรียบร้อยแล้ว')
         } catch (saveError) {
             logError('Unable to update student contact', saveError)
-            toast.error('แก้ไขข้อมูลส่วนตัวไม่สำเร็จ')
+            applyApiFieldErrors(form, saveError, {
+                guardian_phone: 'guardianPhone',
+            })
+            toastApiError(saveError, 'แก้ไขข้อมูลส่วนตัวไม่สำเร็จ')
         } finally {
             setSaving(false)
         }
@@ -75,27 +83,25 @@ export default function StudentProfilePage() {
                     <h1>ข้อมูลส่วนตัว</h1>
                     <p>ตรวจสอบข้อมูลประจำตัว ข้อมูลการศึกษา และข้อมูลผู้ปกครอง</p>
                 </div>
-                <Button
-                    type="primary"
-                    icon={<EditOutlined />}
-                    disabled={!student || loading}
-                    onClick={() => setEditing(true)}
-                >
-                    แก้ไข
-                </Button>
+                <Space>
+                    <RefreshButton
+                        loading={loading}
+                        disabled={!studentId}
+                        onClick={loadStudent}
+                    />
+                    <Button
+                        type="primary"
+                        icon={<EditOutlined />}
+                        disabled={!student || loading}
+                        onClick={() => setEditing(true)}
+                    >
+                        แก้ไข
+                    </Button>
+                </Space>
             </div>
 
             {error ? (
-                <Alert
-                    type="error"
-                    showIcon
-                    message={error}
-                    action={
-                        <Button size="small" onClick={loadStudent}>
-                            ลองใหม่
-                        </Button>
-                    }
-                />
+                <Alert type="warning" showIcon title={error} />
             ) : null}
 
             <Skeleton loading={loading} active paragraph={{ rows: 14 }}>

@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { appMode } from '../../config/appMode'
-import { toast } from '../../config/toast'
+import { toastApiError } from '../../config/toast'
 import { useAuth } from '../../hooks/useAuth'
 import { getGradeCalculations } from '../../services/gradeCalculationService'
 import type { GradeCalculation } from '../../types/GradeCalculation'
@@ -48,7 +48,7 @@ export function useGradeCalculationHistory(studentId: number | null) {
                 logError('Unable to load grade calculation history', error)
                 setCalculations([])
                 setTotal(0)
-                toast.error('โหลดประวัติการคำนวณผลการเรียนไม่สำเร็จ')
+                toastApiError(error, 'โหลดประวัติการคำนวณผลการเรียนไม่สำเร็จ')
                 return false
             } finally {
                 if (request === requestRef.current) setLoading(false)

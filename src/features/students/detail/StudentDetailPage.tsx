@@ -6,10 +6,11 @@ import {
     Form,
     Row,
     Skeleton,
+    Space,
 } from 'antd'
-import { toast } from '../../../config/toast'
+import { toast, toastApiError } from '../../../config/toast'
 import TextArea from 'antd/es/input/TextArea'
-import { FileTextOutlined, ReloadOutlined } from '@ant-design/icons'
+import { ClearOutlined, FileTextOutlined } from '@ant-design/icons'
 import { useCallback, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import type { StudentDetailResponse } from '../../../types/StudentDetailResponse'
@@ -27,6 +28,7 @@ import StudentCurriculumDetailSection from '../curriculum/StudentCurriculumDetai
 import { useStudentPerformance } from '../performance/useStudentPerformance'
 import { useStudentNotes } from '../notes/useStudentNotes'
 import DetailItem from '../../../components/custom/DetailItem'
+import RefreshButton from '../../../components/custom/RefreshButton'
 import ListOfValueSelect from '../../../components/custom/ListOfValueSelect'
 import { toListOfValueOptions } from '../../../utils/listOfValue'
 import { useAuth } from '../../../hooks/useAuth'
@@ -45,13 +47,13 @@ interface NoteFormValues {
 const NOTE_TYPES_ERROR = 'โหลดประเภท Note ไม่สำเร็จ'
 
 function handleNoteTypesError(error: unknown) {
-    logError(error)
-    toast.error(NOTE_TYPES_ERROR)
+    logError('Unable to load note types', error)
+    toastApiError(error, NOTE_TYPES_ERROR)
 }
 
 function handleStudentError(error: unknown) {
-    logError(error)
-    toast.error('โหลดข้อมูลนิสิตไม่สำเร็จ')
+    logError('Unable to load student', error)
+    toastApiError(error, 'โหลดข้อมูลนิสิตไม่สำเร็จ')
 }
 
 export default function StudentDetailPage() {
@@ -166,7 +168,7 @@ export default function StudentDetailPage() {
             }
         } catch (error) {
             logError(error)
-            toast.error('บันทึก Note ไม่สำเร็จ')
+            toastApiError(error, 'บันทึก Note ไม่สำเร็จ')
         } finally {
             setSavingNote(false)
         }
@@ -212,11 +214,19 @@ export default function StudentDetailPage() {
             return true
         } catch (error) {
             logError('Unable to reset student grades', error)
-            toast.error('รีเซ็ตผลการเรียนไม่สำเร็จ')
+            toastApiError(error, 'รีเซ็ตผลการเรียนไม่สำเร็จ')
             return false
         } finally {
             setResettingGrades(false)
         }
+    }
+
+    // Everything on the page comes again: the student, the report and the
+    // course sections (remounted through their key).
+    const refreshPage = () => {
+        loadStudent()
+        reloadPerformance()
+        setGradeDataVersion((version) => version + 1)
     }
 
     return (
@@ -229,15 +239,18 @@ export default function StudentDetailPage() {
                     : ''
             }
             extra={
-                currentRole === 'admin' && student?.student_code ? (
-                    <Button
-                        danger
-                        icon={<ReloadOutlined />}
-                        onClick={() => setResetGradesOpen(true)}
-                    >
-                        รีเซ็ตผลการเรียน
-                    </Button>
-                ) : null
+                <Space>
+                    <RefreshButton loading={loading} onClick={refreshPage} />
+                    {currentRole === 'admin' && student?.student_code && (
+                        <Button
+                            danger
+                            icon={<ClearOutlined />}
+                            onClick={() => setResetGradesOpen(true)}
+                        >
+                            รีเซ็ตผลการเรียน
+                        </Button>
+                    )}
+                </Space>
             }
         >
             <Skeleton loading={loading} active paragraph={{ rows: 16 }}>
@@ -412,10 +425,15 @@ export default function StudentDetailPage() {
                                         </Button>
                                     }
                                 >
-                                    <Form form={noteForm} component={false}>
-                                        <Row gutter={12} align="middle">
+                                    <Form
+                                        form={noteForm}
+                                        component={false}
+                                        layout="vertical"
+                                    >
+                                        <Row gutter={12} align="bottom">
                                             <Col flex="320px">
                                                 <Form.Item
+                                                    label="ประเภท Note"
                                                     name="note_type_id"
                                                     rules={[
                                                         {
@@ -460,6 +478,7 @@ export default function StudentDetailPage() {
                                             <Row style={{ marginTop: 12 }}>
                                                 <Col span={24}>
                                                     <Form.Item
+                                                        label="รายละเอียด Note"
                                                         name="remark"
                                                         rules={[
                                                             {
@@ -521,7 +540,7 @@ export default function StudentDetailPage() {
                                     <Alert
                                         type="info"
                                         showIcon
-                                        message="ยังไม่มีรหัสนิสิต จึงไม่สามารถโหลดข้อมูลผลการเรียนได้"
+                                        title="ยังไม่มีรหัสนิสิต จึงไม่สามารถโหลดข้อมูลผลการเรียนได้"
                                     />
                                 </Col>
                             )}

@@ -1,5 +1,5 @@
 import { Form } from 'antd'
-import { toast } from '../../config/toast'
+import { toast, toastApiError } from '../../config/toast'
 import { useEffect, useMemo, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { appMode } from '../../config/appMode'
@@ -137,7 +137,7 @@ export function useGradeCalculator() {
                 setData(null)
                 setSelectedCourseIds([])
                 setCalculationResult(null)
-                toast.error('โหลดรายชื่อนิสิตไม่สำเร็จ')
+                toastApiError(error, 'โหลดรายชื่อนิสิตไม่สำเร็จ')
             } finally {
                 if (!cancelled) setLoadingStudents(false)
             }
@@ -172,7 +172,7 @@ export function useGradeCalculator() {
                 logError('Unable to load grade calculator data', error)
                 setData(null)
                 setSelectedCourseIds([])
-                toast.error('โหลดข้อมูลผลการเรียนไม่สำเร็จ')
+                toastApiError(error, 'โหลดข้อมูลผลการเรียนไม่สำเร็จ')
             } finally {
                 if (!cancelled) setLoadingOverview(false)
             }
@@ -276,7 +276,7 @@ export function useGradeCalculator() {
             toast.success('ดึงข้อมูลการคำนวณล่าสุดแล้ว สามารถแก้ไขและคำนวณใหม่ได้')
         } catch (error) {
             logError('Unable to load latest grade calculation', error)
-            toast.error('ดึงข้อมูลการคำนวณล่าสุดไม่สำเร็จ')
+            toastApiError(error, 'ดึงข้อมูลการคำนวณล่าสุดไม่สำเร็จ')
         } finally {
             setLoadingLatestCalculation(false)
         }
@@ -327,7 +327,7 @@ export function useGradeCalculator() {
             setCalculationSaved(true)
         } catch (error) {
             logError('Unable to save grade calculation', error)
-            toast.error('คำนวณสำเร็จ แต่บันทึกประวัติไม่สำเร็จ')
+            toastApiError(error, 'คำนวณสำเร็จ แต่บันทึกประวัติไม่สำเร็จ')
         } finally {
             setSavingCalculation(false)
             setResultOpen(true)

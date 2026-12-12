@@ -4,7 +4,6 @@ import {
     DownloadOutlined,
     FileExcelOutlined,
     InboxOutlined,
-    ReloadOutlined,
     UploadOutlined,
 } from '@ant-design/icons'
 import {
@@ -20,17 +19,15 @@ import {
     Typography,
     Upload,
 } from 'antd'
-import { toast } from '../../config/toast'
+import { toast, toastApiError } from '../../config/toast'
 import type { UploadProps } from 'antd'
 import { useCallback, useMemo, useState } from 'react'
 import ListOfValueSelect from '../../components/custom/ListOfValueSelect'
-import { renderRequiredFormMark } from '../../components/custom/RequiredFormMark'
+import RefreshButton from '../../components/custom/RefreshButton'
 import { useAsyncData } from '../../hooks/useAsyncData'
 import {
     canDownloadImportResult,
     downloadBlob,
-    getImportResultDownloadErrorMessage,
-    parseImportError,
     validateXlsxImportFile,
 } from '../imports/importUtils'
 import {
@@ -41,9 +38,9 @@ import {
 import { getCurriculums } from '../../services/listOfValueService'
 import type { GradeImportHistory } from '../../types/GradeImport'
 import type { Curriculum } from '../../types/MasterData'
+import { applyApiFieldErrors, getApiFieldErrors } from '../../utils/apiError'
 import { logError } from '../../utils/logger'
 import { createGradeImportColumns } from './gradeImportColumns'
-import { getErrorMessage } from './gradeImportUtils'
 import { useGradeImportHistory } from './useGradeImportHistory'
 
 const excelMimeType =
@@ -55,7 +52,7 @@ interface GradeImportFormValues {
 
 function handleCurriculumsError(error: unknown) {
     logError('Unable to load curriculums', error)
-    toast.error('โหลดข้อมูลหลักสูตรไม่สำเร็จ')
+    toastApiError(error, 'โหลดข้อมูลหลักสูตรไม่สำเร็จ')
 }
 
 export default function GradeImport() {
@@ -105,9 +102,7 @@ export default function GradeImport() {
             toast.success('ดาวน์โหลดไฟล์ Template สำเร็จ')
         } catch (error) {
             logError('Unable to download grade import template', error)
-            toast.error(
-                getErrorMessage(error, 'ไม่สามารถดาวน์โหลดไฟล์ Template ได้'),
-            )
+            toastApiError(error, 'ดาวน์โหลดไฟล์ Template ไม่สำเร็จ')
         } finally {
             setTemplateDownloading(false)
         }
@@ -149,9 +144,11 @@ export default function GradeImport() {
             addImport(record)
         } catch (error) {
             logError('Unable to import grades', error)
-            toast.error(
-                getErrorMessage(error, 'ไม่สามารถเพิ่มงานนำเข้าเกรดได้'),
-            )
+            applyApiFieldErrors(selectionForm, error, {
+                curriculum_id: 'curriculumId',
+            })
+            setFileError(getApiFieldErrors(error).file?.[0] ?? null)
+            toastApiError(error, 'เพิ่มงานนำเข้าเกรดไม่สำเร็จ')
         } finally {
             setImporting(false)
         }
@@ -170,16 +167,7 @@ export default function GradeImport() {
                 toast.success('ดาวน์โหลดไฟล์ผลลัพธ์สำเร็จ')
             } catch (error) {
                 logError('Unable to download grade import result', error)
-                const parsedError = await parseImportError(
-                    error,
-                    'ดาวน์โหลดไฟล์ผลลัพธ์ไม่สำเร็จ',
-                )
-                toast.error(
-                    getImportResultDownloadErrorMessage(
-                        parsedError.status,
-                        parsedError.message,
-                    ),
-                )
+                toastApiError(error, 'ดาวน์โหลดไฟล์ผลลัพธ์ไม่สำเร็จ')
             } finally {
                 setDownloadingId(null)
             }
@@ -223,7 +211,6 @@ export default function GradeImport() {
                     <Form
                         form={selectionForm}
                         layout="vertical"
-                        requiredMark={renderRequiredFormMark}
                     >
                         <Row gutter={[16, 16]}>
                             <Col xs={24} md={12}>
@@ -340,13 +327,10 @@ export default function GradeImport() {
                             หนึ่งรายการนับความสำเร็จตามจำนวนนิสิตที่สร้างไฟล์ครบถ้วน
                         </Typography.Text>
                     </div>
-                    <Button
-                        icon={<ReloadOutlined />}
+                    <RefreshButton
                         loading={historyLoading}
                         onClick={loadHistory}
-                    >
-                        รีเฟรช
-                    </Button>
+                    />
                 </div>
 
                 <Table<GradeImportHistory>

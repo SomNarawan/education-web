@@ -1,4 +1,4 @@
-import { toast } from '../../config/toast'
+import { toast, toastApiError } from '../../config/toast'
 import { useCallback, useState } from 'react'
 import { useAsyncData } from '../../hooks/useAsyncData'
 import {
@@ -9,14 +9,8 @@ import type {
     ManagedMasterDataRecord,
     ManagedMasterDataResource,
 } from '../../types/MasterData'
-import { getApiErrorBody } from '../../utils/apiError'
 import { logError } from '../../utils/logger'
 import { masterDataDefinitions } from './masterDataConfig'
-
-// A 401 is handled by the Axios interceptor, which ends the session.
-export function showRequestError(error: unknown, fallbackMessage: string) {
-    toast.error(getApiErrorBody(error)?.message ?? fallbackMessage)
-}
 
 /**
  * The records of one master data resource. Resources marked
@@ -38,10 +32,7 @@ export function useManagedMasterData(resource: ManagedMasterDataResource) {
         initialData: [],
         onError: (error) => {
             logError(`Unable to load ${resource}`, error)
-            showRequestError(
-                error,
-                `ไม่สามารถโหลดรายการ${definition.itemLabel}ได้`,
-            )
+            toastApiError(error, `โหลดรายการ${definition.itemLabel}ไม่สำเร็จ`)
         },
     })
     const [updatingStatusId, setUpdatingStatusId] = useState<number | null>(
@@ -93,10 +84,7 @@ export function useManagedMasterData(resource: ManagedMasterDataResource) {
                 )
             } catch (error) {
                 logError(`Unable to update ${resource} status`, error)
-                showRequestError(
-                    error,
-                    `ไม่สามารถเปลี่ยนสถานะ${definition.itemLabel}ได้`,
-                )
+                toastApiError(error, `เปลี่ยนสถานะ${definition.itemLabel}ไม่สำเร็จ`)
             } finally {
                 setUpdatingStatusId(null)
             }
@@ -107,6 +95,7 @@ export function useManagedMasterData(resource: ManagedMasterDataResource) {
     return {
         records,
         loading,
+        reload,
         updatingStatusId,
         replaceRecord,
         applySavedRecord,

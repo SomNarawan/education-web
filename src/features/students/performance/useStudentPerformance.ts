@@ -1,4 +1,4 @@
-import { toast } from '../../../config/toast'
+import { toastApiError } from '../../../config/toast'
 import { useCallback } from 'react'
 import { useAsyncData } from '../../../hooks/useAsyncData'
 import {
@@ -70,7 +70,7 @@ const noPerformance: StudentPerformance = {
 
 function handleLoadError(error: unknown) {
     logError('Unable to load student performance', error)
-    toast.error('โหลดรายงานผลการเรียนไม่สำเร็จ')
+    toastApiError(error, 'โหลดรายงานผลการเรียนไม่สำเร็จ')
 }
 
 export function useStudentPerformance(studentId: number | null) {

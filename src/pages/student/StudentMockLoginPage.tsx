@@ -1,5 +1,5 @@
 import { Button, Card, Input, List, Tag, Typography } from 'antd'
-import { toast } from '../../config/toast'
+import { toastApiError } from '../../config/toast'
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
@@ -34,7 +34,7 @@ export default function StudentMockLoginPage() {
             setResults(await searchMockLoginStudents(normalizedQuery))
         } catch (error) {
             logError(error)
-            toast.error('ค้นหาผู้ใช้ไม่สำเร็จ')
+            toastApiError(error, 'ค้นหาผู้ใช้ไม่สำเร็จ')
         } finally {
             setLoading(false)
         }
