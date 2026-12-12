@@ -1,5 +1,6 @@
 import { toast } from '../../../config/toast'
-import { useEffect, useState } from 'react'
+import { useCallback } from 'react'
+import { useAsyncData } from '../../../hooks/useAsyncData'
 import { getCurriculumCategories } from '../../../services/masterDataService'
 import {
     getStudentEnrollment,
@@ -68,6 +69,17 @@ function normalizeEnrollment(
         ...enrollment.unplanned_courses,
     ].flatMap(normalizeCurriculumCourse)
 }
+
+function handleCategoriesError(error: unknown) {
+    logError('Unable to load curriculum categories', error)
+    toast.error('โหลดหมวดหมู่หลักสูตรไม่สำเร็จ')
+}
+
+function handleCoursesError(error: unknown) {
+    logError('Unable to load student enrollment', error)
+    toast.error('โหลดข้อมูลผลการเรียนไม่สำเร็จ')
+}
+
 function buildRows(
     rows: CurriculumEnrollmentRecord[],
 ): CurriculumCourseRow[] {
@@ -77,85 +89,41 @@ function buildRows(
     }))
 }
 
-function getErrorMessage(error: unknown, fallback: string) {
-    return error instanceof Error && error.message ? error.message : fallback
-}
-
 export function useStudentCurriculumDetail(
     studentId: number | null,
     studyPlanId: number,
 ) {
-    const [categories, setCategories] = useState<CurriculumCategory[]>([])
-    const [rows, setRows] = useState<CurriculumCourseRow[]>([])
-    const [loadingCategories, setLoadingCategories] = useState(false)
-    const [loadingCourses, setLoadingCourses] = useState(false)
+    const fetchCategories = useCallback(
+        () => getCurriculumCategories(studyPlanId),
+        [studyPlanId],
+    )
+    const { data: categories, loading: loadingCategories } = useAsyncData<
+        CurriculumCategory[]
+    >(fetchCategories, {
+        initialData: [],
+        enabled: studyPlanId > 0,
+        onError: handleCategoriesError,
+    })
 
-    useEffect(() => {
-        let cancelled = false
+    const fetchCourses = useCallback(async () => {
+        if (!studentId) return []
 
-        const loadCategories = async () => {
-            try {
-                setLoadingCategories(true)
-                if (!studyPlanId) {
-                    throw new Error(
-                        'แผนการเรียนไม่ถูกต้องหรือยังไม่ได้เลือก',
-                    )
-                }
-
-                const data = await getCurriculumCategories(studyPlanId)
-
-                if (!cancelled) {
-                    setCategories(data)
-                }
-            } catch (error) {
-                if (cancelled) return
-
-                logError(error)
-                toast.error(
-                    getErrorMessage(
-                        error,
-                        'โหลดหมวดหมู่หลักสูตรไม่สำเร็จ',
-                    ),
-                )
-                setCategories([])
-            } finally {
-                if (!cancelled) {
-                    setLoadingCategories(false)
-                }
-            }
+        try {
+            const data = await getStudentEnrollment(studentId)
+            return buildRows(normalizeEnrollment(data.enrollment))
+        } catch (error) {
+            // A student without imported grades simply has no rows yet.
+            if (isStudentGradeDataMissingError(error)) return []
+            throw error
         }
-
-        loadCategories()
-
-        return () => {
-            cancelled = true
-        }
-    }, [studyPlanId])
-
-    useEffect(() => {
-        const loadCourses = async () => {
-            if (!studentId) {
-                setRows([])
-                return
-            }
-
-            try {
-                setLoadingCourses(true)
-                const data = await getStudentEnrollment(studentId)
-                setRows(buildRows(normalizeEnrollment(data.enrollment)))
-            } catch (error) {
-                if (!isStudentGradeDataMissingError(error)) {
-                    logError(error)
-                    toast.error('โหลดข้อมูลผลการเรียนไม่สำเร็จ')
-                }
-                setRows([])
-            } finally {
-                setLoadingCourses(false)
-            }
-        }
-
-        loadCourses()
     }, [studentId])
+    const { data: rows, loading: loadingCourses } = useAsyncData<
+        CurriculumCourseRow[]
+    >(fetchCourses, {
+        initialData: [],
+        enabled: Boolean(studentId),
+        onError: handleCoursesError,
+    })
 
     return {
         categories,

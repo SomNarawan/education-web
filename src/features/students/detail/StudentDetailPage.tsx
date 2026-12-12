@@ -104,7 +104,8 @@ export default function StudentDetailPage() {
         semesterRows,
         courseGroupDatasets,
         loading: loadingPerformance,
-    } = useStudentPerformance(student?.id ?? null, gradeDataVersion)
+        reload: reloadPerformance,
+    } = useStudentPerformance(student?.id ?? null)
 
     const noteTypeId = Form.useWatch('note_type_id', noteForm)
     const selectedNoteType = noteTypes.find(
@@ -206,6 +207,7 @@ export default function StudentDetailPage() {
 
             setResetGradesOpen(false)
             setGradeDataVersion((version) => version + 1)
+            reloadPerformance()
             loadStudent()
             return true
         } catch (error) {
