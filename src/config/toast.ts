@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { describeApiError } from '../utils/apiError'
 
 export const toastConfig = {
-    duration: 30,
+    duration: 10,
     pauseOnHover: false,
 }
 
