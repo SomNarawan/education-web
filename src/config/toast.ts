@@ -1,4 +1,5 @@
 import { notification } from 'antd'
+import type { ReactNode } from 'react'
 import { describeApiError } from '../utils/apiError'
 
 export const toastConfig = {
@@ -8,15 +9,34 @@ export const toastConfig = {
 
 type ToastType = 'success' | 'warning' | 'error' | 'info'
 
-function showToast(type: ToastType, title: string): void {
-    notification[type]({ title, closable: true })
+interface ToastOptions {
+    /** A second line under the title. */
+    description?: ReactNode
+    /** Buttons such as "ลองใหม่". */
+    actions?: ReactNode
+    /** Showing a toast with the same key replaces it; see toast.close. */
+    key?: string
+}
+
+function showToast(
+    type: ToastType,
+    title: string,
+    options: ToastOptions = {},
+): void {
+    notification[type]({ title, closable: true, ...options })
 }
 
 export const toast = {
-    success: (title: string) => showToast('success', title),
-    warning: (title: string) => showToast('warning', title),
-    error: (title: string) => showToast('error', title),
-    info: (title: string) => showToast('info', title),
+    success: (title: string, options?: ToastOptions) =>
+        showToast('success', title, options),
+    warning: (title: string, options?: ToastOptions) =>
+        showToast('warning', title, options),
+    error: (title: string, options?: ToastOptions) =>
+        showToast('error', title, options),
+    info: (title: string, options?: ToastOptions) =>
+        showToast('info', title, options),
+    /** Closes the toast shown with this key. */
+    close: (key: string) => notification.destroy(key),
 }
 
 /**

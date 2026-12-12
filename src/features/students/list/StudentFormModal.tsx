@@ -6,7 +6,6 @@ import {
     Form,
     Input,
     Modal,
-    notification,
     Row,
 } from 'antd'
 import type { FormInstance } from 'antd'
@@ -39,7 +38,7 @@ interface StudentFormModalProps {
 }
 
 const sectionStyle = { marginBottom: 16 }
-const dropdownErrorNotificationKey = 'student-form-dropdown-load-error'
+const dropdownErrorToastKey = 'student-form-dropdown-load-error'
 const baseDropdownLabels = [
     'คำนำหน้า',
     'ภาควิชา',
@@ -110,16 +109,14 @@ export default function StudentFormModal({
     useEffect(() => {
         if (!open || failedDropdownLabels.length === 0) return
 
-        notification.error({
-            key: dropdownErrorNotificationKey,
-            title: 'เชื่อมต่อระบบ Education API ไม่สำเร็จ',
+        toast.error('เชื่อมต่อระบบ Education API ไม่สำเร็จ', {
+            key: dropdownErrorToastKey,
             description: `จึงไม่สามารถดึงข้อมูล Dropdown ได้: ${failedDropdownLabels.join(', ')}`,
-            closable: true,
             actions: baseOptionsError ? (
                 <Button
                     size="small"
                     onClick={() => {
-                        notification.destroy(dropdownErrorNotificationKey)
+                        toast.close(dropdownErrorToastKey)
                         retryBaseOptions()
                     }}
                 >
@@ -127,7 +124,7 @@ export default function StudentFormModal({
                 </Button>
             ) : undefined,
         })
-        return () => notification.destroy(dropdownErrorNotificationKey)
+        return () => toast.close(dropdownErrorToastKey)
     }, [
         baseOptionsError,
         failedDropdownLabels,
