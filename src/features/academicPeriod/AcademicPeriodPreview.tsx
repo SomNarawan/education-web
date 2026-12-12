@@ -49,7 +49,7 @@ function CalendarGroup({
                     showIcon
                     type={ready ? 'success' : notRequired ? 'info' : 'error'}
                     icon={ready ? <CheckCircleOutlined /> : <ExclamationCircleOutlined />}
-                    message={ready
+                    title={ready
                         ? `ปีการศึกษา ${group.academic_year_be ?? '-'} · ${group.term_name_th ?? '-'}`
                         : group.calendar_message}
                     description={ready ? group.calendar_message : undefined}

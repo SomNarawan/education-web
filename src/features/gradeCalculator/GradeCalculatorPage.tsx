@@ -121,7 +121,7 @@ export default function GradeCalculatorPage() {
                 <Alert
                     type="warning"
                     showIcon
-                    message="ไม่พบข้อมูลนิสิตสำหรับคำนวณผลการเรียน"
+                    title="ไม่พบข้อมูลนิสิตสำหรับคำนวณผลการเรียน"
                 />
             )}
 
