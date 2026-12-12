@@ -1,21 +1,8 @@
-import axios from 'axios'
-
 const MAX_IMPORT_FILE_SIZE = 20 * 1024 * 1024
 
 interface FileMetadata {
     name: string
     size: number
-}
-
-interface ImportApiErrorBody {
-    message?: string
-    errors?: Record<string, string | string[]> | null
-}
-
-export interface ImportError {
-    message: string
-    validationErrors: string[]
-    status?: number
 }
 
 interface ImportResultRecord {
@@ -43,45 +30,26 @@ function readHeader(headers: unknown, name: string): unknown {
     )
 }
 
-function getValidationErrors(body: ImportApiErrorBody): string[] {
-    if (!body.errors) return []
-
-    return Object.values(body.errors).flatMap((fieldErrors) =>
-        Array.isArray(fieldErrors) ? fieldErrors : [fieldErrors],
-    )
-}
-
-function parseErrorBody(
-    body: unknown,
-    fallbackMessage: string,
-    status?: number,
-): ImportError | null {
-    if (!body || typeof body !== 'object') return null
-
-    const apiError = body as ImportApiErrorBody
-    const validationErrors = getValidationErrors(apiError)
-
-    return {
-        message:
-            apiError.message ?? validationErrors[0] ?? fallbackMessage,
-        validationErrors,
-        status,
-    }
-}
-
 function sanitizeFileName(fileName: string): string {
     return fileName.split(/[\\/]/).pop()?.trim() || ''
 }
 
-function readBlobText(blob: Blob): Promise<string> {
-    if (typeof blob.text === 'function') return blob.text()
+/**
+ * Joins the parts into a file name that every OS accepts: characters that
+ * Windows forbids become "-", runs of spaces collapse to one.
+ */
+export function buildFileName(parts: string[], extension: string): string {
+    const name = parts
+        .map((part) =>
+            part
+                .replace(/[\\/:*?"<>|]/g, '-')
+                .replace(/\s+/g, ' ')
+                .trim(),
+        )
+        .filter(Boolean)
+        .join(' - ')
 
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader()
-        reader.onload = () => resolve(String(reader.result ?? ''))
-        reader.onerror = () => reject(reader.error)
-        reader.readAsText(blob)
-    })
+    return `${name}.${extension}`
 }
 
 export function validateXlsxImportFile(
@@ -149,81 +117,6 @@ export function downloadBlob(blob: Blob, fileName: string) {
         link.remove()
         URL.revokeObjectURL(objectUrl)
     }
-}
-
-export async function parseImportError(
-    error: unknown,
-    fallbackMessage = 'นำเข้าข้อมูลไม่สำเร็จ',
-): Promise<ImportError> {
-    if (!axios.isAxiosError(error)) {
-        return {
-            message: 'ไม่สามารถเชื่อมต่อกับระบบได้',
-            validationErrors: [],
-        }
-    }
-
-    const status = error.response?.status
-    const responseData: unknown = error.response?.data
-
-    if (responseData instanceof Blob) {
-        const text = await readBlobText(responseData)
-
-        if (text) {
-            try {
-                const parsedError = parseErrorBody(
-                    JSON.parse(text),
-                    fallbackMessage,
-                    status,
-                )
-                if (parsedError) return parsedError
-            } catch {
-                return {
-                    message: text,
-                    validationErrors: [],
-                    status,
-                }
-            }
-        }
-    } else {
-        const parsedError = parseErrorBody(
-            responseData,
-            fallbackMessage,
-            status,
-        )
-        if (parsedError) return parsedError
-    }
-
-    if (!error.response) {
-        return {
-            message: 'ไม่สามารถเชื่อมต่อกับระบบได้',
-            validationErrors: [],
-        }
-    }
-
-    const fallbackByStatus: Record<number, string> = {
-        401: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง',
-        404: 'ไม่พบข้อมูลหรือไฟล์ผลลัพธ์ที่ต้องการ',
-        422: 'ข้อมูลไฟล์ไม่ถูกต้อง กรุณาตรวจสอบไฟล์อีกครั้ง',
-    }
-
-    return {
-        message: fallbackByStatus[status ?? 0] ?? fallbackMessage,
-        validationErrors: [],
-        status,
-    }
-}
-
-export function getImportResultDownloadErrorMessage(
-    status: number | undefined,
-    message: string,
-) {
-    const statusMessages: Record<number, string> = {
-        401: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง',
-        404: 'ไม่พบไฟล์ผลลัพธ์ของรายการ Import นี้',
-        422: 'ไฟล์ผลลัพธ์ยังไม่พร้อมให้ดาวน์โหลด กรุณาลองใหม่ภายหลัง',
-    }
-
-    return statusMessages[status ?? 0] ?? message
 }
 
 export function canDownloadImportResult(record: ImportResultRecord) {

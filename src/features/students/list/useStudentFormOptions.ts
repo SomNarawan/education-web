@@ -1,8 +1,7 @@
-import { message } from 'antd'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useMemo } from 'react'
+import { useAsyncData } from '../../../hooks/useAsyncData'
 import {
     getAdmissionChannels,
-    getCurriculumPersonnel,
     getCurriculums,
     getGuardianRelationships,
     getHighSchoolOptions,
@@ -10,327 +9,300 @@ import {
     getStudentStatuses,
     getTitles,
 } from '../../../services/listOfValueService'
-import { getStudyPlans } from '../../../services/masterDataService'
 import type { ListOfValue } from '../../../types/ListOfValue'
-import type { Curriculum, StudyPlan } from '../../../types/MasterData'
+import {
+    loadCurriculumPersonnelOptions,
+    loadStudyPlanOptions,
+} from './curriculumOptionsCache'
+import type { StudentCreateFormOptions } from '../../../types/StudentCreateFormOptions'
 import type { StudentDetailResponse } from '../../../types/StudentDetailResponse'
+import { logError } from '../../../utils/logger'
 
-interface StudentFormOptions {
-    titles: ListOfValue[]
-    curriculums: Curriculum[]
-    systemDepartments: ListOfValue[]
-    systemTeachers: ListOfValue<string>[]
-    studentStatuses: ListOfValue[]
-    admissionChannels: ListOfValue[]
-    highSchools: ListOfValue[]
-    guardianRelationships: ListOfValue[]
-    studyPlans: StudyPlan[]
+type OptionId = string | number
+
+interface OptionListResult<T> {
+    options: T[]
+    error: string | null
 }
 
-interface OptionsRequestState {
-    key: string | null
-    loading: boolean
-}
+const emptyOptions: never[] = []
+const missingOptionError = 'ไม่พบข้อมูลตัวเลือกเดิม'
+const loadOptionError = 'โหลดข้อมูลตัวเลือกไม่สำเร็จ'
 
-const emptyOptions: StudentFormOptions = {
-    titles: [],
-    curriculums: [],
-    systemDepartments: [],
-    systemTeachers: [],
-    studentStatuses: [],
-    admissionChannels: [],
-    highSchools: [],
-    guardianRelationships: [],
-    studyPlans: [],
-}
-
-const idleRequest: OptionsRequestState = {
-    key: null,
-    loading: false,
-}
-
-function isRequestLoading(
-    enabled: boolean,
-    key: string | null,
-    request: OptionsRequestState,
-): boolean {
-    return enabled && key !== null && (request.key !== key || request.loading)
-}
-
-function includeId<T extends string | number>(
-    value: T | null | undefined,
-): T[] | undefined {
-    return value == null ? undefined : [value]
-}
-
-function addMissingOption<T extends { id: string | number }>(
+function addCurrentOption<T extends { id: OptionId }>(
     options: T[],
     option: T | null,
 ): T[] {
-    if (!option || options.some((item) => item.id === option.id)) {
+    if (!option || options.some(({ id }) => id === option.id)) {
         return options
     }
 
     return [option, ...options]
 }
 
-export function useStudentFormOptions(
-    enabled: boolean,
-    curriculumId?: number,
-    editingStudent?: StudentDetailResponse | null,
-) {
-    const [options, setOptions] = useState<StudentFormOptions>(emptyOptions)
-    const [optionsRequest, setOptionsRequest] =
-        useState<OptionsRequestState>(idleRequest)
-    const [studyPlansRequest, setStudyPlansRequest] =
-        useState<OptionsRequestState>(idleRequest)
-    const [systemTeachersRequest, setSystemTeachersRequest] =
-        useState<OptionsRequestState>(idleRequest)
-    const [error, setError] = useState<string | null>(null)
-    const optionsKey = editingStudent ? `student:${editingStudent.id}` : 'create'
-    const curriculumOptionsKey = curriculumId
-        ? `${optionsKey}:curriculum:${curriculumId}`
+function namedOption<Id extends OptionId>(
+    id: Id | null | undefined,
+    name: string | null | undefined,
+    nameEn: string | null = null,
+): ListOfValue<Id> | null {
+    const label = name?.trim()
+    return id != null && label ? { id, name_th: label, name_en: nameEn } : null
+}
+
+async function fetchMissingOptions<Id extends OptionId, T extends { id: Id }>(
+    ids: Id[],
+    load: (includeIds: Id[]) => Promise<T[]>,
+): Promise<OptionListResult<T>> {
+    const response = await load(ids)
+    const options = response.filter(({ id }) => ids.includes(id))
+    const hasAllOptions = ids.every((id) => options.some((item) => item.id === id))
+
+    return { options, error: hasAllOptions ? null : missingOptionError }
+}
+
+function missingId<T extends { id: number }>(
+    options: T[] | undefined,
+    id: number | null | undefined,
+): number | null {
+    return options && id != null && !options.some((item) => item.id === id)
+        ? id
         : null
+}
 
-    useEffect(() => {
-        if (!enabled || !editingStudent) {
-            return
+function useMissingOptions<T extends { id: number }>(
+    baseOptions: T[] | undefined,
+    load: (includeIds: number[]) => Promise<T[]>,
+    currentId?: number | null,
+    secondCurrentId?: number | null,
+) {
+    const firstId = useMemo(
+        () => missingId(baseOptions, currentId),
+        [baseOptions, currentId],
+    )
+    const secondId = useMemo(
+        () => missingId(baseOptions, secondCurrentId),
+        [baseOptions, secondCurrentId],
+    )
+    const hasMissing = firstId !== null || secondId !== null
+
+    // A failure becomes the list's error (shown on its select), not a throw.
+    const fetchMissing = useCallback(async (): Promise<
+        OptionListResult<T> | null
+    > => {
+        const ids = [...new Set([firstId, secondId])]
+            .filter((id): id is number => id !== null)
+            .sort((a, b) => a - b)
+
+        try {
+            return await fetchMissingOptions(ids, load)
+        } catch (error) {
+            logError('Unable to load current student form options', error)
+            return { options: [], error: loadOptionError }
         }
-
-        let cancelled = false
-
-        const loadOptions = async () => {
-            const loadOption = async <Key extends keyof StudentFormOptions>(
-                key: Key,
-                request: Promise<StudentFormOptions[Key]>,
-            ) => {
-                const value = await request
-
-                if (!cancelled) {
-                    setOptions((current) => ({ ...current, [key]: value }))
-                }
-            }
-
-            try {
-                setOptionsRequest({ key: optionsKey, loading: true })
-                setError(null)
-                const results = await Promise.allSettled([
-                    loadOption(
-                        'titles',
-                        getTitles(includeId(editingStudent?.title_id)),
-                    ),
-                    loadOption(
-                        'curriculums',
-                        getCurriculums().then((curriculums) =>
-                            addMissingOption(
-                                curriculums,
-                                editingStudent?.curriculum_id != null &&
-                                    editingStudent.curriculum_code?.trim()
-                                    ? {
-                                          id: editingStudent.curriculum_id,
-                                          name_th:
-                                              editingStudent.curriculum_code,
-                                          name_en: null,
-                                          is_international:
-                                              editingStudent.is_international,
-                                      }
-                                    : null,
-                            ),
-                        ),
-                    ),
-                    loadOption(
-                        'systemDepartments',
-                        getSystemDepartments(
-                            includeId(editingStudent?.system_department_id),
-                        ),
-                    ),
-                    loadOption(
-                        'studentStatuses',
-                        getStudentStatuses(
-                            includeId(editingStudent?.student_status_id),
-                        ),
-                    ),
-                    loadOption(
-                        'admissionChannels',
-                        getAdmissionChannels(
-                            includeId(editingStudent?.admission_channel_id),
-                        ),
-                    ),
-                    loadOption(
-                        'highSchools',
-                        getHighSchoolOptions(
-                            includeId(editingStudent?.high_school_id),
-                        ),
-                    ),
-                    loadOption(
-                        'guardianRelationships',
-                        getGuardianRelationships(
-                            includeId(
-                                editingStudent?.guardian_relationship_id,
-                            ),
-                        ),
-                    ),
-                ])
-
-                if (
-                    !cancelled &&
-                    results.some((result) => result.status === 'rejected')
-                ) {
-                    throw new Error('Some form options failed to load')
-                }
-            } catch (error) {
-                if (!cancelled) {
-                    console.error(error)
-                    const errorMessage =
-                        'โหลดข้อมูลตัวเลือกสำหรับแบบฟอร์มไม่สำเร็จ'
-                    setError(errorMessage)
-                    message.error(errorMessage)
-                }
-            } finally {
-                if (!cancelled) {
-                    setOptionsRequest({ key: optionsKey, loading: false })
-                }
-            }
-        }
-
-        loadOptions()
-
-        return () => {
-            cancelled = true
-        }
-    }, [editingStudent, enabled, optionsKey])
-
-    useEffect(() => {
-        if (!enabled || !curriculumId) {
-            return
-        }
-
-        let cancelled = false
-
-        const loadStudyPlans = async () => {
-            try {
-                setStudyPlansRequest({
-                    key: curriculumOptionsKey,
-                    loading: true,
-                })
-                const studyPlans = addMissingOption(
-                    await getStudyPlans(curriculumId),
-                    editingStudent?.curriculum_id === curriculumId &&
-                        editingStudent.study_plan_id != null &&
-                        editingStudent.study_plan_name_th?.trim()
-                        ? {
-                              id: editingStudent.study_plan_id,
-                              name_th: editingStudent.study_plan_name_th,
-                              name_en: editingStudent.study_plan_name,
-                          }
-                        : null,
-                )
-
-                if (!cancelled) {
-                    setOptions((current) => ({ ...current, studyPlans }))
-                }
-            } catch (error) {
-                if (!cancelled) {
-                    console.error(error)
-                    message.error('โหลดข้อมูลแผนการเรียนไม่สำเร็จ')
-                }
-            } finally {
-                if (!cancelled) {
-                    setStudyPlansRequest({
-                        key: curriculumOptionsKey,
-                        loading: false,
-                    })
-                }
-            }
-        }
-
-        void loadStudyPlans()
-
-        return () => {
-            cancelled = true
-        }
-    }, [curriculumId, curriculumOptionsKey, editingStudent, enabled])
-
-    useEffect(() => {
-        if (!enabled || !curriculumId) {
-            return
-        }
-
-        let cancelled = false
-
-        const loadSystemTeachers = async () => {
-            try {
-                setSystemTeachersRequest({
-                    key: curriculumOptionsKey,
-                    loading: true,
-                })
-                const systemTeachers = addMissingOption(
-                    await getCurriculumPersonnel(curriculumId),
-                    editingStudent?.curriculum_id === curriculumId &&
-                        editingStudent.teacher_id != null &&
-                        editingStudent.teacher_full_name?.trim()
-                        ? {
-                              id: editingStudent.teacher_id,
-                              name_th: editingStudent.teacher_full_name,
-                              name_en: null,
-                          }
-                        : null,
-                )
-
-                if (!cancelled) {
-                    setOptions((current) => ({
-                        ...current,
-                        systemTeachers,
-                    }))
-                }
-            } catch (error) {
-                if (!cancelled) {
-                    console.error(error)
-                    message.error('โหลดข้อมูลอาจารย์ที่ปรึกษาไม่สำเร็จ')
-                }
-            } finally {
-                if (!cancelled) {
-                    setSystemTeachersRequest({
-                        key: curriculumOptionsKey,
-                        loading: false,
-                    })
-                }
-            }
-        }
-
-        void loadSystemTeachers()
-
-        return () => {
-            cancelled = true
-        }
-    }, [curriculumId, curriculumOptionsKey, editingStudent, enabled])
-
-    const clearStudyPlans = useCallback(() => {
-        setOptions((current) => ({
-            ...current,
-            studyPlans: [],
-            systemTeachers: [],
-        }))
-    }, [])
+    }, [firstId, secondId, load])
+    const { data: result } = useAsyncData(fetchMissing, {
+        initialData: null,
+        enabled: hasMissing,
+    })
+    const options = useMemo(
+        () => result?.options.length
+            ? [...result.options, ...(baseOptions ?? emptyOptions)]
+            : baseOptions ?? emptyOptions,
+        [baseOptions, result],
+    )
 
     return {
         options,
-        loading: isRequestLoading(
-            enabled && !!editingStudent,
-            optionsKey,
-            optionsRequest,
+        loading: hasMissing && !result,
+        error: result?.error ?? null,
+    }
+}
+
+function useCurriculumOptions<Id extends OptionId>(
+    curriculumId: number | undefined,
+    load: ((curriculumId: number, includeIds?: Id[]) => Promise<ListOfValue<Id>[]>) & {
+        peek: (curriculumId: number) => ListOfValue<Id>[] | undefined
+    },
+    currentId?: Id | null,
+    currentName?: string | null,
+    currentNameEn?: string | null,
+) {
+    // A failure becomes the list's error (shown on its select), not a throw.
+    const fetchOptions = useCallback(async (): Promise<
+        OptionListResult<ListOfValue<Id>> | null
+    > => {
+        if (!curriculumId) return null
+
+        const currentOption = namedOption(currentId, currentName, currentNameEn)
+        let options = currentOption ? [currentOption] : emptyOptions
+        let optionError: string | null = null
+
+        try {
+            const baseOptions = await load(curriculumId)
+
+            options = addCurrentOption(baseOptions, currentOption)
+            if (
+                currentId != null &&
+                !currentOption &&
+                !baseOptions.some(({ id }) => id === currentId)
+            ) {
+                const missing = await fetchMissingOptions(
+                    [currentId],
+                    (ids) => load(curriculumId, ids),
+                )
+                options = [...missing.options, ...baseOptions]
+                optionError = missing.error
+            }
+        } catch (error) {
+            logError('Unable to load student curriculum options', error)
+            optionError = loadOptionError
+        }
+
+        return { options, error: optionError }
+    }, [curriculumId, currentId, currentName, currentNameEn, load])
+    const { data: loadedResult } = useAsyncData(fetchOptions, {
+        initialData: null,
+        enabled: Boolean(curriculumId),
+    })
+    // Options prefetched before the modal opened are usable on the first render.
+    const prefetched = useMemo(() => {
+        if (loadedResult || !curriculumId) return null
+
+        const baseOptions = load.peek(curriculumId)
+        if (!baseOptions) return null
+
+        const currentOption = namedOption(currentId, currentName, currentNameEn)
+        if (
+            currentId != null &&
+            !currentOption &&
+            !baseOptions.some(({ id }) => id === currentId)
+        ) {
+            return null
+        }
+
+        return { options: addCurrentOption(baseOptions, currentOption), error: null }
+    }, [loadedResult, curriculumId, load, currentId, currentName, currentNameEn])
+    const result = loadedResult ?? prefetched
+
+    return {
+        options: result?.options ?? emptyOptions,
+        loading: !!curriculumId && !result,
+        error: result?.error ?? null,
+    }
+}
+
+export function useStudentFormOptions(
+    preloaded: StudentCreateFormOptions | null,
+    curriculumId?: number,
+    editingStudent?: StudentDetailResponse | null,
+) {
+    const base = useMemo(() => {
+        if (!preloaded || !editingStudent) return preloaded
+
+        const curriculum = namedOption(
+            editingStudent.curriculum_id,
+            editingStudent.curriculum_code,
+        )
+        return {
+            ...preloaded,
+            curriculums: addCurrentOption(
+                preloaded.curriculums,
+                curriculum && {
+                    ...curriculum,
+                    is_international: editingStudent.is_international,
+                },
+            ),
+            system_departments: addCurrentOption(
+                preloaded.system_departments,
+                namedOption(
+                    editingStudent.system_department_id,
+                    editingStudent.department_name,
+                ),
+            ),
+            student_statuses: addCurrentOption(
+                preloaded.student_statuses,
+                namedOption(
+                    editingStudent.student_status_id,
+                    editingStudent.student_status_name,
+                ),
+            ),
+            admission_channels: addCurrentOption(
+                preloaded.admission_channels,
+                namedOption(
+                    editingStudent.admission_channel_id,
+                    editingStudent.admission_channel_name,
+                ),
+            ),
+            high_schools: addCurrentOption(
+                preloaded.high_schools,
+                namedOption(
+                    editingStudent.high_school_id,
+                    editingStudent.high_school_name,
+                ),
+            ),
+            guardian_relationships: addCurrentOption(
+                preloaded.guardian_relationships,
+                namedOption(
+                    editingStudent.guardian_relationship_id,
+                    editingStudent.guardian_relationship_name,
+                ),
+            ),
+        }
+    }, [preloaded, editingStudent])
+
+    const currentCurriculum = editingStudent?.curriculum_id === curriculumId
+        ? editingStudent
+        : null
+
+    return {
+        titles: useMissingOptions(
+            base?.titles,
+            getTitles,
+            editingStudent?.title_id,
+            editingStudent?.guardian_title_id,
         ),
-        studyPlansLoading: isRequestLoading(
-            enabled,
-            curriculumOptionsKey,
-            studyPlansRequest,
+        curriculums: useMissingOptions(
+            base?.curriculums,
+            getCurriculums,
+            editingStudent?.curriculum_id,
         ),
-        systemTeachersLoading: isRequestLoading(
-            enabled,
-            curriculumOptionsKey,
-            systemTeachersRequest,
+        systemDepartments: useMissingOptions(
+            base?.system_departments,
+            getSystemDepartments,
+            editingStudent?.system_department_id,
         ),
-        error,
-        clearStudyPlans,
+        studentStatuses: useMissingOptions(
+            base?.student_statuses,
+            getStudentStatuses,
+            editingStudent?.student_status_id,
+        ),
+        admissionChannels: useMissingOptions(
+            base?.admission_channels,
+            getAdmissionChannels,
+            editingStudent?.admission_channel_id,
+        ),
+        highSchools: useMissingOptions(
+            base?.high_schools,
+            getHighSchoolOptions,
+            editingStudent?.high_school_id,
+        ),
+        guardianRelationships: useMissingOptions(
+            base?.guardian_relationships,
+            getGuardianRelationships,
+            editingStudent?.guardian_relationship_id,
+        ),
+        studyPlans: useCurriculumOptions(
+            curriculumId,
+            loadStudyPlanOptions,
+            currentCurriculum?.study_plan_id,
+            currentCurriculum?.study_plan_name_th,
+            currentCurriculum?.study_plan_name,
+        ),
+        systemTeachers: useCurriculumOptions(
+            curriculumId,
+            loadCurriculumPersonnelOptions,
+            currentCurriculum?.teacher_id,
+            currentCurriculum?.teacher_full_name,
+        ),
     }
 }

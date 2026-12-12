@@ -1,16 +1,17 @@
 import { SyncOutlined } from '@ant-design/icons'
 import {
-    Alert,
     Button,
     Card,
     Empty,
     Modal,
     Segmented,
+    Space,
     Spin,
     Typography,
 } from 'antd'
 import dayjs from 'dayjs'
 import { useNavigate } from 'react-router-dom'
+import RefreshButton from '../../components/custom/RefreshButton'
 import type {
     AcademicCurriculumType,
     AcademicTermCode,
@@ -42,8 +43,7 @@ export default function AcademicCalendarPage() {
         selectedDate,
         selectedDateEvents,
         loading,
-        loadError,
-        loadCalendar,
+        reload,
         selectAcademicYear,
         selectCurriculum,
         selectTerm,
@@ -57,7 +57,8 @@ export default function AcademicCalendarPage() {
                     <h1>ปฏิทินการศึกษา</h1>
                     <p>กำหนดการศึกษาแยกตามปีการศึกษา ภาคการศึกษา และประเภทหลักสูตร</p>
                 </div>
-                <div className="academic-calendar-title-actions">
+                <Space className="academic-calendar-title-actions">
+                    <RefreshButton loading={loading} onClick={reload} />
                     <Button
                         type="primary"
                         icon={<SyncOutlined />}
@@ -65,25 +66,8 @@ export default function AcademicCalendarPage() {
                     >
                         ไปหน้า Sync ข้อมูล
                     </Button>
-                </div>
+                </Space>
             </div>
-
-            {loadError && (
-                <Alert
-                    type="error"
-                    showIcon
-                    message={loadError}
-                    action={
-                        <Button
-                            size="small"
-                            onClick={() => void loadCalendar(academicYear)}
-                        >
-                            ลองใหม่
-                        </Button>
-                    }
-                    style={{ marginBottom: 16 }}
-                />
-            )}
 
             <Spin spinning={loading}>
                 <Card className="academic-calendar-toolbar-card">

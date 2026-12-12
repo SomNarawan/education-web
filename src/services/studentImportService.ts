@@ -71,19 +71,11 @@ export async function downloadStudentImportResult(
 
 export async function downloadStudentImportTemplate(
     curriculumId: number,
-): Promise<
-    StudentImportDownload
-> {
+): Promise<Blob> {
     const response = await api.get<Blob>('/students/import/template', {
         params: { curriculum_id: curriculumId },
         responseType: 'blob',
     })
 
-    return {
-        blob: response.data,
-        fileName: getDownloadFileName(
-            response.headers,
-            'Import Student Template.xlsx',
-        ),
-    }
+    return response.data
 }

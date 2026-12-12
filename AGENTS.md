@@ -14,10 +14,9 @@ This repository is a frontend for an education/student information system.
 - Backend URL: `VITE_API_URL`, currently expected to point to an API whose
   responses usually have the shape `{ success, message, data }`
 
-`@tanstack/react-query`, React Hook Form, Zod, and their resolver are installed,
-but the current application does not use them. Do not introduce a second data or
-form pattern solely because these packages are available. Adopt one only when a
-task specifically benefits from it and keep the change internally consistent.
+Data loading uses `useAsyncData` and forms use Ant Design `Form`. Do not add a
+second data or form library (React Query, React Hook Form, Zod) for one screen;
+adopt one only for the whole app and keep the change internally consistent.
 
 ## Commands
 
@@ -27,29 +26,73 @@ Run commands from the repository root.
 npm run dev
 npm run lint
 npm run build
+npm test
 npm run preview
 ```
 
-Before handing off a code change, run `npm run lint` and `npm run build`.
-There is currently no automated test framework. For behavior that cannot be
-covered by the existing checks, describe the manual verification performed.
+Before handing off a code change, run `npm run lint`, `npm test` and
+`npm run build`. Unit tests (Vitest) sit next to the code they cover as
+`src/**/*.test.ts` and cover pure logic; run them through `npm test`, which
+works around a Windows drive-letter case issue (see `scripts/vitest.mjs`).
+For behavior that cannot be covered by the existing checks, describe the manual
+verification performed.
 
 ## Source structure
 
-- `src/pages/`: route-level screens and their orchestration
-- `src/components/`: reusable or feature-level UI components
+- `src/features/<feature>/`: feature screens (`*Page.tsx`), their components,
+  feature hooks (`use*.ts`), and feature-local utils, constants and types
+- `src/pages/`: authentication entry screens and the student-mode pages only
+- `src/components/`: app-wide components such as route guards and navigation
 - `src/components/custom/`: generic application UI primitives
 - `src/layouts/`: shared page shells rendered around nested routes
-- `src/context/`: application-wide React context, currently authentication
+- `src/context/`: application-wide React context (authentication, address
+  master data)
+- `src/hooks/`: shared hooks, including `useAsyncData` for loading data
 - `src/services/`: API calls and request parameter construction
-- `src/config/axios.ts`: the only configured Axios client
+- `src/config/`: the Axios client, app mode, auth and color configuration
 - `src/types/`: shared request and response types
+- `src/utils/`: shared helpers; read API errors with `src/utils/apiError.ts`
+  and log with `src/utils/logger.ts`
 - `src/assets/`: imported static assets
 - `src/styles.css`: active global application styles imported by `main.tsx`
 
-Keep network calls out of presentational components when practical. Add API
-operations to a domain service and reusable data contracts to `src/types/`.
-Keep route declarations centralized in `src/App.tsx`.
+Put new screens in `src/features/`. Keep network calls out of presentational
+components when practical. Add API operations to a domain service and reusable
+data contracts to `src/types/`. Keep route declarations centralized in
+`src/App.tsx`.
+
+Load data shown on a page with `useAsyncData`: pass a fetcher wrapped in
+`useCallback` with its inputs (route params, filters) as dependencies. It
+ignores stale responses and needs no `react-hooks/set-state-in-effect`
+suppression. Read error messages and statuses with the helpers in
+`src/utils/apiError.ts` instead of calling `axios.isAxiosError` in components.
+A 401 is handled once by the Axios interceptor in `src/config/axios.ts`; pages
+do not end the session themselves. Use `logError` / `logDebug` from
+`src/utils/logger.ts` instead of `console` (ESLint enforces `no-console`).
+Read and write auth storage through `authStorageKeys` in `src/config/auth.ts`.
+
+Errors and page chrome follow one standard on every screen:
+
+- A failed request, whether loading or saving, is reported with
+  `toastApiError(error, '<what failed>ไม่สำเร็จ')` from `src/config/toast.ts`,
+  after `logError`. It adds the server's reason and, for a server fault, the
+  reference id that matches the API log. Do not show load failures in an
+  `Alert` or build messages from `error.message`; use `toast.*` for messages
+  that are not request failures.
+- A form that saves calls `applyApiFieldErrors(form, error)` from
+  `src/utils/apiError.ts` before the toast, so 422 messages show under their
+  fields; pass a field map when the API names a field differently.
+- A page that shows server data has a `RefreshButton`
+  (`src/components/custom/RefreshButton.tsx`) in its header. It is also how
+  the user retries after a failed load.
+- Required fields get their mark from `rules={[{ required: true, ... }]}` or
+  the `required` prop; the mark itself is set once in `src/main.tsx`. A label
+  drawn outside `Form.Item` uses `renderRequiredFormMark`.
+
+Load the data a modal needs before opening it, so it is usable as soon as it
+shows: show `loading` on the button that opens it, await the load, then open
+(and stay closed if the load failed). A modal may still load in place for
+changes made inside it, such as paging or a dependent select.
 
 ## TypeScript and React conventions
 
@@ -118,8 +161,11 @@ storage keys:
 - `current_role`
 
 The callback route receives a token from `/auth/callback?token=...`, then `/me`
-hydrates the user and roles. Supported application roles are currently `admin`
-and `teacher`.
+hydrates the user and roles. Supported application roles are `admin`,
+`teacher` and `student`. `src/config/appMode.ts` decides which roles a build
+accepts: the staff app (`admin`, `teacher`) or the student app (`student`, when
+`VITE_APP_MODE=student`). Student-only pages are wrapped in
+`StudentAuthenticatedRoute`.
 
 Student routes use these URL groups:
 

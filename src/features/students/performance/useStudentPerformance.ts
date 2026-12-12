@@ -1,5 +1,6 @@
-import { message } from 'antd'
-import { useEffect, useState } from 'react'
+import { toastApiError } from '../../../config/toast'
+import { useCallback } from 'react'
+import { useAsyncData } from '../../../hooks/useAsyncData'
 import {
     getStudentGraphs,
     isStudentGradeDataMissingError,
@@ -11,6 +12,7 @@ import type {
     StudentSemesterPerformance,
     StudentSemesterPerformanceRow,
 } from '../../../types/StudentSemesterPerformance'
+import { logError } from '../../../utils/logger'
 
 const creditStatusLabels: Record<string, string> = {
     credit_study: 'หน่วยกิตที่เรียน',
@@ -54,73 +56,54 @@ function buildCreditStatuses(
     }))
 }
 
-export function useStudentPerformance(studentCode: string, refreshKey = 0) {
-    const [creditStatuses, setCreditStatuses] = useState<
-        SemesterCreditStatus[]
-    >([])
-    const [semesterRows, setSemesterRows] = useState<
-        StudentSemesterPerformanceRow[]
-    >([])
-    const [courseGroupDatasets, setCourseGroupDatasets] = useState<
-        CourseGroupDataset[]
-    >([])
-    const [loading, setLoading] = useState(Boolean(studentCode))
+interface StudentPerformance {
+    creditStatuses: SemesterCreditStatus[]
+    semesterRows: StudentSemesterPerformanceRow[]
+    courseGroupDatasets: CourseGroupDataset[]
+}
 
-    useEffect(() => {
-        if (!studentCode) {
-            return
-        }
+const noPerformance: StudentPerformance = {
+    creditStatuses: [],
+    semesterRows: [],
+    courseGroupDatasets: [],
+}
 
-        let cancelled = false
+function handleLoadError(error: unknown) {
+    logError('Unable to load student performance', error)
+    toastApiError(error, 'โหลดรายงานผลการเรียนไม่สำเร็จ')
+}
 
-        const loadPerformance = async () => {
-            try {
-                setLoading(true)
-                const data = await getStudentGraphs(studentCode)
+export function useStudentPerformance(studentId: number | null) {
+    const fetchPerformance = useCallback(async (): Promise<StudentPerformance> => {
+        if (!studentId) return noPerformance
 
-                if (cancelled) return
+        try {
+            const data = await getStudentGraphs(studentId)
 
-                setCreditStatuses(buildCreditStatuses(data.by_credit))
-                setSemesterRows(buildSemesterRows(data.by_semester))
-                setCourseGroupDatasets(
-                    Object.entries(data.by_group)
-                        .filter(([, records]) => records.length > 0)
-                        .map(([group, records]) => ({
-                            id: group,
-                            rows: records.map((record, index) => ({
-                                ...record,
-                                key: `${group}-${index}`,
-                            })),
+            return {
+                creditStatuses: buildCreditStatuses(data.by_credit),
+                semesterRows: buildSemesterRows(data.by_semester),
+                courseGroupDatasets: Object.entries(data.by_group)
+                    .filter(([, records]) => records.length > 0)
+                    .map(([group, records]) => ({
+                        id: group,
+                        rows: records.map((record, index) => ({
+                            ...record,
+                            key: `${group}-${index}`,
                         })),
-                )
-            } catch (error) {
-                if (cancelled) return
-
-                if (!isStudentGradeDataMissingError(error)) {
-                    console.error(error)
-                    message.error('โหลดรายงานผลการเรียนไม่สำเร็จ')
-                }
-                setCreditStatuses([])
-                setSemesterRows([])
-                setCourseGroupDatasets([])
-            } finally {
-                if (!cancelled) {
-                    setLoading(false)
-                }
+                    })),
             }
+        } catch (error) {
+            // A student without imported grades simply has no report yet.
+            if (isStudentGradeDataMissingError(error)) return noPerformance
+            throw error
         }
+    }, [studentId])
+    const { data, loading, reload } = useAsyncData(fetchPerformance, {
+        initialData: noPerformance,
+        enabled: Boolean(studentId),
+        onError: handleLoadError,
+    })
 
-        loadPerformance()
-
-        return () => {
-            cancelled = true
-        }
-    }, [refreshKey, studentCode])
-
-    return {
-        creditStatuses,
-        semesterRows,
-        courseGroupDatasets,
-        loading,
-    }
+    return { ...data, loading, reload }
 }

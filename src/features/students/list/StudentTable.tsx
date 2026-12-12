@@ -23,6 +23,8 @@ interface StudentTableProps {
     onDelete: (id: number) => void | Promise<void>
     studentGroup: StudentGroup
     canManage?: boolean
+    /** The student whose edit form is loading before it opens. */
+    openingEditId?: number | null
 }
 
 export default function StudentTable({
@@ -32,11 +34,13 @@ export default function StudentTable({
     onDelete,
     studentGroup,
     canManage = false,
+    openingEditId = null,
 }: StudentTableProps) {
     const navigate = useNavigate()
     const location = useLocation()
 
     const [noteModalOpen, setNoteModalOpen] = useState(false)
+    const [openingNotesId, setOpeningNotesId] = useState<number | null>(null)
     const {
         notes,
         loading: loadingNotes,
@@ -45,9 +49,13 @@ export default function StudentTable({
 
     const isAdvisorPage = studentGroup === 'advisor'
 
+    // Open with the notes already loaded.
     const handleOpenNotes = async (studentId: number) => {
-        setNoteModalOpen(true)
-        await loadNotes(studentId)
+        setOpeningNotesId(studentId)
+        const loaded = await loadNotes(studentId)
+        setOpeningNotesId(null)
+
+        if (loaded) setNoteModalOpen(true)
     }
 
     const showDeleteConfirm = (student: StudentListResponse) => {
@@ -85,7 +93,9 @@ export default function StudentTable({
                         borderColor: '#353535',
                         color: '#353535',
                     }}
-                    onClick={() => handleOpenNotes(record.id)}
+                    loading={openingNotesId === record.id}
+                    disabled={openingNotesId !== null && openingNotesId !== record.id}
+                    onClick={() => void handleOpenNotes(record.id)}
                 />
             ),
         },
@@ -176,6 +186,8 @@ export default function StudentTable({
                                     borderColor: appColors.warning,
                                     color: appColors.warning,
                                 }}
+                                loading={openingEditId === record.id}
+                                disabled={openingEditId !== null && openingEditId !== record.id}
                                 onClick={() => onEdit(record.id)}
                             />
 

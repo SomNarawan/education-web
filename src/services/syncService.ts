@@ -24,6 +24,25 @@ export async function syncMasterData(
     return response.data.data
 }
 
+/**
+ * Refreshes one study plan from CMIS and, when its courses changed,
+ * regenerates the data of every student on it. Waits until that is done.
+ */
+export async function syncStudyPlan(
+    curriculumId: number,
+    studyPlanId: number,
+): Promise<SyncResult> {
+    const response = await api.post<ApiResponse<SyncResult>>(
+        '/study-plans/sync',
+        {
+            curriculum_id: curriculumId,
+            study_plan_id: studyPlanId,
+        },
+    )
+
+    return response.data.data
+}
+
 export async function getSyncHistory(
     filters: GetSyncsParams = {},
 ): Promise<SyncHistoryRecord[]> {

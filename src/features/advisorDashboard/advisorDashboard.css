@@ -9,7 +9,6 @@
 .advisor-content { display: flex; flex-direction: column; gap: 20px; }
 .advisor-history-heading h2 { margin: 8px 0 4px; color: #243e5c; font-size: 20px; }
 .advisor-history-heading p { color: #64748b; font-size: 13px; margin: 0; line-height: 1.8; }
-.advisor-history-filter { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 20px 0; }
 .advisor-coverage { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .advisor-coverage > div { padding: 20px; border-radius: 12px; background: #f5f8fc; }
 .advisor-coverage strong { display: block; color: #365776; font-size: 32px; }
@@ -106,7 +105,6 @@
 .advisor-pending p { margin: 8px 0 0; font-size: 12px; line-height: 1.8; color: #7b8ba0; }
 .advisor-bottom-note { display: flex; justify-content: center; gap: 8px; color: #7b899a; font-size: 12px; line-height: 1.8; text-align: center; padding: 4px 0 16px; }
 .advisor-bottom-note .anticon { margin-top: 4px; }
-.advisor-load-error { margin-bottom: 20px; }
 .advisor-loading { padding: 32px; border-radius: 14px; background: white; }
 .advisor-empty-action { text-align: center; margin-top: 20px; }
 .advisor-off-plan-button { margin-top: 14px; border-color: #efcdcd; color: #a64d56; background: #fff9f9; }

@@ -126,14 +126,14 @@ function CourseResultTable({
 }
 
 export default function StudentFailedPlannedCoursesSection({
-    studentCode,
+    studentId,
 }: StudentFailedPlannedCoursesSectionProps) {
     const {
         failedRows,
         clearedBacklogRows,
         overCurriculumRows,
         loading,
-    } = useStudentFailedPlannedCourses(studentCode)
+    } = useStudentFailedPlannedCourses(studentId)
 
     return (
         <Space orientation="vertical" size="large" style={{ width: '100%' }}>

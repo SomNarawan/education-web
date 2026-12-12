@@ -76,7 +76,7 @@ export default function GradeCalculationResultModal({
                     className="grade-calculation-saved-alert"
                     type="success"
                     showIcon
-                    message="บันทึกการคำนวณแล้ว"
+                    title="บันทึกการคำนวณแล้ว"
                     description="ผลการคำนวณนี้ถูกบันทึกไว้ในประวัติเรียบร้อยแล้ว"
                 />
             )}

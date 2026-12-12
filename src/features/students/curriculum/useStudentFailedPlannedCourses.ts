@@ -1,5 +1,6 @@
-import { message } from 'antd'
-import { useEffect, useState } from 'react'
+import { toastApiError } from '../../../config/toast'
+import { useCallback } from 'react'
+import { useAsyncData } from '../../../hooks/useAsyncData'
 import {
     getStudentEnrollmentStatuses,
     isStudentGradeDataMissingError,
@@ -8,6 +9,19 @@ import type {
     CurriculumEnrollmentRecord,
     FailedPlannedCourseRow,
 } from '../../../types/CurriculumDetail'
+import { logError } from '../../../utils/logger'
+
+interface FailedPlannedCourses {
+    failedRows: FailedPlannedCourseRow[]
+    clearedBacklogRows: FailedPlannedCourseRow[]
+    overCurriculumRows: FailedPlannedCourseRow[]
+}
+
+const noCourses: FailedPlannedCourses = {
+    failedRows: [],
+    clearedBacklogRows: [],
+    overCurriculumRows: [],
+}
 
 function buildRows(
     rows: CurriculumEnrollmentRecord[],
@@ -19,52 +33,34 @@ function buildRows(
     }))
 }
 
-export function useStudentFailedPlannedCourses(studentCode: string) {
-    const [failedRows, setFailedRows] = useState<FailedPlannedCourseRow[]>([])
-    const [clearedBacklogRows, setClearedBacklogRows] = useState<
-        FailedPlannedCourseRow[]
-    >([])
-    const [overCurriculumRows, setOverCurriculumRows] = useState<
-        FailedPlannedCourseRow[]
-    >([])
-    const [loading, setLoading] = useState(false)
+function handleLoadError(error: unknown) {
+    logError('Unable to load student enrollment statuses', error)
+    toastApiError(error, 'โหลดข้อมูลผลการเรียนไม่สำเร็จ')
+}
 
-    useEffect(() => {
-        if (!studentCode) {
-            return
-        }
+export function useStudentFailedPlannedCourses(studentId: number | null) {
+    const fetchCourses = useCallback(async () => {
+        if (!studentId) return noCourses
 
-        const loadCourses = async () => {
-            try {
-                setLoading(true)
-                const data = await getStudentEnrollmentStatuses(studentCode)
-                setFailedRows(buildRows(data.enrollment_not_pass, 'not-pass'))
-                setClearedBacklogRows(
-                    buildRows(data.enrollment_pass, 'pass'),
-                )
-                setOverCurriculumRows(
-                    buildRows(data.enrollment_over, 'over'),
-                )
-            } catch (error) {
-                if (!isStudentGradeDataMissingError(error)) {
-                    console.error(error)
-                    message.error('โหลดข้อมูลผลการเรียนไม่สำเร็จ')
-                }
-                setFailedRows([])
-                setClearedBacklogRows([])
-                setOverCurriculumRows([])
-            } finally {
-                setLoading(false)
+        try {
+            const data = await getStudentEnrollmentStatuses(studentId)
+
+            return {
+                failedRows: buildRows(data.enrollment_not_pass, 'not-pass'),
+                clearedBacklogRows: buildRows(data.enrollment_pass, 'pass'),
+                overCurriculumRows: buildRows(data.enrollment_over, 'over'),
             }
+        } catch (error) {
+            // A student without imported grades simply has no rows yet.
+            if (isStudentGradeDataMissingError(error)) return noCourses
+            throw error
         }
+    }, [studentId])
+    const { data, loading } = useAsyncData(fetchCourses, {
+        initialData: noCourses,
+        enabled: Boolean(studentId),
+        onError: handleLoadError,
+    })
 
-        loadCourses()
-    }, [studentCode])
-
-    return {
-        failedRows,
-        clearedBacklogRows,
-        overCurriculumRows,
-        loading,
-    }
+    return { ...data, loading }
 }

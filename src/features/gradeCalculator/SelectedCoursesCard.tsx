@@ -1,7 +1,8 @@
-import { CalculatorOutlined, DeleteOutlined, ReloadOutlined } from '@ant-design/icons'
+import { CalculatorOutlined, DeleteOutlined, HistoryOutlined } from '@ant-design/icons'
 import { Button, Card, Form, Select, Space, Table } from 'antd'
 import type { FormInstance } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
+import { renderRequiredFormMark } from '../../components/custom/RequiredFormMark'
 import { CourseGroupPerformance, CourseSourceTag } from './GradeCourseDetails'
 import type {
     CourseSource,
@@ -16,6 +17,7 @@ interface SelectedCoursesCardProps {
     canLoadLatest: boolean
     loadingLatest: boolean
     saving: boolean
+    saved: boolean
     onLoadLatest: () => Promise<void>
     onReset: () => void
     onCalculate: () => Promise<void>
@@ -31,6 +33,7 @@ export default function SelectedCoursesCard({
     canLoadLatest,
     loadingLatest,
     saving,
+    saved,
     onLoadLatest,
     onReset,
     onCalculate,
@@ -55,14 +58,7 @@ export default function SelectedCoursesCard({
         },
         { title: 'หน่วยกิต', dataIndex: 'credits', width: 90, align: 'center' },
         {
-            title: (
-                <>
-                    เกรดคาดการณ์
-                    <span className="form-required-mark" aria-hidden="true">
-                        *
-                    </span>
-                </>
-            ),
+            title: renderRequiredFormMark('เกรดคาดการณ์', { required: true }),
             key: 'grade',
             width: 175,
             render: (_, course) => (
@@ -103,7 +99,7 @@ export default function SelectedCoursesCard({
             title={`รายวิชาที่เลือก (${courses.length} วิชา)`}
             extra={
                 <Button
-                    icon={<ReloadOutlined />}
+                    icon={<HistoryOutlined />}
                     loading={loadingLatest}
                     disabled={!canLoadLatest}
                     onClick={() => void onLoadLatest()}
@@ -133,10 +129,10 @@ export default function SelectedCoursesCard({
                         size="large"
                         icon={<CalculatorOutlined />}
                         loading={saving}
-                        disabled={courses.length === 0 || saving}
+                        disabled={courses.length === 0 || saving || saved}
                         onClick={() => void onCalculate()}
                     >
-                        คำนวณผลการเรียน
+                        {saved ? 'บันทึกผลการคำนวณแล้ว' : 'คำนวณผลการเรียน'}
                     </Button>
                 </Space>
             </div>

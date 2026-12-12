@@ -16,18 +16,17 @@ import {
     Space,
     Typography,
     Upload,
-    message,
 } from 'antd'
+import { toast, toastApiError } from '../../../config/toast'
 import type { UploadProps } from 'antd'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
+import { useAsyncData } from '../../../hooks/useAsyncData'
 import ListOfValueSelect from '../../../components/custom/ListOfValueSelect'
-import { renderRequiredFormMark } from '../../../components/custom/RequiredFormMark'
 import {
+    buildFileName,
     downloadBlob,
-    parseImportError,
     validateXlsxImportFile,
 } from '../../imports/importUtils'
-import { useAuth } from '../../../hooks/useAuth'
 import {
     getCurriculums,
     getSystemDepartments,
@@ -40,6 +39,19 @@ import {
 import type { Curriculum, StudyPlan } from '../../../types/MasterData'
 import type { ListOfValue } from '../../../types/ListOfValue'
 import { runStudentImportOnce } from './studentImportUtils'
+import {
+    applyApiFieldErrors,
+    getApiErrorStatus,
+    getApiFieldErrors,
+} from '../../../utils/apiError'
+import { logError } from '../../../utils/logger'
+
+// The API names these fields differently from the form.
+const apiFieldNames = {
+    system_department_id: 'departmentId',
+    curriculum_id: 'curriculumId',
+    study_plan_id: 'studyPlanId',
+}
 
 const excelMimeType =
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -54,156 +66,104 @@ interface StudentImportFormValues {
     studyPlanId: number
 }
 
+function handleCurriculumsError(error: unknown) {
+    logError('Unable to load curriculums', error)
+    toastApiError(error, 'โหลดข้อมูลหลักสูตรไม่สำเร็จ')
+}
+
+function handleDepartmentsError(error: unknown) {
+    logError('Unable to load system departments', error)
+    toastApiError(error, 'โหลดข้อมูลภาควิชาไม่สำเร็จ')
+}
+
+function handleStudyPlansError(error: unknown) {
+    logError('Unable to load study plans', error)
+    toastApiError(error, 'โหลดข้อมูลแผนการเรียนไม่สำเร็จ')
+}
+
 export default function StudentImportPicker({
     onImportComplete,
 }: StudentImportPickerProps) {
-    const { clearSession } = useAuth()
     const importLock = useRef(false)
     const [selectionForm] = Form.useForm<StudentImportFormValues>()
     const [selectedFile, setSelectedFile] = useState<File | null>(null)
     const [fileError, setFileError] = useState<string | null>(null)
-    const [curriculums, setCurriculums] = useState<Curriculum[]>([])
-    const [studyPlans, setStudyPlans] = useState<StudyPlan[]>([])
-    const [departments, setDepartments] = useState<ListOfValue[]>([])
     const [selectedCurriculumId, setSelectedCurriculumId] = useState<
         number | undefined
     >()
-    const [curriculumsLoading, setCurriculumsLoading] = useState(false)
-    const [studyPlansLoading, setStudyPlansLoading] = useState(false)
-    const [departmentsLoading, setDepartmentsLoading] = useState(false)
     const [importing, setImporting] = useState(false)
     const [templateDownloading, setTemplateDownloading] = useState(false)
     const [uploadPercent, setUploadPercent] = useState(0)
 
-    useEffect(() => {
-        let cancelled = false
-
-        const loadCurriculums = async () => {
-            try {
-                setCurriculumsLoading(true)
-                const data = await getCurriculums()
-
-                if (!cancelled) {
-                    setCurriculums(data)
-                }
-            } catch (error) {
-                if (!cancelled) {
-                    console.error('Unable to load curriculums', error)
-                    message.error('โหลดข้อมูลหลักสูตรไม่สำเร็จ')
-                }
-            } finally {
-                if (!cancelled) {
-                    setCurriculumsLoading(false)
-                }
-            }
-        }
-
-        void loadCurriculums()
-
-        return () => {
-            cancelled = true
-        }
-    }, [])
-
-    useEffect(() => {
-        let cancelled = false
-
-        const loadDepartments = async () => {
-            try {
-                setDepartmentsLoading(true)
-                const data = await getSystemDepartments()
-
-                if (!cancelled) {
-                    setDepartments(data)
-                }
-            } catch (error) {
-                if (!cancelled) {
-                    console.error('Unable to load system departments', error)
-                    message.error('โหลดข้อมูลภาควิชาไม่สำเร็จ')
-                }
-            } finally {
-                if (!cancelled) {
-                    setDepartmentsLoading(false)
-                }
-            }
-        }
-
-        void loadDepartments()
-
-        return () => {
-            cancelled = true
-        }
-    }, [])
-
-    useEffect(() => {
-        if (!selectedCurriculumId) {
-            return
-        }
-
-        let cancelled = false
-
-        const loadStudyPlans = async () => {
-            try {
-                setStudyPlansLoading(true)
-                const data = await getStudyPlans(selectedCurriculumId)
-
-                if (!cancelled) {
-                    setStudyPlans(data)
-                }
-            } catch (error) {
-                if (!cancelled) {
-                    console.error('Unable to load study plans', error)
-                    message.error('โหลดข้อมูลแผนการเรียนไม่สำเร็จ')
-                }
-            } finally {
-                if (!cancelled) {
-                    setStudyPlansLoading(false)
-                }
-            }
-        }
-
-        void loadStudyPlans()
-
-        return () => {
-            cancelled = true
-        }
-    }, [selectedCurriculumId])
+    const { data: curriculums, loading: curriculumsLoading } = useAsyncData<
+        Curriculum[]
+    >(getCurriculums, {
+        initialData: [],
+        onError: handleCurriculumsError,
+    })
+    const { data: departments, loading: departmentsLoading } = useAsyncData<
+        ListOfValue[]
+    >(getSystemDepartments, {
+        initialData: [],
+        onError: handleDepartmentsError,
+    })
+    const fetchStudyPlans = useCallback(
+        async () => (selectedCurriculumId ? getStudyPlans(selectedCurriculumId) : []),
+        [selectedCurriculumId],
+    )
+    const { data: studyPlans, loading: studyPlansLoading } = useAsyncData<
+        StudyPlan[]
+    >(fetchStudyPlans, {
+        initialData: [],
+        enabled: Boolean(selectedCurriculumId),
+        onError: handleStudyPlansError,
+    })
 
     const handleCurriculumChange = (curriculumId?: number) => {
         setSelectedCurriculumId(curriculumId)
-        setStudyPlans([])
-        setStudyPlansLoading(false)
         selectionForm.setFieldValue('studyPlanId', undefined)
     }
 
     const handleDownloadTemplate = async () => {
-        let curriculumId: number
+        let values: Pick<StudentImportFormValues, 'curriculumId' | 'studyPlanId'>
 
         try {
-            const values = await selectionForm.validateFields([
+            values = await selectionForm.validateFields([
                 'curriculumId',
+                'studyPlanId',
             ])
-            curriculumId = values.curriculumId
         } catch {
             return
         }
 
+        const curriculum = curriculums.find(
+            (item) => item.id === values.curriculumId,
+        )
+        const studyPlan = studyPlans.find(
+            (item) => item.id === values.studyPlanId,
+        )
+
+        if (!curriculum || !studyPlan) return
+
         try {
             setTemplateDownloading(true)
-            const result = await downloadStudentImportTemplate(curriculumId)
-            downloadBlob(result.blob, result.fileName)
-            message.success('ดาวน์โหลดไฟล์ Template สำเร็จ')
-        } catch (error) {
-            console.error('Unable to download student import template', error)
-            const parsedError = await parseImportError(
-                error,
-                'ดาวน์โหลดไฟล์ Template นักศึกษาไม่สำเร็จ',
+            const blob = await downloadStudentImportTemplate(curriculum.id)
+            downloadBlob(
+                blob,
+                buildFileName(
+                    [
+                        'Import Student Template',
+                        curriculum.name_th,
+                        studyPlan.name_th,
+                    ],
+                    'xlsx',
+                ),
             )
-            message.error(parsedError.message)
-
-            if (parsedError.status === 401) {
-                clearSession()
-            }
+            toast.success('ดาวน์โหลดไฟล์ Template สำเร็จ')
+        } catch (error) {
+            logError('Unable to download student import template', error)
+            applyApiFieldErrors(selectionForm, error, apiFieldNames)
+            toastApiError(error, 'ดาวน์โหลดไฟล์ Template นักศึกษาไม่สำเร็จ')
         } finally {
             setTemplateDownloading(false)
         }
@@ -268,29 +228,30 @@ export default function StudentImportPicker({
                 )
 
                 setUploadPercent(100)
-                const summary = result.summary
-                const summaryMessage = `นำเข้าทั้งหมด ${summary.total} รายการ สำเร็จ ${summary.success} รายการ และไม่สำเร็จ ${summary.failed} รายการ`
-
-                if (summary.failed > 0) {
-                    message.warning(summaryMessage)
+                const { summary } = result
+                if (!summary) {
+                    toast.warning('ไม่ได้รับข้อมูลสรุปการนำเข้า กรุณาตรวจสอบประวัติการ Import')
                 } else {
-                    message.success(summaryMessage)
+                    const summaryMessage = `นำเข้าทั้งหมด ${summary.total} รายการ สำเร็จ ${summary.success} รายการ และไม่สำเร็จ ${summary.failed} รายการ`
+
+                    if (summary.failed === 0) {
+                        toast.success(summaryMessage)
+                    } else if (summary.success === 0) {
+                        toast.error(summaryMessage)
+                    } else {
+                        toast.warning(summaryMessage)
+                    }
                 }
 
                 setSelectedFile(null)
                 refreshHistory = true
             } catch (error) {
-                console.error('Unable to import students', error)
-                const parsedError = await parseImportError(
-                    error,
-                    'นำเข้านักศึกษาไม่สำเร็จ',
-                )
-                message.error(parsedError.message)
-                refreshHistory = parsedError.status !== 401
-
-                if (parsedError.status === 401) {
-                    clearSession()
-                }
+                logError('Unable to import students', error)
+                applyApiFieldErrors(selectionForm, error, apiFieldNames)
+                setFileError(getApiFieldErrors(error).file?.[0] ?? null)
+                toastApiError(error, 'นำเข้านักศึกษาไม่สำเร็จ')
+                // After a 401 the interceptor is already leaving the page.
+                refreshHistory = getApiErrorStatus(error) !== 401
             } finally {
                 if (refreshHistory) {
                     await onImportComplete()
@@ -333,7 +294,6 @@ export default function StudentImportPicker({
             <Form
                 form={selectionForm}
                 layout={'vertical'}
-                requiredMark={renderRequiredFormMark}
             >
                 <Row gutter={[16, 16]}>
                     <Col xs={24} md={8}>

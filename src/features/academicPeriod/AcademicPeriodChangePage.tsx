@@ -1,10 +1,9 @@
-import {
-    HistoryOutlined,
-    ReloadOutlined,
-    SyncOutlined,
-} from '@ant-design/icons'
-import { Alert, Button, Space, Spin, Tabs } from 'antd'
+import { HistoryOutlined, SyncOutlined } from '@ant-design/icons'
+import { Button, Space, Spin, Tabs, Tooltip } from 'antd'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import RefreshButton from '../../components/custom/RefreshButton'
+import type { StudentAcademicPeriodPreview } from '../../types/StudentAcademicPeriodSync'
 import AcademicPeriodHistory from './AcademicPeriodHistory'
 import {
     AcademicPeriodConfirmModal,
@@ -14,8 +13,28 @@ import AcademicPeriodPreview from './AcademicPeriodPreview'
 import './academicPeriodChange.css'
 import { useAcademicPeriodSync } from './useAcademicPeriodSync'
 
+type TabKey = 'preview' | 'history'
+
+/** Why the sync button is disabled, or null when it can be pressed. */
+function syncBlockedReason(preview: StudentAcademicPeriodPreview | null) {
+    if (!preview) return 'ยังไม่มีข้อมูลสำหรับตรวจสอบ'
+
+    const readyGroups = preview.groups.filter(
+        (group) => group.calendar_status === 'ready',
+    )
+    if (readyGroups.length === 0) {
+        return 'ยังไม่มีปฏิทินการศึกษารองรับ กรุณาตรวจสอบปฏิทินการศึกษาก่อน'
+    }
+    if (readyGroups.every((group) => group.ready_students === 0)) {
+        return 'ไม่มีนิสิตที่พร้อม Sync'
+    }
+
+    return null
+}
+
 export default function AcademicPeriodChangePage() {
     const navigate = useNavigate()
+    const [activeTab, setActiveTab] = useState<TabKey>('preview')
     const {
         preview,
         history,
@@ -23,12 +42,16 @@ export default function AcademicPeriodChangePage() {
         loading,
         syncing,
         confirmOpen,
-        error,
         loadData,
         syncAcademicPeriods,
         setConfirmOpen,
         setSelectedHistory,
     } = useAcademicPeriodSync()
+
+    // Only the first load replaces the tabs with a spinner; a refresh keeps
+    // the current tab and data on screen.
+    const initialLoading = loading && preview === null
+    const blockedReason = syncBlockedReason(preview)
 
     return (
         <div className="student-page academic-period-page">
@@ -40,32 +63,28 @@ export default function AcademicPeriodChangePage() {
                     </p>
                 </div>
                 <Space wrap>
-                    <Button
-                        icon={<ReloadOutlined />}
+                    <RefreshButton
                         loading={loading}
-                        onClick={() => void loadData()}
-                    >
-                        รีเฟรช
-                    </Button>
+                        disabled={syncing}
+                        onClick={loadData}
+                    />
+                    <Tooltip title={loading ? undefined : blockedReason}>
+                        <span className="academic-period-sync-trigger">
+                            <Button
+                                type="primary"
+                                icon={<SyncOutlined />}
+                                loading={syncing}
+                                disabled={loading || blockedReason !== null}
+                                onClick={() => setConfirmOpen(true)}
+                            >
+                                เริ่ม Sync
+                            </Button>
+                        </span>
+                    </Tooltip>
                 </Space>
             </div>
 
-            {error && (
-                <Alert
-                    type="error"
-                    showIcon
-                    message="โหลดข้อมูลไม่สำเร็จ"
-                    description={error}
-                    action={
-                        <Button size="small" onClick={() => void loadData()}>
-                            ลองใหม่
-                        </Button>
-                    }
-                    className="academic-period-error"
-                />
-            )}
-
-            {loading ? (
+            {initialLoading ? (
                 <div
                     className="page-loading"
                     role="status"
@@ -75,6 +94,8 @@ export default function AcademicPeriodChangePage() {
                 </div>
             ) : (
                 <Tabs
+                    activeKey={activeTab}
+                    onChange={(key) => setActiveTab(key as TabKey)}
                     items={[
                         {
                             key: 'preview',
@@ -84,16 +105,16 @@ export default function AcademicPeriodChangePage() {
                                 </span>
                             ),
                             children: (
-                                <AcademicPeriodPreview
-                                    preview={preview}
-                                    syncing={syncing}
-                                    onOpenCalendar={() => {
-                                        navigate(
-                                            '/central-data/academic-calendar',
-                                        )
-                                    }}
-                                    onStartSync={() => setConfirmOpen(true)}
-                                />
+                                <Spin spinning={loading}>
+                                    <AcademicPeriodPreview
+                                        preview={preview}
+                                        onOpenCalendar={() => {
+                                            navigate(
+                                                '/central-data/academic-calendar',
+                                            )
+                                        }}
+                                    />
+                                </Spin>
                             ),
                         },
                         {

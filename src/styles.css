@@ -112,20 +112,6 @@ body {
     --calendar-holiday: #ffccc7;
 }
 
-.academic-calendar-title-actions {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 8px;
-}
-
-.academic-calendar-title-actions .ant-typography {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 13px;
-}
-
 .academic-calendar-toolbar-card,
 .academic-month-card,
 .academic-schedule-card {
@@ -345,24 +331,9 @@ button.academic-calendar-day:focus-visible,
     visibility: hidden;
 }
 
-.academic-calendar-day-registration {
-    background: var(--calendar-registration);
-    color: #745900;
-}
-
-.academic-calendar-day-study {
-    background: var(--calendar-study);
-    color: #145f96;
-}
-
 .academic-calendar-day-academic {
     background: var(--calendar-academic);
     color: #145f96;
-}
-
-.academic-calendar-day-exam {
-    background: var(--calendar-exam);
-    color: #9b2941;
 }
 
 .academic-calendar-day-holiday {
@@ -451,16 +422,6 @@ button.academic-calendar-day:focus-visible,
     max-height: 55vh;
 }
 
-.academic-calendar-mock-note {
-    display: block;
-    margin-top: 12px;
-    padding: 12px;
-    border-radius: 8px;
-    background: #f8fafc;
-    font-size: 12px;
-    line-height: 1.55;
-}
-
 @media (max-width: 1280px) {
     .academic-calendar-layout {
         grid-template-columns: minmax(0, 1fr);
@@ -536,6 +497,67 @@ button.academic-calendar-day:focus-visible,
     box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
     width: 100%;
     overflow-x: auto;
+}
+
+.student-search-card {
+    margin-bottom: 16px;
+    padding: 24px;
+    background: #ffffff;
+    border-radius: 12px;
+    border: 1px solid #f0f0f0;
+}
+
+.student-search-card-centered {
+    display: flex;
+    justify-content: center;
+}
+
+.student-search-fields {
+    width: 100%;
+    max-width: 650px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.student-search-title {
+    text-align: center;
+    margin-bottom: 20px;
+}
+
+.student-search-title-compact {
+    margin-bottom: 4px;
+}
+
+.student-search-title .ant-typography {
+    font-size: 18px;
+}
+
+.student-search-faculty-input.ant-form-item {
+    margin-bottom: 20px;
+}
+
+.student-search-field {
+    width: 100%;
+    margin-top: 6px;
+}
+
+.student-search-field.ant-form-item {
+    margin-bottom: 0;
+}
+
+.student-search-field .ant-select {
+    width: 100%;
+}
+
+.student-search-actions {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+}
+
+.student-search-actions-spaced {
+    margin-top: 8px;
 }
 
 .ant-table {
@@ -738,12 +760,6 @@ button.academic-calendar-day:focus-visible,
     line-height: 1.5;
 }
 
-.form-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 0 16px;
-}
-
 @media (max-width: 768px) {
     .content {
         padding: 16px;
@@ -753,10 +769,6 @@ button.academic-calendar-day:focus-visible,
         flex-direction: column;
         align-items: flex-start;
         gap: 12px;
-    }
-
-    .form-grid {
-        grid-template-columns: 1fr;
     }
 
     .university-logo {
@@ -1080,14 +1092,9 @@ button.academic-calendar-day:focus-visible,
     gap: 18px;
 }
 
-.grade-legend-danger,
 .course-group-remaining-heading,
 .course-group-remaining-value {
     color: var(--app-color-error);
-}
-
-.grade-legend-warning {
-    color: var(--app-color-warning);
 }
 
 .student-import-page {
@@ -1197,10 +1204,6 @@ button.academic-calendar-day:focus-visible,
     line-height: 1.45;
 }
 
-.student-import-history-error {
-    margin-bottom: 20px;
-}
-
 .student-import-reason-button.ant-btn {
     display: inline-flex;
     width: 32px;
@@ -1251,7 +1254,6 @@ button.academic-calendar-day:focus-visible,
     color: #722ed1;
 }
 
-.grade-legend-success,
 .course-group-completed-heading,
 .course-group-completed-value {
     color: var(--app-color-success);
@@ -1296,36 +1298,6 @@ button.academic-calendar-day:focus-visible,
         padding-inline: 8px;
     }
 }
-
-
-.chart-data-point {
-    cursor: pointer;
-    outline: none;
-}
-
-.chart-data-point:focus-visible rect:first-child {
-    stroke: var(--app-color-info);
-    stroke-width: 2;
-}
-
-.chart-hover-target {
-    pointer-events: all;
-}
-
-.chart-svg-tooltip {
-    pointer-events: none;
-}
-
-.chart-svg-tooltip-title {
-    fill: #111827;
-    font-size: 11px;
-    font-weight: 700;
-}
-
-.chart-svg-tooltip-text {
-    fill: #4b5563;
-    font-size: 11px;
-}
 .page-loading {
     display: flex;
     min-height: 240px;
@@ -1356,9 +1328,9 @@ button.academic-calendar-day:focus-visible,
 
 .advisor-search-fields {
     display: grid;
-    grid-template-columns: repeat(3, minmax(220px, 1fr)) auto;
+    grid-template-columns: repeat(4, minmax(200px, 1fr)) auto;
     gap: 18px;
-    max-width: 1200px;
+    max-width: 1400px;
 }
 
 .advisor-search-fields label {
@@ -1845,10 +1817,6 @@ button.academic-calendar-day:focus-visible,
 .grade-course-group-performance {
     display: grid;
     gap: 2px;
-}
-
-.grade-history-detail-table {
-    margin-top: 20px;
 }
 
 .grade-calculation-history-summary {

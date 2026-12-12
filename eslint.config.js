@@ -18,5 +18,9 @@ export default defineConfig([
     languageOptions: {
       globals: globals.browser,
     },
+    rules: {
+      // Use logError / logDebug from src/utils/logger.ts.
+      'no-console': 'error',
+    },
   },
 ])

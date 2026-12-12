@@ -52,7 +52,7 @@ export function AcademicPeriodConfirmModal({
             <Alert
                 type="warning"
                 showIcon
-                message={`ระบบจะ Sync นิสิตที่มีปฏิทินการศึกษารองรับ ${preview?.ready_students.toLocaleString() ?? 0} คน`}
+                title={`ระบบจะ Sync นิสิตที่มีปฏิทินการศึกษารองรับ ${preview?.ready_students.toLocaleString() ?? 0} คน`}
                 description="ชั้นปีและภาคการศึกษาจะถูกคำนวณใหม่จากฐานข้อมูลโดยอัตโนมัติ กรุณาตรวจสอบสรุปก่อนยืนยัน"
             />
         </ConfirmModal>
@@ -80,7 +80,7 @@ export function AcademicPeriodHistoryModal({
                 <Alert
                     type="error"
                     showIcon
-                    message="สาเหตุที่ Sync ไม่สำเร็จ"
+                    title="สาเหตุที่ Sync ไม่สำเร็จ"
                     description={history.error_message}
                     className="academic-period-history-error"
                 />

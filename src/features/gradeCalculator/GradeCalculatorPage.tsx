@@ -1,7 +1,9 @@
 import { HistoryOutlined } from '@ant-design/icons'
-import { Alert, Button, Card, Select, Typography } from 'antd'
+import { Alert, Button, Card, Select, Space, Typography } from 'antd'
 import { useState } from 'react'
-import GradeCalculationHistoryModal from '../gradeCalculationHistory/GradeCalculationHistoryPage'
+import RefreshButton from '../../components/custom/RefreshButton'
+import GradeCalculationHistoryModal from '../gradeCalculationHistory/GradeCalculationHistoryModal'
+import { useGradeCalculationHistory } from '../gradeCalculationHistory/useGradeCalculationHistory'
 import AcademicOverviewCard from './AcademicOverviewCard'
 import CourseSelectionCard from './CourseSelectionCard'
 import GradeCalculationResultModal from './GradeCalculationResultModal'
@@ -26,6 +28,7 @@ export default function GradeCalculatorPage() {
         currentGpax,
         hasMissingSections,
         loadingStudents,
+        reload,
         loadingOverview,
         loadingLatestCalculation,
         savingCalculation,
@@ -44,6 +47,12 @@ export default function GradeCalculatorPage() {
         closeResult,
     } = useGradeCalculator()
     const [historyOpen, setHistoryOpen] = useState(false)
+    const history = useGradeCalculationHistory(selectedStudentId)
+
+    // Open the history with its first page already loaded.
+    const openHistory = async () => {
+        if (await history.load(1, history.pageSize)) setHistoryOpen(true)
+    }
     const studentLabel = selectedStudent
         ? `${selectedStudent.studentCode} — ${selectedStudent.fullName}`
         : '-'
@@ -58,13 +67,20 @@ export default function GradeCalculatorPage() {
                         ในภาคการศึกษาถัดไป
                     </p>
                 </div>
-                <Button
-                    icon={<HistoryOutlined />}
-                    disabled={!selectedStudentId}
-                    onClick={() => setHistoryOpen(true)}
-                >
-                    ดูประวัติ
-                </Button>
+                <Space>
+                    <RefreshButton
+                        loading={loadingStudents || loadingOverview}
+                        onClick={reload}
+                    />
+                    <Button
+                        icon={<HistoryOutlined />}
+                        disabled={!selectedStudentId}
+                        loading={history.loading && !historyOpen}
+                        onClick={() => void openHistory()}
+                    >
+                        ดูประวัติ
+                    </Button>
+                </Space>
             </div>
 
             <Card
@@ -85,6 +101,7 @@ export default function GradeCalculatorPage() {
                                 optionFilterProp="label"
                                 value={selectedStudentId}
                                 placeholder="ค้นหาและเลือกนิสิต"
+                                disabled={loadingLatestCalculation}
                                 options={studentOptions.map((student) => ({
                                     label: `${student.studentCode} — ${student.fullName}`,
                                     value: student.id,
@@ -112,7 +129,7 @@ export default function GradeCalculatorPage() {
                 <Alert
                     type="warning"
                     showIcon
-                    message="ไม่พบข้อมูลนิสิตสำหรับคำนวณผลการเรียน"
+                    title="ไม่พบข้อมูลนิสิตสำหรับคำนวณผลการเรียน"
                 />
             )}
 
@@ -138,6 +155,7 @@ export default function GradeCalculatorPage() {
                         canLoadLatest={canLoadLatest}
                         loadingLatest={loadingLatestCalculation}
                         saving={savingCalculation}
+                        saved={calculationSaved}
                         onLoadLatest={loadLatestCalculation}
                         onReset={resetPrediction}
                         onCalculate={calculate}
@@ -160,7 +178,7 @@ export default function GradeCalculatorPage() {
 
             <GradeCalculationHistoryModal
                 open={historyOpen}
-                studentId={selectedStudentId}
+                history={history}
                 studentLabel={studentLabel}
                 academicHistory={overview?.academic_history ?? []}
                 onClose={() => setHistoryOpen(false)}

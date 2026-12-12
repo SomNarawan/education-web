@@ -1,26 +1,24 @@
-import { ReloadOutlined, SyncOutlined } from '@ant-design/icons'
-import {
-    Alert,
-    Button,
-    Tag,
-    message,
-} from 'antd'
+import { SyncOutlined } from '@ant-design/icons'
+import { Button, Space, Tag } from 'antd'
+import { toastApiError } from '../../config/toast'
 import type { ColumnsType } from 'antd/es/table'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import CustomTable from '../components/custom/CustomTable'
+import CustomTable from '../../components/custom/CustomTable'
+import RefreshButton from '../../components/custom/RefreshButton'
+import { useAsyncData } from '../../hooks/useAsyncData'
 import {
     getSyncedSystemDepartments,
     getSyncedSystemFaculties,
-} from '../services/syncService'
+} from '../../services/syncService'
 import type {
     SyncDataType,
     SyncedSystemDepartment,
     SyncedSystemFaculty,
     SystemMasterDataStatus,
-} from '../types/SyncData'
-import { getApiErrorMessage } from '../utils/apiError'
-import { formatThaiDateTime } from '../utils/dateFormat'
+} from '../../types/SyncData'
+import { formatThaiDateTime } from '../../utils/dateFormat'
+import { logError } from '../../utils/logger'
 
 interface DetailRecord {
     id: number
@@ -204,36 +202,24 @@ async function loadDetailRecords(dataType: SyncDataType): Promise<DetailRecord[]
 export default function SystemMasterDataDetail() {
     const { dataType: dataTypeParam } = useParams()
     const navigate = useNavigate()
-    const [records, setRecords] = useState<DetailRecord[]>([])
-    const [loading, setLoading] = useState(true)
-    const [error, setError] = useState<string | null>(null)
-
     const dataType = isSyncDataType(dataTypeParam) ? dataTypeParam : null
 
-    const loadRecords = useCallback(async () => {
-        if (!dataType) return
-
-        setLoading(true)
-        setError(null)
-
-        try {
-            setRecords(await loadDetailRecords(dataType))
-        } catch (requestError) {
-            console.error(requestError)
-            const errorMessage = getApiErrorMessage(requestError)
-            setRecords([])
-            setError(errorMessage)
-            message.error('โหลดรายละเอียดข้อมูลไม่สำเร็จ')
-        } finally {
-            setLoading(false)
-        }
-    }, [dataType])
-
-    useEffect(() => {
-        // Loading is intentionally triggered when the selected data type changes.
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        void loadRecords()
-    }, [loadRecords])
+    const fetchRecords = useCallback(
+        async () => (dataType ? loadDetailRecords(dataType) : []),
+        [dataType],
+    )
+    const {
+        data: records,
+        loading,
+        reload: loadRecords,
+    } = useAsyncData<DetailRecord[]>(fetchRecords, {
+        initialData: [],
+        enabled: dataType !== null,
+        onError: (requestError) => {
+            logError('Unable to load system master data', requestError)
+            toastApiError(requestError, 'โหลดรายละเอียดข้อมูลไม่สำเร็จ')
+        },
+    })
 
     if (!dataType) {
         return <Navigate to="/sync" replace />
@@ -247,35 +233,19 @@ export default function SystemMasterDataDetail() {
                     <h1>{config.title}</h1>
                     <p>{config.description}</p>
                 </div>
-                <Button
-                    type="primary"
-                    icon={<SyncOutlined />}
-                    onClick={() => navigate('/sync')}
-                >
-                    ไปหน้า Sync ข้อมูล
-                </Button>
+                <Space>
+                    <RefreshButton loading={loading} onClick={loadRecords} />
+                    <Button
+                        type="primary"
+                        icon={<SyncOutlined />}
+                        onClick={() => navigate('/sync')}
+                    >
+                        ไปหน้า Sync ข้อมูล
+                    </Button>
+                </Space>
             </div>
 
             <div className="table-card">
-                {error && (
-                    <Alert
-                        type="error"
-                        showIcon
-                        message="โหลดรายละเอียดข้อมูลไม่สำเร็จ"
-                        description={error}
-                        action={
-                            <Button
-                                size="small"
-                                icon={<ReloadOutlined />}
-                                onClick={() => void loadRecords()}
-                            >
-                                รีเฟรช
-                            </Button>
-                        }
-                        style={{ marginBottom: 16 }}
-                    />
-                )}
-
                 <CustomTable<DetailRecord>
                     columns={columnsByType[dataType]}
                     dataSource={records}

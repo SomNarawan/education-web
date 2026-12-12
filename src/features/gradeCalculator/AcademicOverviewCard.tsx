@@ -59,7 +59,7 @@ export default function AcademicOverviewCard({
                             className="grade-calculator-data-alert"
                             type="warning"
                             showIcon
-                            message="ข้อมูลผลการเรียนบางส่วนยังไม่พร้อมใช้งาน"
+                            title="ข้อมูลผลการเรียนบางส่วนยังไม่พร้อมใช้งาน"
                         />
                     )}
                     <div className="grade-summary-grid">

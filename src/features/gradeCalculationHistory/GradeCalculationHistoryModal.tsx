@@ -6,26 +6,24 @@ import {
     Table,
     Tag,
     Typography,
-    message,
 } from 'antd'
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table'
 import dayjs from 'dayjs'
-import { useEffect, useState } from 'react'
-import { appMode } from '../../config/appMode'
-import { useAuth } from '../../hooks/useAuth'
-import { getGradeCalculations } from '../../services/gradeCalculationService'
+import { useState } from 'react'
 import type {
     GradeCalculation,
     GradeCalculationCourse,
     GradeCalculationCourseSource,
 } from '../../types/GradeCalculation'
 import type { StudentAcademicHistory } from '../../types/StudentAcademicOverview'
+import type { GradeCalculationHistoryState } from './useGradeCalculationHistory'
 
 const { Text } = Typography
 
 interface GradeCalculationHistoryModalProps {
     open: boolean
-    studentId: number | null
+    /** Loaded by the page before it opens the modal. */
+    history: GradeCalculationHistoryState
     studentLabel: string
     academicHistory: StudentAcademicHistory[]
     onClose: () => void
@@ -110,59 +108,14 @@ function renderCourseGroupPerformance(course: GradeCalculationCourse) {
 
 export default function GradeCalculationHistoryModal({
     open,
-    studentId,
+    history,
     studentLabel,
     academicHistory,
     onClose,
 }: GradeCalculationHistoryModalProps) {
-    const { currentRole } = useAuth()
-    const isStudent = appMode === 'student' || currentRole === 'student'
-    const [calculations, setCalculations] = useState<GradeCalculation[]>([])
+    const { calculations, loading, page, pageSize, total } = history
     const [selectedCalculation, setSelectedCalculation] =
         useState<GradeCalculation | null>(null)
-    const [loading, setLoading] = useState(true)
-    const [page, setPage] = useState(1)
-    const [pageSize, setPageSize] = useState(20)
-    const [total, setTotal] = useState(0)
-
-    useEffect(() => {
-        if (!open) return
-
-        if (!isStudent && !studentId) return
-
-        let cancelled = false
-
-        const loadHistory = async () => {
-            try {
-                setLoading(true)
-                const data = await getGradeCalculations({
-                    student_id: isStudent ? undefined : (studentId ?? undefined),
-                    page,
-                    per_page: pageSize,
-                })
-
-                if (cancelled) return
-
-                setCalculations(data.items)
-                setTotal(data.pagination.total)
-            } catch (error) {
-                if (cancelled) return
-
-                console.error('Unable to load grade calculation history', error)
-                setCalculations([])
-                setTotal(0)
-                message.error('โหลดประวัติการคำนวณผลการเรียนไม่สำเร็จ')
-            } finally {
-                if (!cancelled) setLoading(false)
-            }
-        }
-
-        void loadHistory()
-
-        return () => {
-            cancelled = true
-        }
-    }, [isStudent, open, page, pageSize, studentId])
 
     const columns: ColumnsType<GradeCalculation> = [
         {
@@ -266,13 +219,11 @@ export default function GradeCalculationHistoryModal({
     ]
 
     const handleTableChange = (pagination: TablePaginationConfig) => {
-        setPage(pagination.current ?? 1)
-        setPageSize(pagination.pageSize ?? 20)
+        void history.load(pagination.current ?? 1, pagination.pageSize ?? 20)
     }
 
     const handleClose = () => {
         setSelectedCalculation(null)
-        setPage(1)
         onClose()
     }
 

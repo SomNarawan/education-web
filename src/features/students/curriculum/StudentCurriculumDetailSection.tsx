@@ -166,11 +166,11 @@ function buildCurriculumTree(
 }
 
 export default function StudentCurriculumDetailSection({
-    studentCode,
+    studentId,
     studyPlanId,
 }: StudentCurriculumDetailSectionProps) {
     const { categories, rows, loadingCategories, loadingCourses } =
-        useStudentCurriculumDetail(studentCode, studyPlanId)
+        useStudentCurriculumDetail(studentId, studyPlanId)
     const [treeSelection, setTreeSelection] = useState<TreeSelection>()
     const [isStructureCollapsed, setIsStructureCollapsed] = useState(false)
 
@@ -179,7 +179,7 @@ export default function StudentCurriculumDetailSection({
         [categories, rows],
     )
     const selectedCategoryId =
-        treeSelection?.studentCode === studentCode &&
+        treeSelection?.studentId === studentId &&
         curriculumTree.rowKeysByNode.has(treeSelection.categoryId)
             ? treeSelection.categoryId
             : curriculumTree.defaultNodeId
@@ -235,7 +235,7 @@ export default function StudentCurriculumDetailSection({
                 >
                     {curriculumTree.nodes.length > 0 ? (
                         <Tree
-                            key={`${studentCode}-${studyPlanId}-${curriculumTree.nodes.length}`}
+                            key={`${studentId}-${studyPlanId}-${curriculumTree.nodes.length}`}
                             className="curriculum-structure-tree"
                             blockNode
                             defaultExpandAll
@@ -250,7 +250,7 @@ export default function StudentCurriculumDetailSection({
                                 setTreeSelection(
                                     selectedKeys.length
                                         ? {
-                                              studentCode,
+                                              studentId,
                                               categoryId: Number(
                                                   selectedKeys[0],
                                               ),

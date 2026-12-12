@@ -1,6 +1,5 @@
-import axios from 'axios'
 import api from '../config/axios'
-import type { ApiErrorResponse, ApiResponse } from '../types/ApiResponse'
+import type { ApiResponse } from '../types/ApiResponse'
 import type { CurriculumCategory } from '../types/CurriculumDetail'
 import { invalidateListOfValueCache } from './listOfValueService'
 import type {
@@ -138,32 +137,10 @@ export async function updateHighSchoolStatus(
 export async function getCurriculumCategories(
     studyPlanId: number,
 ): Promise<CurriculumCategory[]> {
-    try {
-        const response = await api.get<ApiResponse<CurriculumCategory[]>>(
-            '/curriculum-categories',
-            {
-                params: { study_plan_id: studyPlanId },
-            },
-        )
+    const response = await api.get<ApiResponse<CurriculumCategory[]>>(
+        '/curriculum-categories',
+        { params: { study_plan_id: studyPlanId } },
+    )
 
-        return response.data.data
-    } catch (error) {
-        if (axios.isAxiosError<ApiErrorResponse>(error)) {
-            if (error.response?.status === 422) {
-                throw new Error(
-                    'แผนการเรียนไม่ถูกต้องหรือยังไม่ได้เลือก',
-                    { cause: error },
-                )
-            }
-
-            throw new Error(
-                error.response?.data.message ||
-                    error.message ||
-                    'โหลดหมวดหมู่หลักสูตรไม่สำเร็จ',
-                { cause: error },
-            )
-        }
-
-        throw error
-    }
+    return response.data.data
 }

@@ -19,7 +19,7 @@ const StudentDetail = lazy(
 const AuthCallback = lazy(() => import('./pages/AuthCallback'))
 const MockLogin = lazy(() => import('./pages/MockLogin'))
 const PortalLogin = lazy(() => import('./pages/PortalLogin'))
-const SyncData = lazy(() => import('./pages/SyncData'))
+const SyncData = lazy(() => import('./features/sync/SyncDataPage'))
 const AcademicCalendar = lazy(
     () => import('./features/academicCalendar/AcademicCalendarPage'),
 )
@@ -30,10 +30,10 @@ const StudentAcademicPeriodSync = lazy(
     () => import('./features/academicPeriod/AcademicPeriodChangePage'),
 )
 const SystemMasterDataDetail = lazy(
-    () => import('./pages/SystemMasterDataDetail'),
+    () => import('./features/masterData/SystemMasterDataDetailPage'),
 )
-const StudentImport = lazy(() => import('./pages/StudentImport'))
-const GradeImport = lazy(() => import('./pages/GradeImport'))
+const StudentImport = lazy(() => import('./features/students/import/StudentImportPage'))
+const GradeImport = lazy(() => import('./features/gradeImport/GradeImportPage'))
 const AdvisorAssignment = lazy(
     () => import('./features/advisorAssignments/AdvisorAssignmentPage'),
 )

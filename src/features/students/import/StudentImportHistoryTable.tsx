@@ -5,7 +5,9 @@ import {
 } from '@ant-design/icons'
 import { Button, Empty, Modal, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
+import { toastApiError } from '../../../config/toast'
+import { useAsyncData } from '../../../hooks/useAsyncData'
 import CustomTable from '../../../components/custom/CustomTable'
 import { canDownloadImportResult } from '../../imports/importUtils'
 import { getSystemDepartments } from '../../../services/listOfValueService'
@@ -15,6 +17,7 @@ import type {
 } from '../../../types/StudentImport'
 import type { ListOfValue } from '../../../types/ListOfValue'
 import { formatThaiDateTime } from '../../../utils/dateFormat'
+import { logError } from '../../../utils/logger'
 
 const statusDisplay: Record<
     StudentImportStatus,
@@ -57,6 +60,11 @@ function getDownloadButton(record: StudentImportHistory) {
     }
 }
 
+function handleDepartmentsError(error: unknown) {
+    logError('Unable to load departments for student import history', error)
+    toastApiError(error, 'โหลดข้อมูลภาควิชาไม่สำเร็จ')
+}
+
 export default function StudentImportHistoryTable({
     data,
     loading,
@@ -66,7 +74,10 @@ export default function StudentImportHistoryTable({
     const [errorRecord, setErrorRecord] = useState<StudentImportHistory | null>(
         null,
     )
-    const [departments, setDepartments] = useState<ListOfValue[]>([])
+    const { data: departments } = useAsyncData<ListOfValue[]>(
+        getSystemDepartments,
+        { initialData: [], onError: handleDepartmentsError },
+    )
     const departmentNames = useMemo(
         () =>
             new Map(
@@ -77,31 +88,6 @@ export default function StudentImportHistoryTable({
             ),
         [departments],
     )
-
-    useEffect(() => {
-        let cancelled = false
-
-        const loadDepartments = async () => {
-            try {
-                const departmentOptions = await getSystemDepartments()
-
-                if (!cancelled) {
-                    setDepartments(departmentOptions)
-                }
-            } catch (error) {
-                console.error(
-                    'Unable to load departments for student import history',
-                    error,
-                )
-            }
-        }
-
-        void loadDepartments()
-
-        return () => {
-            cancelled = true
-        }
-    }, [])
 
     const columns = useMemo<ColumnsType<StudentImportHistory>>(
         () => [

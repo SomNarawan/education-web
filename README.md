@@ -18,7 +18,7 @@ Frontend ของระบบสารสนเทศนิสิต ใช้�
 - Leaflet และ React Leaflet
 - npm และ `package-lock.json`
 
-โปรเจกต์ติดตั้ง TanStack Query, React Hook Form และ Zod ไว้แล้ว แต่โค้ดปัจจุบันยังใช้ React hooks และ Ant Design Form เป็นหลัก จึงไม่ควรเพิ่ม data/form pattern ใหม่โดยไม่มีเหตุผลจากงานที่ทำ
+การโหลดข้อมูลใช้ hook `useAsyncData` และฟอร์มใช้ Ant Design Form ทั้งแอป ไม่ควรเพิ่มไลบรารี data/form อื่น (เช่น React Query, React Hook Form, Zod) เฉพาะบางหน้า
 
 ## ความสามารถของระบบ
 
@@ -140,6 +140,7 @@ Mock Login สำหรับ staff ใช้ได้เมื่อ `VITE_AUTH
 - service จะ unwrap `response.data.data` ก่อนส่ง domain data ให้ UI
 - ชื่อ field ใน payload ใช้รูปแบบ `snake_case` ตาม backend
 - token ถูกแนบโดย Axios interceptor ไม่ต้องเพิ่ม Authorization header ในแต่ละ service
+- error ตอบกลับเป็น `{ success: false, code?, message, errors?, request_id? }` interceptor แปลง error ของไฟล์ดาวน์โหลด (Blob) ให้อยู่ในรูปแบบเดียวกัน และจัดการ 401 ให้จุดเดียว
 
 ## โครงสร้างโปรเจกต์
 
@@ -209,6 +210,10 @@ Nginx ตั้งค่า SPA fallback ไปยัง `index.html` เพื�
 - เก็บ network call ใน `src/services/` และใช้ shared types ใน `src/types/`
 - รักษา route guards และเมนูให้สอดคล้องกันเมื่อเพิ่ม route ที่ต้องตรวจสิทธิ์
 - ข้อความที่แสดงต่อผู้ใช้ใช้ภาษาไทยเป็นหลัก
+- request ที่ล้มเหลว (ทั้งตอนโหลดและตอนบันทึก) แจ้งด้วย `toastApiError(error, '<สิ่งที่ทำ>ไม่สำเร็จ')` จาก `src/config/toast.ts` เท่านั้น ข้อความจะเป็น "<สิ่งที่ทำ>ไม่สำเร็จ: <เหตุผลจาก server>" และถ้าเป็น server error จะมี "(รหัสอ้างอิง: …)" ต่อท้าย ใช้รหัสนี้ค้นใน log ของ API ได้ ไม่แสดง error ตอนโหลดด้วย `Alert`
+- ฟอร์มที่บันทึกข้อมูลเรียก `applyApiFieldErrors(form, error)` จาก `src/utils/apiError.ts` เพื่อแสดง error 422 ใต้ field ที่ผิด
+- ทุกหน้าที่แสดงข้อมูลจาก server มี `RefreshButton` ที่หัวหน้า ปุ่มนี้ใช้ลองโหลดใหม่หลังโหลดไม่สำเร็จด้วย
+- เครื่องหมาย required และ locale ไทยของ Ant Design ตั้งไว้ที่ `src/main.tsx` จุดเดียว field ที่ต้องกรอกแค่ใส่ `rules={[{ required: true, … }]}` ถ้า label อยู่นอก `Form.Item` ให้ใช้ `renderRequiredFormMark`
 - หลีกเลี่ยงการแก้ไฟล์ generated เช่น `dist/` และ dependency ใน `node_modules/`
 
 รายละเอียด convention และข้อกำหนดการแก้โค้ดเพิ่มเติมอยู่ใน [AGENTS.md](AGENTS.md)

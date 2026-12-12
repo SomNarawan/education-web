@@ -1,13 +1,14 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRightOutlined, CheckCircleOutlined, ClockCircleOutlined, ExpandOutlined, InfoCircleOutlined, ReloadOutlined, RightOutlined, TeamOutlined } from '@ant-design/icons'
+import { ArrowRightOutlined, CheckCircleOutlined, ClockCircleOutlined, ExpandOutlined, InfoCircleOutlined, RightOutlined, TeamOutlined } from '@ant-design/icons'
 import { Alert, Button, message, Card, Col, Empty, Modal, Progress, Row, Segmented, Select, Skeleton, Space, Table, Tag, Tooltip } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import type { ColumnConfig } from '@ant-design/plots'
 import { chartColors } from '../../config/appColors'
 import type { AdvisorAcademicTerm, AdvisorHistoryStudent, AdvisorSummary, AdvisorSummaryBlock, AdvisorSummaryEntryYear, AdvisorSourceStatus, GpaxRanges, AdvisorHistory } from '../../types/AdvisorSummary'
 import { useAdvisorHistory } from './useAdvisorHistory'
+import RefreshButton from '../../components/custom/RefreshButton'
 import { useAdvisorSummary } from './useAdvisorSummary'
 import { AdvisorSourceStatuses } from './AdvisorSourceStatuses'
 import { useAdvisorSourceStatuses } from './useAdvisorSourceStatuses'
@@ -440,16 +441,15 @@ function SummaryContent({ summary, historyState, cmisStatus }: { summary: Adviso
 
 export default function AdvisorDashboardPage() {
     const { user } = useAuth()
-    const { summary, loading, loadError, load } = useAdvisorSummary()
+    const { summary, loading, load } = useAdvisorSummary()
     const historyState = useAdvisorHistory()
     const { statuses, refresh } = useAdvisorSourceStatuses()
     return <div className="student-page advisor-dashboard">
         <div className="advisor-hero"><div><span className="advisor-eyebrow"><TeamOutlined /> สำหรับอาจารย์ที่ปรึกษา</span><h1>ภาพรวมนิสิตในที่ปรึกษา</h1>
             {summary?.teacher_full_name && <div className="advisor-teacher"><span />{summary.teacher_full_name}</div>}</div>
-            <Space wrap>{user?.roles.includes('department_head') && user.departmentId ? <DepartmentAdvisorReport ready={statuses.warehouse === 'ready'} /> : null}<Button icon={<ReloadOutlined />} loading={loading} onClick={() => { void load(); void historyState.load(); refresh() }}>รีเฟรชข้อมูล</Button><Link className="advisor-primary-link" to="/students/advisor">รายชื่อนิสิต <ArrowRightOutlined /></Link></Space>
+            <Space wrap>{user?.roles.includes('department_head') && user.departmentId ? <DepartmentAdvisorReport ready={statuses.warehouse === 'ready'} /> : null}<RefreshButton loading={loading} onClick={() => { void load(); void historyState.load(); refresh() }} /><Link className="advisor-primary-link" to="/students/advisor">รายชื่อนิสิต <ArrowRightOutlined /></Link></Space>
         </div>
         <AdvisorSourceStatuses statuses={statuses} />
-        {loadError && <Alert className="advisor-load-error" type="error" showIcon title={loadError} action={<Button size="small" onClick={() => void load()}>ลองใหม่</Button>} />}
-        {loading ? <div className="advisor-loading" aria-label="กำลังโหลดภาพรวมนิสิต"><Skeleton active paragraph={{ rows: 8 }} /></div> : summary ? <SummaryContent summary={summary} historyState={historyState} cmisStatus={statuses.cmis} /> : !loadError && <Card><Empty description="ไม่มีข้อมูล" /></Card>}
+        {loading ? <div className="advisor-loading" aria-label="กำลังโหลดภาพรวมนิสิต"><Skeleton active paragraph={{ rows: 8 }} /></div> : summary ? <SummaryContent summary={summary} historyState={historyState} cmisStatus={statuses.cmis} /> : <Card><Empty description="ไม่มีข้อมูล" /></Card>}
     </div>
 }

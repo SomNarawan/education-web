@@ -1,8 +1,8 @@
 export type SyncDataType = 'faculty' | 'department'
 
-export type SyncTableDataType = SyncDataType | 'academic-calendar'
+export type SyncTableDataType = SyncDataType | 'academic-calendar' | 'study-plan'
 
-export type SyncType = 1 | 2 | 3
+export type SyncType = 1 | 2 | 3 | 4
 
 export type SyncExecutionStatus =
     | 'running'

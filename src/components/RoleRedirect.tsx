@@ -83,7 +83,7 @@ export default function RoleRedirect() {
                     <Alert
                         type="error"
                         showIcon
-                        message="เชื่อมต่อกับ backend ไม่สำเร็จ"
+                        title="เชื่อมต่อกับ backend ไม่สำเร็จ"
                         description={connectionError}
                         style={{
                             maxWidth: 640,
@@ -114,7 +114,7 @@ export default function RoleRedirect() {
                     <Alert
                         type="warning"
                         showIcon
-                        message="บัญชีนี้ไม่มีสิทธิ์ใช้งานระบบส่วนนี้"
+                        title="บัญชีนี้ไม่มีสิทธิ์ใช้งานระบบส่วนนี้"
                     />
                 </div>
             )
