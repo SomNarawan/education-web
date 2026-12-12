@@ -1,9 +1,27 @@
 import { describe, expect, it } from 'vitest'
 import {
+    buildFileName,
     canDownloadImportResult,
     getDownloadFileName,
     validateXlsxImportFile,
 } from './importUtils'
+
+describe('buildFileName', () => {
+    it('joins the parts with " - " and adds the extension', () => {
+        expect(
+            buildFileName(
+                ['Import Student Template', 'วิศวกรรมคอมพิวเตอร์', 'แผน ก'],
+                'xlsx',
+            ),
+        ).toBe('Import Student Template - วิศวกรรมคอมพิวเตอร์ - แผน ก.xlsx')
+    })
+
+    it('replaces characters a file name cannot hold and tidies spaces', () => {
+        expect(buildFileName(['a/b:c', '  d   e  ', ''], 'xlsx')).toBe(
+            'a-b-c - d e.xlsx',
+        )
+    })
+})
 
 describe('validateXlsxImportFile', () => {
     it('asks for a file when none is chosen', () => {

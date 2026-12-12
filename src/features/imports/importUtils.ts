@@ -34,6 +34,24 @@ function sanitizeFileName(fileName: string): string {
     return fileName.split(/[\\/]/).pop()?.trim() || ''
 }
 
+/**
+ * Joins the parts into a file name that every OS accepts: characters that
+ * Windows forbids become "-", runs of spaces collapse to one.
+ */
+export function buildFileName(parts: string[], extension: string): string {
+    const name = parts
+        .map((part) =>
+            part
+                .replace(/[\\/:*?"<>|]/g, '-')
+                .replace(/\s+/g, ' ')
+                .trim(),
+        )
+        .filter(Boolean)
+        .join(' - ')
+
+    return `${name}.${extension}`
+}
+
 export function validateXlsxImportFile(
     file: FileMetadata | null | undefined,
     missingFileMessage: string,

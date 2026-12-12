@@ -23,6 +23,7 @@ import { useCallback, useRef, useState } from 'react'
 import { useAsyncData } from '../../../hooks/useAsyncData'
 import ListOfValueSelect from '../../../components/custom/ListOfValueSelect'
 import {
+    buildFileName,
     downloadBlob,
     validateXlsxImportFile,
 } from '../../imports/importUtils'
@@ -124,21 +125,40 @@ export default function StudentImportPicker({
     }
 
     const handleDownloadTemplate = async () => {
-        let curriculumId: number
+        let values: Pick<StudentImportFormValues, 'curriculumId' | 'studyPlanId'>
 
         try {
-            const values = await selectionForm.validateFields([
+            values = await selectionForm.validateFields([
                 'curriculumId',
+                'studyPlanId',
             ])
-            curriculumId = values.curriculumId
         } catch {
             return
         }
 
+        const curriculum = curriculums.find(
+            (item) => item.id === values.curriculumId,
+        )
+        const studyPlan = studyPlans.find(
+            (item) => item.id === values.studyPlanId,
+        )
+
+        if (!curriculum || !studyPlan) return
+
         try {
             setTemplateDownloading(true)
-            const result = await downloadStudentImportTemplate(curriculumId)
-            downloadBlob(result.blob, result.fileName)
+            const blob = await downloadStudentImportTemplate(curriculum.id)
+            downloadBlob(
+                blob,
+                buildFileName(
+                    [
+                        'Import Student Template',
+                        curriculum.name_th,
+                        studyPlan.name_th,
+                    ],
+                    'xlsx',
+                ),
+            )
             toast.success('ดาวน์โหลดไฟล์ Template สำเร็จ')
         } catch (error) {
             logError('Unable to download student import template', error)
