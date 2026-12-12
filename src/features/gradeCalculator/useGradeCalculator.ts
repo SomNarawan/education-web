@@ -108,6 +108,8 @@ export function useGradeCalculator() {
     const [loadingLatestCalculation, setLoadingLatestCalculation] = useState(false)
     const [calculationSaved, setCalculationSaved] = useState(false)
     const [resultOpen, setResultOpen] = useState(false)
+    // Bumped by the refresh button: both loads below run again.
+    const [reloadKey, setReloadKey] = useState(0)
     const [gradeForm] = Form.useForm<GradeCalculationFormValues>()
     const selectedStudent = studentOptions.find(({ id }) => id === selectedStudentId)
     const selectedStudentCode = selectedStudent?.studentCode ?? ''
@@ -148,7 +150,7 @@ export function useGradeCalculator() {
         return () => {
             cancelled = true
         }
-    }, [isStudent, studentCode, studentId])
+    }, [isStudent, studentCode, studentId, reloadKey])
 
     useEffect(() => {
         if (!selectedStudentId || !selectedStudentCode) return
@@ -183,7 +185,7 @@ export function useGradeCalculator() {
         return () => {
             cancelled = true
         }
-    }, [gradeForm, selectedStudentCode, selectedStudentId])
+    }, [gradeForm, selectedStudentCode, selectedStudentId, reloadKey])
 
     const predictionCourses = data?.courses ?? []
     const selectedCourses = useMemo(
@@ -334,6 +336,8 @@ export function useGradeCalculator() {
         }
     }
 
+    const reload = () => setReloadKey((key) => key + 1)
+
     return {
         isStudent,
         studentOptions,
@@ -349,6 +353,7 @@ export function useGradeCalculator() {
         currentGpax,
         hasMissingSections: (data?.missingSections.length ?? 0) > 0,
         loadingStudents,
+        reload,
         // A cancelled load cannot reset loadingOverview once no student is selected.
         loadingOverview:
             loadingOverview && Boolean(selectedStudentId && selectedStudentCode),

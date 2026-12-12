@@ -1,6 +1,7 @@
 import { HistoryOutlined } from '@ant-design/icons'
-import { Alert, Button, Card, Select, Typography } from 'antd'
+import { Alert, Button, Card, Select, Space, Typography } from 'antd'
 import { useState } from 'react'
+import RefreshButton from '../../components/custom/RefreshButton'
 import GradeCalculationHistoryModal from '../gradeCalculationHistory/GradeCalculationHistoryModal'
 import { useGradeCalculationHistory } from '../gradeCalculationHistory/useGradeCalculationHistory'
 import AcademicOverviewCard from './AcademicOverviewCard'
@@ -27,6 +28,7 @@ export default function GradeCalculatorPage() {
         currentGpax,
         hasMissingSections,
         loadingStudents,
+        reload,
         loadingOverview,
         loadingLatestCalculation,
         savingCalculation,
@@ -65,14 +67,20 @@ export default function GradeCalculatorPage() {
                         ในภาคการศึกษาถัดไป
                     </p>
                 </div>
-                <Button
-                    icon={<HistoryOutlined />}
-                    disabled={!selectedStudentId}
-                    loading={history.loading && !historyOpen}
-                    onClick={() => void openHistory()}
-                >
-                    ดูประวัติ
-                </Button>
+                <Space>
+                    <RefreshButton
+                        loading={loadingStudents || loadingOverview}
+                        onClick={reload}
+                    />
+                    <Button
+                        icon={<HistoryOutlined />}
+                        disabled={!selectedStudentId}
+                        loading={history.loading && !historyOpen}
+                        onClick={() => void openHistory()}
+                    >
+                        ดูประวัติ
+                    </Button>
+                </Space>
             </div>
 
             <Card
