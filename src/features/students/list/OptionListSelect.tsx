@@ -3,7 +3,7 @@ import ListOfValueSelect from '../../../components/custom/ListOfValueSelect'
 import type { ListOfValue } from '../../../types/ListOfValue'
 import { toListOfValueOptions } from '../../../utils/listOfValue'
 
-export interface OptionListState<T extends string | number> {
+interface OptionListState<T extends string | number> {
     options: ListOfValue<T>[]
     loading: boolean
     error: string | null

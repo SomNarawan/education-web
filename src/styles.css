@@ -331,24 +331,9 @@ button.academic-calendar-day:focus-visible,
     visibility: hidden;
 }
 
-.academic-calendar-day-registration {
-    background: var(--calendar-registration);
-    color: #745900;
-}
-
-.academic-calendar-day-study {
-    background: var(--calendar-study);
-    color: #145f96;
-}
-
 .academic-calendar-day-academic {
     background: var(--calendar-academic);
     color: #145f96;
-}
-
-.academic-calendar-day-exam {
-    background: var(--calendar-exam);
-    color: #9b2941;
 }
 
 .academic-calendar-day-holiday {
@@ -435,16 +420,6 @@ button.academic-calendar-day:focus-visible,
 
 .academic-calendar-date-modal .academic-schedule-list {
     max-height: 55vh;
-}
-
-.academic-calendar-mock-note {
-    display: block;
-    margin-top: 12px;
-    padding: 12px;
-    border-radius: 8px;
-    background: #f8fafc;
-    font-size: 12px;
-    line-height: 1.55;
 }
 
 @media (max-width: 1280px) {
@@ -785,12 +760,6 @@ button.academic-calendar-day:focus-visible,
     line-height: 1.5;
 }
 
-.form-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 0 16px;
-}
-
 @media (max-width: 768px) {
     .content {
         padding: 16px;
@@ -800,10 +769,6 @@ button.academic-calendar-day:focus-visible,
         flex-direction: column;
         align-items: flex-start;
         gap: 12px;
-    }
-
-    .form-grid {
-        grid-template-columns: 1fr;
     }
 
     .university-logo {
@@ -1127,14 +1092,9 @@ button.academic-calendar-day:focus-visible,
     gap: 18px;
 }
 
-.grade-legend-danger,
 .course-group-remaining-heading,
 .course-group-remaining-value {
     color: var(--app-color-error);
-}
-
-.grade-legend-warning {
-    color: var(--app-color-warning);
 }
 
 .student-import-page {
@@ -1244,10 +1204,6 @@ button.academic-calendar-day:focus-visible,
     line-height: 1.45;
 }
 
-.student-import-history-error {
-    margin-bottom: 20px;
-}
-
 .student-import-reason-button.ant-btn {
     display: inline-flex;
     width: 32px;
@@ -1298,7 +1254,6 @@ button.academic-calendar-day:focus-visible,
     color: #722ed1;
 }
 
-.grade-legend-success,
 .course-group-completed-heading,
 .course-group-completed-value {
     color: var(--app-color-success);
@@ -1342,36 +1297,6 @@ button.academic-calendar-day:focus-visible,
     .course-group-credit-chart-card {
         padding-inline: 8px;
     }
-}
-
-
-.chart-data-point {
-    cursor: pointer;
-    outline: none;
-}
-
-.chart-data-point:focus-visible rect:first-child {
-    stroke: var(--app-color-info);
-    stroke-width: 2;
-}
-
-.chart-hover-target {
-    pointer-events: all;
-}
-
-.chart-svg-tooltip {
-    pointer-events: none;
-}
-
-.chart-svg-tooltip-title {
-    fill: #111827;
-    font-size: 11px;
-    font-weight: 700;
-}
-
-.chart-svg-tooltip-text {
-    fill: #4b5563;
-    font-size: 11px;
 }
 .page-loading {
     display: flex;
@@ -1892,10 +1817,6 @@ button.academic-calendar-day:focus-visible,
 .grade-course-group-performance {
     display: grid;
     gap: 2px;
-}
-
-.grade-history-detail-table {
-    margin-top: 20px;
 }
 
 .grade-calculation-history-summary {

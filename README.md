@@ -18,7 +18,7 @@ Frontend ของระบบสารสนเทศนิสิต ใช้�
 - Leaflet และ React Leaflet
 - npm และ `package-lock.json`
 
-โปรเจกต์ติดตั้ง TanStack Query, React Hook Form และ Zod ไว้แล้ว แต่โค้ดปัจจุบันยังใช้ React hooks และ Ant Design Form เป็นหลัก จึงไม่ควรเพิ่ม data/form pattern ใหม่โดยไม่มีเหตุผลจากงานที่ทำ
+การโหลดข้อมูลใช้ hook `useAsyncData` และฟอร์มใช้ Ant Design Form ทั้งแอป ไม่ควรเพิ่มไลบรารี data/form อื่น (เช่น React Query, React Hook Form, Zod) เฉพาะบางหน้า
 
 ## ความสามารถของระบบ
 

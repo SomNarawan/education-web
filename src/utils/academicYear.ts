@@ -1,6 +1,6 @@
 const BUDDHIST_ERA_OFFSET = 543
 
-export interface AcademicYearOption {
+interface AcademicYearOption {
     value: number
     label: string
 }

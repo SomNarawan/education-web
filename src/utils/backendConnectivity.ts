@@ -2,7 +2,7 @@ import axios from 'axios'
 import api from '../config/axios'
 
 import { logError, logDebug } from './logger'
-export type BackendConnectivityResult =
+type BackendConnectivityResult =
     | { ok: true; status: number }
     | { ok: false; message: string }
 
