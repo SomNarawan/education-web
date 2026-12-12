@@ -1,7 +1,8 @@
+import { useCallback } from 'react'
 import { toastApiError } from '../../config/toast'
 import { useAsyncData } from '../../hooks/useAsyncData'
 import { getAdvisorSummary } from '../../services/advisorSummaryService'
-import type { AdvisorSummary } from '../../types/AdvisorSummary'
+import type { AdvisorSummary, DepartmentDashboardScope } from '../../types/AdvisorSummary'
 import { logError } from '../../utils/logger'
 
 function handleLoadError(error: unknown) {
@@ -9,14 +10,17 @@ function handleLoadError(error: unknown) {
     toastApiError(error, 'โหลดข้อมูลภาพรวมนิสิตในที่ปรึกษาไม่สำเร็จ')
 }
 
-export function useAdvisorSummary() {
-    const { data, loading, reload } = useAsyncData<AdvisorSummary | null>(
-        getAdvisorSummary,
-        { initialData: null, onError: handleLoadError },
+export function useAdvisorSummary(scope?: DepartmentDashboardScope) {
+    const fetcher = useCallback(() => getAdvisorSummary(scope), [scope])
+    const { data, error, loading, reload } = useAsyncData<AdvisorSummary | null>(
+        fetcher,
+        { initialData: null, onError: handleLoadError, keepPreviousData: !!scope },
     )
 
     return {
-        summary: data,
+        summary: scope && (loading || error) ? null : data,
+        advisors: data?.advisors ?? [],
+        error,
         loading,
         load: reload,
     }

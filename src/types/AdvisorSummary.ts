@@ -7,27 +7,22 @@ type GpaxRangeKey =
 
 export type GpaxRanges = Record<GpaxRangeKey, number>
 
-export interface AdvisorWarehouseBacklog {
-    enrolled: number
-    plan_coverage: number
-    academic_year: number | null
-    students_by_plan_status: { on_plan: number; off_plan: number; unknown: number }
-    courses: {
-        subject_code: string
-        subject_name: string | null
-        cohort_year: number
-        f: number
-        w: number
-        n: number
-        unknown: number
-        people: number
-    }[]
+export interface DepartmentDashboardScope {
+    teacherId?: string
+}
+
+export interface DepartmentAdvisorSummary {
+    teacher_id: string | null
+    teacher_full_name: string | null
+    studying: number
+    plan: PlanStatusCounts
 }
 
 export interface AdvisorHistoryStudent {
     id: number
     student_code: string
     full_name_th: string
+    advisor_name?: string | null
     study_year: number | null
     current_gpax: number | null
     term_study_year?: number | null
@@ -50,6 +45,8 @@ interface AdvisorLatestGradeTerm {
     semester_order: number
     term_label: string
 }
+
+export type AdvisorWarehouseSyncStatus = 'not_configured' | 'up_to_date' | 'queued' | 'running' | 'completed' | 'failed'
 
 export type AdvisorSource = 'cmis' | 'warehouse'
 export type AdvisorSourceStatus = 'checking' | 'ready' | 'not_configured' | 'unavailable' | 'awaiting_sync' | 'check_failed'
@@ -137,7 +134,7 @@ export interface AdvisorSummaryEntryYear {
     gpax: GpaxRanges
     graduated_gpax: GpaxRanges
     plan: PlanStatusCounts
-    students: AdvisorHistoryStudent[]
+    students: (AdvisorHistoryStudent & { teacher_id?: string | null })[]
 }
 
 interface AdvisorSummaryStudyYear {
@@ -164,9 +161,19 @@ export interface AdvisorHistory {
     gpa_by_study_year: { study_year: number; cohorts: AdvisorAnnualCohort[] }[]
     academic_terms: AdvisorAcademicTerm[]
     history_coverage: { with_grades: number; without_grades: number }
+    advisor_trends?: DepartmentAdvisorTrendTerm[]
+}
+
+export interface DepartmentAdvisorTrendTerm {
+    academic_year: number
+    semester_order: number
+    semester_name: string
+    advisors: (PlanStatusCounts & { teacher_id: string })[]
 }
 
 export interface AdvisorSummary {
+    advisors?: { teacher_id: string; teacher_full_name: string | null }[]
+    advisor_breakdown?: DepartmentAdvisorSummary[]
     teacher_id: string | null
     teacher_full_name: string | null
     totals: AdvisorSummaryTotals

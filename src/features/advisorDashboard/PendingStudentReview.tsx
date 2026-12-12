@@ -1,3 +1,4 @@
+import { useAdvisorStudentLink } from './useAdvisorStudentLink'
 import { useRef, useState } from 'react'
 import { ArrowLeftOutlined, ArrowRightOutlined, SearchOutlined } from '@ant-design/icons'
 import { Button, Empty, Input, Select } from 'antd'
@@ -96,6 +97,7 @@ interface PendingReviewProps {
 }
 
 export default function PendingStudentReview({ students, termLabel }: PendingReviewProps) {
+    const studentLink = useAdvisorStudentLink()
     const [search, setSearch] = useState('')
     const [sort, setSort] = useState<SortField>('pending_credits')
     const [reverseOrder, setReverseOrder] = useState(false)
@@ -105,6 +107,7 @@ export default function PendingStudentReview({ students, termLabel }: PendingRev
     const backButton = useRef<HTMLButtonElement>(null)
     const query = search.trim().toLocaleLowerCase('th-TH')
     const historical = Boolean(termLabel)
+    const advisorLabel = historical ? 'อาจารย์ที่ปรึกษาปัจจุบัน' : 'อาจารย์ที่ปรึกษา'
     const rows = students.filter((student) => `${student.student_code} ${student.full_name_th}`.toLocaleLowerCase('th-TH').includes(query))
         .sort((a, b) => {
             const first = sort === 'gpax' ? gpaxOf(a, historical) : a[sort]
@@ -155,6 +158,7 @@ export default function PendingStudentReview({ students, termLabel }: PendingRev
                         ref={selected?.id === student.id ? activeButton : undefined} onClick={() => showStudent(student)}>
                         <strong>{student.full_name_th || student.student_code}</strong>
                         <span>{student.student_code} · {year == null ? 'ไม่ระบุชั้นปี' : `ชั้นปีที่ ${year}`}</span>
+                        {student.advisor_name !== undefined && <span>{advisorLabel} · {student.advisor_name ?? 'ยังไม่ได้กำหนด'}</span>}
                         <span>{pendingSummary(student, historical)}{studentAmounts && ` · ${studentAmounts}`}</span>
                     </button></li>
                 })}</ul>
@@ -164,6 +168,7 @@ export default function PendingStudentReview({ students, termLabel }: PendingRev
                 <Button className="advisor-review-back" ref={backButton} icon={<ArrowLeftOutlined />} onClick={backToList}>กลับไปรายชื่อ</Button>
                 <header><h3>{selected.full_name_th || selected.student_code}</h3>
                     <div className="advisor-course-meta">{selected.student_code} · {historical ? 'GPAX ณ สิ้นภาค' : 'GPAX'} {gpaxOf(selected, historical)?.toFixed(2) ?? 'รอข้อมูล'}</div>
+                    {selected.advisor_name !== undefined && <div className="advisor-course-meta">{advisorLabel} · {selected.advisor_name ?? 'ยังไม่ได้กำหนด'}</div>}
                     <div className="advisor-course-meta">{heading}{historical && selectedAmounts && ` · ค้าง ${selectedAmounts}`}</div>
                     <h4>{pendingSummary(selected, historical)}</h4>
                 </header>
@@ -171,7 +176,7 @@ export default function PendingStudentReview({ students, termLabel }: PendingRev
                     : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={selected.pending_courses == null || selected.pending_count !== 0
                         ? 'ยังไม่มีรายละเอียดรายวิชาค้าง' : 'ไม่มีรายการค้างในภาคที่ประเมิน'} />}
                 {!!selected.unassessed_courses?.length && <p>ยังประเมินไม่ได้ · {selected.unassessed_courses.map(course => course.course_name || course.course_code || 'ไม่ระบุชื่อวิชา').join(', ')}</p>}
-                <Link to={`/students/advisor/detail/${selected.id}`} state={{ from: '/advisor-dashboard' }}>ดูข้อมูลนิสิต <ArrowRightOutlined /></Link>
+                <Link {...studentLink(selected.id)}>ดูข้อมูลนิสิต <ArrowRightOutlined /></Link>
             </section>}
         </div>
     </>

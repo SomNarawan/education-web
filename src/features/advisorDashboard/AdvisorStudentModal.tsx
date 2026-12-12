@@ -1,3 +1,4 @@
+import { useAdvisorStudentLink } from './useAdvisorStudentLink'
 import { useState } from 'react'
 import { ArrowRightOutlined, SearchOutlined } from '@ant-design/icons'
 import { Input, Modal, Select, Skeleton, Table, Tag } from 'antd'
@@ -40,6 +41,7 @@ export default function AdvisorStudentModal({ title, students, loading = false, 
 }
 
 function StudentRoster({ students, gradeContext = 'current', showLatestTerm = false, loading }: Pick<AdvisorStudentModalProps, 'students' | 'gradeContext' | 'showLatestTerm' | 'loading'>) {
+    const studentLink = useAdvisorStudentLink()
     const [filter, setFilter] = useState('all')
     const [search, setSearch] = useState('')
     const [page, setPage] = useState(1)
@@ -51,7 +53,7 @@ function StudentRoster({ students, gradeContext = 'current', showLatestTerm = fa
     const yearField = isTerm ? 'term_study_year' : 'study_year'
     const gradeField = isTerm ? 'gpax' : 'current_gpax'
     const columns: ColumnsType<AdvisorHistoryStudent> = [
-        { title: 'รหัสนิสิต', dataIndex: 'student_code', width: 145, render: (code: string, row) => <Link to={`/students/advisor/detail/${row.id}`} state={{ from: '/advisor-dashboard' }}>{code}</Link> },
+        { title: 'รหัสนิสิต', dataIndex: 'student_code', width: 145, render: (code: string, row) => <Link {...studentLink(row.id)}>{code}</Link> },
         { title: 'ชื่อ–นามสกุล', dataIndex: 'full_name_th', width: 230, render: (name: string) => <strong className="advisor-student-name">{name || '—'}</strong> },
         { title: isTerm ? 'ชั้นปีในภาคนั้น' : 'ชั้นปี', dataIndex: yearField, width: isTerm ? 125 : 85, align: 'center', render: (year: number | null | undefined) => year == null ? '—' : `ปี ${year}` },
         { title: isTerm ? 'GPAX ณ สิ้นภาค' : 'GPAX', dataIndex: gradeField, width: isTerm ? 140 : 90, align: 'right', render: grade, sorter: (a, b) => (a[gradeField] ?? -1) - (b[gradeField] ?? -1) },
@@ -69,7 +71,7 @@ function StudentRoster({ students, gradeContext = 'current', showLatestTerm = fa
         <Tag>{groupLabels[group(student)] ?? group(student)}</Tag>
         {!!student.unassessed_courses?.length && <div className="advisor-course-meta">ยังประเมินไม่ได้ · {student.unassessed_courses.map(course => course.course_name || course.course_code || 'ไม่ระบุชื่อวิชา').join(', ')}</div>}
     </> })
-    columns.push({ title: '', key: 'detail', width: 160, render: (_, row) => <Link to={`/students/advisor/detail/${row.id}`} state={{ from: '/advisor-dashboard' }}>ดูรายละเอียด <ArrowRightOutlined /></Link> })
+    columns.push({ title: '', key: 'detail', width: 160, render: (_, row) => <Link {...studentLink(row.id)}>ดูรายละเอียด <ArrowRightOutlined /></Link> })
 
     return <>
         <div className="advisor-student-toolbar">

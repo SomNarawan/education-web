@@ -1,4 +1,4 @@
-import type { AppRole, ProfileRole } from '../types/Auth'
+import type { AppRole, AuthUser, ProfileRole } from '../types/Auth'
 
 export type AppMode = 'staff' | 'student'
 
@@ -13,6 +13,10 @@ export const appAllowedRoles: AppRole[] =
 
 export function isRoleAllowedInApp(role: ProfileRole): role is AppRole {
     return appAllowedRoles.some(allowedRole => allowedRole === role)
+}
+
+export function canViewDepartmentDashboard(user: AuthUser | null | undefined): boolean {
+    return (user?.departmentId ?? 0) > 0 && user?.roles.includes('department_head') === true
 }
 
 export function getDefaultRouteForRole(role: AppRole): string {

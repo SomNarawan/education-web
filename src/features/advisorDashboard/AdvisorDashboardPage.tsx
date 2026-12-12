@@ -1,21 +1,23 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowRightOutlined, CheckCircleOutlined, ClockCircleOutlined, ExpandOutlined, InfoCircleOutlined, RightOutlined, TeamOutlined } from '@ant-design/icons'
-import { Alert, Button, message, Card, Col, Empty, Modal, Progress, Row, Segmented, Select, Skeleton, Space, Table, Tag, Tooltip } from 'antd'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
+import { ArrowRightOutlined, CheckCircleOutlined, ClockCircleOutlined, ExpandOutlined, InfoCircleOutlined, RightOutlined, SearchOutlined, TeamOutlined } from '@ant-design/icons'
+import { Alert, Button, message, Card, Col, Empty, Input, Modal, Progress, Row, Segmented, Select, Skeleton, Space, Table, Tag, Tooltip } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import type { ColumnConfig } from '@ant-design/plots'
 import { chartColors } from '../../config/appColors'
-import type { AdvisorAcademicTerm, AdvisorHistoryStudent, AdvisorSummary, AdvisorSummaryBlock, AdvisorSummaryEntryYear, AdvisorSourceStatus, GpaxRanges, AdvisorHistory } from '../../types/AdvisorSummary'
+import { canViewDepartmentDashboard } from '../../config/appMode'
+import type { AdvisorAcademicTerm, AdvisorHistoryStudent, AdvisorSummary, AdvisorSummaryBlock, AdvisorSummaryEntryYear, AdvisorSourceStatus, DepartmentAdvisorSummary, DepartmentDashboardScope, GpaxRanges, AdvisorHistory } from '../../types/AdvisorSummary'
 import { useAdvisorHistory } from './useAdvisorHistory'
 import RefreshButton from '../../components/custom/RefreshButton'
 import { useAdvisorSummary } from './useAdvisorSummary'
 import { AdvisorSourceStatuses } from './AdvisorSourceStatuses'
 import { useAdvisorSourceStatuses } from './useAdvisorSourceStatuses'
+import { useAdvisorWarehouseSync } from './useAdvisorWarehouseSync'
 import { getAdvisorGpaxStudents, getAdvisorTermStudents } from '../../services/advisorSummaryService'
 import AdvisorStudentModal from './AdvisorStudentModal'
 import CourseBacklog from './CourseBacklog'
-import DepartmentAdvisorReport from './DepartmentAdvisorReport'
+import DepartmentAdvisorTrends from './DepartmentAdvisorTrends'
 import { useAuth } from '../../hooks/useAuth'
 import './advisorDashboard.css'
 
@@ -218,7 +220,7 @@ function AnnualReport({ history }: { history: AdvisorHistory }) {
     </SectionCard>
 }
 
-function TermReport({ history }: { history: AdvisorHistory }) {
+function TermReport({ history, scope }: { history: AdvisorHistory; scope?: DepartmentDashboardScope }) {
     const [termView, setTermView] = useState<TermView | null>(null)
     const requestSequence = useRef(0)
     const [selectedYear, setSelectedYear] = useState<number | 'all'>()
@@ -239,7 +241,7 @@ function TermReport({ history }: { history: AdvisorHistory }) {
         const request = ++requestSequence.current
         setTermView({ term, only, students: null })
         try {
-            const students = await getAdvisorTermStudents(term.academic_year, term.semester_order)
+            const students = await getAdvisorTermStudents(term.academic_year, term.semester_order, scope)
             if (request === requestSequence.current) setTermView({ term, only, students })
         } catch {
             if (request === requestSequence.current) {
@@ -296,12 +298,12 @@ function TermReport({ history }: { history: AdvisorHistory }) {
     </SectionCard>
 }
 
-function HistoryReport({ state }: { state: ReturnType<typeof useAdvisorHistory> }) {
+function HistoryReport({ state, scope }: { state: ReturnType<typeof useAdvisorHistory>; scope?: DepartmentDashboardScope }) {
     const { history, loading, loadError, load } = state
     if (loadError) return <Alert type="error" showIcon title={loadError} action={<Button size="small" onClick={() => void load()}>ลองใหม่</Button>} />
     if (!history) return <Skeleton active={loading} paragraph={{ rows: 6 }} />
     return <>
-        <TermReport history={history} />
+        <TermReport history={history} scope={scope} />
         <AnnualReport history={history} />
         <p className="advisor-footnote">มีประวัติเกรด {number(history.history_coverage.with_grades)} คน · ยังไม่มีประวัติเกรด {number(history.history_coverage.without_grades)} คน</p>
     </>
@@ -353,7 +355,71 @@ function CohortSection({ summary }: { summary: AdvisorSummary }) {
     </div>
 }
 
-function SummaryContent({ summary, historyState, cmisStatus }: { summary: AdvisorSummary; historyState: ReturnType<typeof useAdvisorHistory>; cmisStatus: AdvisorSourceStatus }) {
+function DepartmentAdvisorBreakdown({ rows, cohorts, offPlanStudents }: {
+    rows: DepartmentAdvisorSummary[]
+    cohorts: AdvisorSummaryEntryYear[]
+    offPlanStudents: AdvisorHistoryStudent[]
+}) {
+    const [selected, setSelected] = useState<DepartmentAdvisorSummary | null>(null)
+    const [search, setSearch] = useState('')
+    const [page, setPage] = useState(1)
+    const offPlanIds = useMemo(() => new Set(offPlanStudents.map(student => student.id)), [offPlanStudents])
+    const advisorName = (row: DepartmentAdvisorSummary) => row.teacher_full_name || row.teacher_id || 'ยังไม่ได้กำหนดอาจารย์ที่ปรึกษา'
+    const query = search.trim().toLocaleLowerCase('th-TH')
+    const roster = selected === null ? [] : cohorts.flatMap(cohort => cohort.students.filter(student =>
+        student.teacher_id === selected.teacher_id && student.status === 'studying'
+        && (student.student_code.includes(query) || student.full_name_th.toLocaleLowerCase('th-TH').includes(query)),
+    ))
+    const openRoster = (row: DepartmentAdvisorSummary) => {
+        setSearch('')
+        setPage(1)
+        setSelected(row)
+    }
+
+    const columns: ColumnsType<DepartmentAdvisorSummary> = [
+        { title: 'อาจารย์ที่ปรึกษา', key: 'advisor', render: (_, row) =>
+            <Button type="link" className="advisor-off-plan-count" onClick={() => openRoster(row)}>{advisorName(row)}</Button> },
+        { title: 'กำลังศึกษา', dataIndex: 'studying', align: 'right', render: number },
+        { title: 'ตามแผน', dataIndex: ['plan', 'on_plan'], align: 'right', render: number },
+        { title: 'ยังไม่ตามแผน', dataIndex: ['plan', 'off_plan'], align: 'right', render: number,
+            sorter: (a, b) => a.plan.off_plan - b.plan.off_plan, defaultSortOrder: 'descend' },
+        { title: 'รอประเมิน', dataIndex: ['plan', 'unknown'], align: 'right', render: number },
+    ]
+    if (rows.some(row => row.plan.curriculum_unavailable)) {
+        columns.push({ title: unavailableSeries.label, key: 'unavailable', align: 'right', render: (_, row) => number(row.plan.curriculum_unavailable ?? 0) })
+    }
+
+    return <SectionCard title="นิสิตแยกตามอาจารย์ที่ปรึกษา" description="นับเฉพาะนิสิตที่กำลังศึกษา กดชื่ออาจารย์หรือชื่อกลุ่มเพื่อดูรายชื่อนิสิต">
+        <Table className="advisor-cohort-table" rowKey={row => row.teacher_id ?? ''}
+            size="small" dataSource={rows} columns={columns} scroll={{ x: 680 }}
+            pagination={{ pageSize: 8, hideOnSinglePage: true, showSizeChanger: false }}
+            locale={{ emptyText: 'ไม่พบนิสิตที่กำลังศึกษา' }} />
+        <Modal open={selected !== null} onCancel={() => setSelected(null)} footer={null}
+            title={selected?.teacher_id ? `นิสิตในที่ปรึกษาของ ${advisorName(selected)}` : 'นิสิตที่ยังไม่ได้กำหนดอาจารย์ที่ปรึกษา'}
+            width={545} destroyOnHidden>
+            <Input aria-label="ค้นหารายชื่อนิสิต" placeholder="ค้นหาชื่อหรือรหัสนิสิต" prefix={<SearchOutlined />}
+                value={search} allowClear style={{ marginBottom: 12 }} onChange={event => { setSearch(event.target.value); setPage(1) }} />
+            <Table className="department-advisor-roster" rowKey="id" size="small" dataSource={roster}
+                rowClassName={student => offPlanIds.has(student.id) ? 'advisor-roster-off-plan' : ''}
+                onRow={student => ({ 'aria-description': offPlanIds.has(student.id) ? 'ยังไม่ตามแผน' : undefined })}
+                columns={[
+                    { title: 'รหัสนิสิต', dataIndex: 'student_code', width: 140 },
+                    { title: 'ชื่อ–นามสกุล', dataIndex: 'full_name_th' },
+                ]}
+                pagination={{ current: page, onChange: setPage, pageSize: 10, hideOnSinglePage: true, showSizeChanger: false }}
+                locale={{ emptyText: query ? 'ไม่พบนิสิตที่ตรงกับคำค้นหา' : 'ไม่มีนิสิตในกลุ่มนี้' }} />
+            {roster.some(student => offPlanIds.has(student.id)) && <p className="advisor-footnote">แถวพื้นแดงอ่อนคือนิสิตที่ยังเรียนไม่ตามแผน</p>}
+        </Modal>
+    </SectionCard>
+}
+
+function SummaryContent({ summary, historyState, cmisStatus, scope, studentListPath }: {
+    summary: AdvisorSummary
+    historyState: ReturnType<typeof useAdvisorHistory>
+    cmisStatus: AdvisorSourceStatus
+    scope?: DepartmentDashboardScope
+    studentListPath: string
+}) {
     const [offPlanOpen, setOffPlanOpen] = useState(false)
     const [gpaxView, setGpaxView] = useState<{ title: string; students: AdvisorHistoryStudent[] | null } | null>(null)
     const gpaxRequest = useRef(0)
@@ -365,7 +431,7 @@ function SummaryContent({ summary, historyState, cmisStatus }: { summary: Adviso
         const request = ++gpaxRequest.current
         setGpaxView({ title, students: null })
         try {
-            const students = await getAdvisorGpaxStudents(range)
+            const students = await getAdvisorGpaxStudents(range, scope)
             if (request === gpaxRequest.current) setGpaxView({ title, students })
         } catch {
             if (request === gpaxRequest.current) {
@@ -378,9 +444,12 @@ function SummaryContent({ summary, historyState, cmisStatus }: { summary: Adviso
     const planAvailable = summary.blocks.plan_status.available
     const knownPlan = plan.on_plan + plan.off_plan
     const dataIssues = summary.data_quality.gpax_missing + summary.data_quality.gpax_zero
-    if (totals.all === 0) return <Card><Empty description="ไม่พบนิสิตในที่ปรึกษา" /><div className="advisor-empty-action"><Link to="/students/advisor">ดูรายชื่อนิสิตในที่ปรึกษา <ArrowRightOutlined /></Link></div></Card>
+    if (totals.all === 0) return <Card>
+        <Empty description={scope && !scope.teacherId ? 'ไม่พบนิสิตในภาควิชา' : 'ไม่พบนิสิตในที่ปรึกษา'} />
+        <div className="advisor-empty-action"><Link to={studentListPath}>ดูรายชื่อนิสิต <ArrowRightOutlined /></Link></div>
+    </Card>
     return <div className="advisor-content">
-        <SectionCard title="นิสิตในที่ปรึกษาปัจจุบัน" description="ประเมินตามภาคล่าสุดที่นำเข้าผลการเรียนของนิสิตแต่ละคน" extra={<Tooltip title={PLAN_RULE}><Button type="text" shape="circle" aria-label="เกณฑ์การประเมินแผนการเรียน" icon={<InfoCircleOutlined />} /></Tooltip>}>
+        <SectionCard title={scope && !scope.teacherId ? 'นิสิตในภาควิชาปัจจุบัน' : 'นิสิตในที่ปรึกษาปัจจุบัน'} description="ประเมินตามภาคล่าสุดที่นำเข้าผลการเรียนของนิสิตแต่ละคน" extra={<Tooltip title={PLAN_RULE}><Button type="text" shape="circle" aria-label="เกณฑ์การประเมินแผนการเรียน" icon={<InfoCircleOutlined />} /></Tooltip>}>
             <div className="advisor-current-total">กำลังศึกษา <strong>{number(totals.studying)}</strong> คน</div>
             {planAvailable ? <>
                 <div className="advisor-plan-bar" aria-hidden="true">
@@ -400,7 +469,14 @@ function SummaryContent({ summary, historyState, cmisStatus }: { summary: Adviso
             <div className="advisor-lifetime"><span>นิสิตทั้งหมด {number(totals.all)} คน</span><span>จบการศึกษา {number(totals.graduated)} คน</span>
                 <span>พ้นสภาพ {number(totals.retired)} คน</span><span>สถานะอื่น {number(totals.other)} คน</span></div>
         </SectionCard>
-        <SectionCard title="นิสิตตกค้างรายวิชา" description="วิชาที่นิสิตในที่ปรึกษายังเรียนไม่ผ่าน แยกตามปีที่เข้าศึกษา">
+        {summary.advisor_breakdown && <DepartmentAdvisorBreakdown rows={summary.advisor_breakdown}
+            cohorts={summary.by_entry_year} offPlanStudents={summary.off_plan_students} />}
+        {scope && !scope.teacherId && <SectionCard title="แนวโน้มนิสิตในที่ปรึกษา"
+            description="สัดส่วนนิสิตที่ยังไม่ตามแผนจากนิสิตที่ประเมินได้ เทียบภาคเดียวกันย้อนหลัง 3 ปีการศึกษา">
+            <DepartmentAdvisorTrends advisors={summary.advisors ?? []} terms={historyState.history?.advisor_trends ?? []}
+                loading={historyState.loading} error={historyState.loadError} onRetry={historyState.load} />
+        </SectionCard>}
+        <SectionCard title="นิสิตตกค้างรายวิชา" description="วิชาที่นิสิตยังเรียนไม่ผ่าน แยกตามปีที่เข้าศึกษา">
             {summary.blocks.plan_status.reason === 'curriculum_unavailable' && <p className="advisor-footnote">แสดงเฉพาะรายการค้างที่ยืนยันได้ ข้อมูลหลักสูตรบางส่วนยังโหลดไม่ได้</p>}
             {summary.blocks.plan_status.reason === 'imported_plan_result' && <p className="advisor-footnote">บางรายการใช้ผลนำเข้าเกรดล่าสุด จะแสดงจำนวนหน่วยกิตหรือชั่วโมงเฉพาะเมื่อยืนยันหน่วยได้</p>}
             <CourseBacklog summary={summary} history={historyState.history} cmisStatus={cmisStatus} />
@@ -408,7 +484,7 @@ function SummaryContent({ summary, historyState, cmisStatus }: { summary: Adviso
         {dataIssues > 0 && <div className="advisor-attention"><span className="advisor-attention-icon"><InfoCircleOutlined /></span>
             <div><strong>{dataIssues > 0 ? 'ตรวจสอบความครบถ้วนของผลการเรียนก่อนใช้ตัวเลขติดตามนิสิต' : 'ข้อมูลสำหรับติดตามนิสิตในที่ปรึกษา'}</strong>
                 <p>{dataIssues > 0 ? `นิสิตที่กำลังศึกษาหรือจบการศึกษามี GPAX 0.00 จำนวน ${number(summary.data_quality.gpax_zero)} คน และไม่มีค่า GPAX ${number(summary.data_quality.gpax_missing)} คน ค่า 0.00 อาจเกิดจากยังไม่ได้นำเข้าเกรด จึงยังสรุปไม่ได้ว่าเป็นผลการเรียนต่ำจริง` : 'ใช้ช่วง GPAX ร่วมกับความก้าวหน้าตามแผนการเรียน เพื่อประกอบการให้คำปรึกษา'}</p>
-            </div><Link to="/students/advisor">ดูรายชื่อ <ArrowRightOutlined /></Link>
+            </div><Link to={studentListPath}>ดูรายชื่อ <ArrowRightOutlined /></Link>
         </div>}
         <Row gutter={[20, 20]}>
             <Col xs={24} xl={14}><SectionCard expandable title="ผลการเรียนของนิสิตปัจจุบัน" description={`ช่วง GPAX ของนิสิตที่กำลังศึกษา ${number(totals.studying)} คน`} extra={<Tag color="blue">GPAX</Tag>}>
@@ -431,7 +507,7 @@ function SummaryContent({ summary, historyState, cmisStatus }: { summary: Adviso
             </SectionCard></Col>
         </Row>
         <CohortSection summary={summary} />
-        <HistoryReport state={historyState} />
+        <HistoryReport state={historyState} scope={scope} />
         <div className="advisor-bottom-note"><CheckCircleOutlined /> สรุปจากข้อมูลที่มีในระบบ • “ไม่มีข้อมูล” แสดงแยกจากจำนวนศูนย์ • การเรียนตามแผนใช้เกณฑ์รายวิชาที่ถึงกำหนด</div>
         <AdvisorStudentModal key={gpaxView?.title ?? 'gpax-closed'} title={gpaxView?.title ?? ''} students={gpaxView?.students ?? null}
             loading={gpaxView !== null && gpaxView.students === null} showLatestTerm onClose={closeGpax} />
@@ -439,17 +515,46 @@ function SummaryContent({ summary, historyState, cmisStatus }: { summary: Adviso
     </div>
 }
 
-export default function AdvisorDashboardPage() {
-    const { user } = useAuth()
-    const { summary, loading, load } = useAdvisorSummary()
-    const historyState = useAdvisorHistory()
+export default function AdvisorDashboardPage({ department = false }: { department?: boolean }) {
+    const [search, setSearch] = useSearchParams()
+    const teacherId = department ? search.get('teacher') || undefined : undefined
+    const scope = useMemo(() => department ? { teacherId } : undefined, [department, teacherId])
+    const { summary, advisors, error, loading, load } = useAdvisorSummary(scope)
+    const historyState = useAdvisorHistory(scope)
     const { statuses, refresh } = useAdvisorSourceStatuses()
+    const studentListPath = department ? '/students/department' : '/students/advisor'
+    const selectAdvisor = (id: string) => setSearch(id ? { teacher: id } : {})
+    const reloadReports = () => {
+        void load()
+        void historyState.load()
+        refresh()
+    }
+    const warehouseSync = useAdvisorWarehouseSync(reloadReports)
     return <div className="student-page advisor-dashboard">
-        <div className="advisor-hero"><div><span className="advisor-eyebrow"><TeamOutlined /> สำหรับอาจารย์ที่ปรึกษา</span><h1>ภาพรวมนิสิตในที่ปรึกษา</h1>
+        <div className="advisor-hero"><div><span className="advisor-eyebrow"><TeamOutlined /> {department ? 'สำหรับหัวหน้าภาควิชา' : 'สำหรับอาจารย์ที่ปรึกษา'}</span>
+            <h1>{department ? 'ภาพรวมภาควิชา' : 'ภาพรวมนิสิตในที่ปรึกษา'}</h1>
             {summary?.teacher_full_name && <div className="advisor-teacher"><span />{summary.teacher_full_name}</div>}</div>
-            <Space wrap>{user?.roles.includes('department_head') && user.departmentId ? <DepartmentAdvisorReport ready={statuses.warehouse === 'ready'} /> : null}<RefreshButton loading={loading} onClick={() => { void load(); void historyState.load(); refresh() }} /><Link className="advisor-primary-link" to="/students/advisor">รายชื่อนิสิต <ArrowRightOutlined /></Link></Space>
+            <Space wrap align="start">
+                {department && <Select aria-label="เลือกอาจารย์ที่ปรึกษา" value={teacherId ?? ''} onChange={selectAdvisor}
+                    style={{ width: 240, maxWidth: '100%' }} showSearch={{ optionFilterProp: 'label' }}
+                    options={[{ value: '', label: 'ทั้งภาควิชา' }, ...advisors.map(advisor => ({
+                        value: advisor.teacher_id, label: advisor.teacher_full_name || advisor.teacher_id,
+                    }))]} />}
+                <RefreshButton loading={loading} onClick={reloadReports} />
+                {(!department || !teacherId) && <Link className="advisor-primary-link" to={studentListPath}>รายชื่อนิสิต <ArrowRightOutlined /></Link>}
+            </Space>
         </div>
-        <AdvisorSourceStatuses statuses={statuses} />
-        {loading ? <div className="advisor-loading" aria-label="กำลังโหลดภาพรวมนิสิต"><Skeleton active paragraph={{ rows: 8 }} /></div> : summary ? <SummaryContent summary={summary} historyState={historyState} cmisStatus={statuses.cmis} /> : <Card><Empty description="ไม่มีข้อมูล" /></Card>}
+        {loading ? <div className="advisor-loading" aria-label="กำลังโหลดภาพรวมนิสิต"><Skeleton active paragraph={{ rows: 8 }} /></div>
+            : summary ? <SummaryContent key={teacherId ?? ''} summary={summary} historyState={historyState} cmisStatus={statuses.cmis}
+                scope={scope} studentListPath={studentListPath} />
+            : <Card><Empty description={error ? 'โหลดภาพรวมนิสิตไม่สำเร็จ' : 'ไม่มีข้อมูล'} /></Card>}
+        <AdvisorSourceStatuses statuses={statuses} sync={warehouseSync.status} syncing={warehouseSync.busy}
+            onSync={() => void warehouseSync.requestSync()} />
     </div>
+}
+
+export function DepartmentDashboardPage() {
+    const { user } = useAuth()
+    if (!canViewDepartmentDashboard(user)) return <Navigate to="/advisor-dashboard" replace />
+    return <AdvisorDashboardPage department />
 }

@@ -26,6 +26,9 @@ const AcademicCalendar = lazy(
 const AdvisorDashboard = lazy(
     () => import('./features/advisorDashboard/AdvisorDashboardPage'),
 )
+const DepartmentDashboard = lazy(
+    () => import('./features/advisorDashboard/AdvisorDashboardPage').then(({ DepartmentDashboardPage }) => ({ default: DepartmentDashboardPage })),
+)
 const StudentAcademicPeriodSync = lazy(
     () => import('./features/academicPeriod/AcademicPeriodChangePage'),
 )
@@ -213,6 +216,15 @@ export default function App() {
                             element={
                                 <ProtectedRoute allowedRoles={['teacher']}>
                                     <AdvisorDashboard />
+                                </ProtectedRoute>
+                            }
+                        />
+
+                        <Route
+                            path="department-dashboard"
+                            element={
+                                <ProtectedRoute allowedRoles={['teacher']}>
+                                    <DepartmentDashboard />
                                 </ProtectedRoute>
                             }
                         />

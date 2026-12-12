@@ -1,4 +1,4 @@
-.advisor-dashboard { --advisor-ink: #172b4d; --advisor-muted: #64748b; color: var(--advisor-ink); }
+.advisor-dashboard { --advisor-ink: #172b4d; --advisor-muted: #64748b; color: var(--advisor-ink); padding-block-end: 72px; }
 .advisor-hero { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 30px 32px; margin-bottom: 24px; border: 1px solid #dce8f7; border-radius: 18px; background: linear-gradient(115deg, #eaf2ff 0%, #f7faff 65%, #edf5fa 100%); }
 .advisor-eyebrow { display: inline-flex; align-items: center; gap: 8px; color: #426d9f; font-size: 13px; font-weight: 600; }
 .advisor-hero h1 { margin: 10px 0 8px; color: #173b67; font-size: clamp(24px, 2vw, 32px); line-height: 1.35; font-weight: 700; }
@@ -6,6 +6,14 @@
 .advisor-teacher > span { width: 7px; height: 7px; border-radius: 50%; background: #64b396; }
 .advisor-primary-link { display: inline-flex; align-items: center; justify-content: center; gap: 12px; padding: 8px 16px; border-radius: 8px; color: #fff; background: #1677ff; font-size: 14px; white-space: nowrap; transition: background .15s; }
 .advisor-primary-link:hover { background: #4096ff; color: #fff; }
+.advisor-data-actions { position: fixed; inset-inline-end: max(20px, env(safe-area-inset-right)); inset-block-end: max(20px, env(safe-area-inset-bottom)); z-index: 20; display: grid; justify-items: end; gap: 8px; max-width: calc(100vw - 40px); }
+.advisor-data-trigger { box-shadow: 0 3px 12px #173b6726; }
+.advisor-data-notices { display: grid; gap: 4px; max-width: 260px; padding: 6px 10px; border: 1px solid #ffe58f; border-radius: 8px; background: #fffbe6; }
+.advisor-data-notices .ant-typography { font-size: 12px; }
+.advisor-data-details { display: grid; gap: 10px; width: min(280px, calc(100vw - 64px)); }
+.advisor-data-details > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.advisor-data-details .ant-tag { margin-inline-end: 0; }
+.advisor-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .advisor-content { display: flex; flex-direction: column; gap: 20px; }
 .advisor-history-heading h2 { margin: 8px 0 4px; color: #243e5c; font-size: 20px; }
 .advisor-history-heading p { color: #64748b; font-size: 13px; margin: 0; line-height: 1.8; }
@@ -87,6 +95,9 @@
 .advisor-backlog-table { width: 100%; min-width: 0; }
 .advisor-backlog-table .ant-table-cell { vertical-align: middle; font-variant-numeric: tabular-nums; }
 .advisor-backlog-table .ant-table-tbody .ant-table-cell:first-child { overflow-wrap: anywhere; }
+.advisor-backlog-course { display: grid; overflow-wrap: anywhere; }
+.advisor-backlog-prerequisites + .advisor-backlog-prerequisites { margin-top: 8px; }
+.advisor-backlog-connector { display: block; margin-block: 4px; color: #64748b; }
 .advisor-cohort-table .advisor-cohort-roster { padding-inline: 4px; margin-inline-start: -4px; gap: 4px; min-height: 32px; }
 .advisor-cohort-roster .anticon { font-size: 10px; }
 .advisor-cohort-roster:hover > span:first-child { text-decoration: underline; text-underline-offset: 3px; }
@@ -116,6 +127,17 @@
 .advisor-student-name { color: #29425f; font-weight: 500; }
 .advisor-student-table .ant-table-thead > tr > th { background: #f5f8fc; color: #52677f; }
 .advisor-student-table .ant-table-cell { font-size: 13px; }
+.department-advisor-roster .ant-table-tbody > .advisor-roster-off-plan > .ant-table-cell { background: #fff1f0; }
+.department-advisor-roster .ant-table-tbody > .advisor-roster-off-plan > .ant-table-cell-row-hover { background: #ffe4e1; }
+.advisor-trend-years { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; }
+.advisor-trend-line { position: relative; height: 76px; }
+.advisor-trend-grid { position: absolute; inset: 12% 0; border-block: 1px solid #e9eff5; background: linear-gradient(#e9eff5, #e9eff5) center / 100% 1px no-repeat; }
+.advisor-trend-segment { position: absolute; inset: 0; background: #5289c1; pointer-events: none; }
+.advisor-trend-point { position: absolute; display: inline-flex; align-items: center; gap: 5px; transform: translate(-5px, -50%); padding: 3px 4px 3px 0; border: 0; border-radius: 4px; background: #fff; color: #315477; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.advisor-trend-point[data-has-value="true"]::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #5289c1; }
+.advisor-trend-point[data-has-value="false"] { transform: translate(-50%, -50%); padding-inline: 6px; color: #64748b; }
+.advisor-trend-point:hover, .advisor-trend-point:focus-visible { background: #eaf4ff; }
+.advisor-trend-point:focus-visible { outline: 2px solid #315477; outline-offset: 2px; }
 .advisor-report-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
 .advisor-report-summary > div { padding: 16px 20px; border: 1px solid #f1dddd; border-radius: 12px; background: #fffafa; }
 .advisor-report-summary span { display: block; font-size: 12px; color: #80616a; }

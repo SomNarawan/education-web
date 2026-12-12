@@ -21,7 +21,7 @@ import type { MenuProps } from 'antd'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import type { AppRole } from '../types/Auth'
-import { appMode } from '../config/appMode'
+import { appMode, canViewDepartmentDashboard } from '../config/appMode'
 
 interface SideMenuProps {
     collapsed: boolean
@@ -42,7 +42,7 @@ type AppMenuItem = {
 export default function SideMenu({ collapsed }: SideMenuProps) {
     const navigate = useNavigate()
     const location = useLocation()
-    const { currentRole } = useAuth()
+    const { currentRole, user } = useAuth()
     const activeRole: AppRole | null =
         appMode === 'student' ? 'student' : currentRole
     const [openKeys, setOpenKeys] = useState<string[]>([])
@@ -60,6 +60,15 @@ export default function SideMenu({ collapsed }: SideMenuProps) {
     const activeOpenKeys = activeParentKey
         ? Array.from(new Set([...openKeys, activeParentKey]))
         : openKeys
+
+    const departmentMenuItems: AppMenuItem[] = canViewDepartmentDashboard(user)
+        ? [{
+            key: '/department-dashboard',
+            icon: <BankOutlined />,
+            label: 'ภาพรวมภาควิชา',
+            allowedRoles: ['teacher'],
+        }]
+        : []
 
     const menuItems: AppMenuItem[] = [
         {
@@ -92,6 +101,7 @@ export default function SideMenu({ collapsed }: SideMenuProps) {
             label: 'ภาพรวมนิสิตในที่ปรึกษา',
             allowedRoles: ['teacher'],
         },
+        ...departmentMenuItems,
         {
             key: '/students/advisor',
             icon: <TeamOutlined />,

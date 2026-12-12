@@ -1,37 +1,31 @@
 import api from '../config/axios'
-import type { AdvisorHistory, AdvisorHistoryStudent, AdvisorPrerequisiteSubject, AdvisorSource, AdvisorSourceStatus, AdvisorSummary, AdvisorWarehouseBacklog, GpaxRanges } from '../types/AdvisorSummary'
+import type { AdvisorHistory, AdvisorHistoryStudent, AdvisorPrerequisiteSubject, AdvisorSource, AdvisorSourceStatus, AdvisorSummary, AdvisorWarehouseSyncStatus, DepartmentDashboardScope, GpaxRanges } from '../types/AdvisorSummary'
 import type { ApiResponse } from '../types/ApiResponse'
 
-// The API reads the advisor from the signed-in teacher's token.
-export async function getAdvisorSummary(): Promise<AdvisorSummary> {
-    const response = await api.get<ApiResponse<AdvisorSummary>>(
-        '/students/advisor-summary',
-    )
-
+async function getDashboardData<T>(path: string, scope?: DepartmentDashboardScope): Promise<T> {
+    const base = scope ? '/students/department-dashboard' : '/students/advisor-summary'
+    const response = await api.get<ApiResponse<T>>(base + path, {
+        params: scope?.teacherId ? { teacher_id: scope.teacherId } : undefined,
+    })
     return response.data.data
 }
 
-export async function getAdvisorHistory(): Promise<AdvisorHistory> {
-    const response = await api.get<ApiResponse<AdvisorHistory>>(
-        '/students/advisor-summary/history',
-    )
-
-    return response.data.data
+export function getAdvisorSummary(scope?: DepartmentDashboardScope): Promise<AdvisorSummary> {
+    return getDashboardData('', scope)
 }
 
-export async function getAdvisorGpaxStudents(range: keyof GpaxRanges): Promise<AdvisorHistoryStudent[]> {
-    const response = await api.get<ApiResponse<{ students: AdvisorHistoryStudent[] }>>(
-        `/students/advisor-summary/gpax/${range}`,
-    )
-    return response.data.data.students
+export function getAdvisorHistory(scope?: DepartmentDashboardScope): Promise<AdvisorHistory> {
+    return getDashboardData('/history', scope)
 }
 
-export async function getAdvisorTermStudents(academicYear: number, semester: number): Promise<AdvisorHistoryStudent[]> {
-    const response = await api.get<ApiResponse<{ students: AdvisorHistoryStudent[] }>>(
-        `/students/advisor-summary/history/${academicYear}/${semester}`,
-    )
+export async function getAdvisorGpaxStudents(range: keyof GpaxRanges, scope?: DepartmentDashboardScope): Promise<AdvisorHistoryStudent[]> {
+    const data = await getDashboardData<{ students: AdvisorHistoryStudent[] }>(`/gpax/${range}`, scope)
+    return data.students
+}
 
-    return response.data.data.students
+export async function getAdvisorTermStudents(academicYear: number, semester: number, scope?: DepartmentDashboardScope): Promise<AdvisorHistoryStudent[]> {
+    const data = await getDashboardData<{ students: AdvisorHistoryStudent[] }>(`/history/${academicYear}/${semester}`, scope)
+    return data.students
 }
 
 export async function getAdvisorPrerequisites(subjectIds: number[], signal: AbortSignal): Promise<AdvisorPrerequisiteSubject[]> {
@@ -43,18 +37,22 @@ export async function getAdvisorPrerequisites(subjectIds: number[], signal: Abor
     return response.data.data
 }
 
-export async function getDepartmentAdvisorReport(signal: AbortSignal): Promise<AdvisorWarehouseBacklog> {
-    const response = await api.get<ApiResponse<AdvisorWarehouseBacklog>>(
-        '/students/advisor-dashboard/v2/course-backlog',
-        { params: { scope: 'department' }, signal },
-    )
-    return response.data.data
-}
-
 export async function getAdvisorSourceStatus(source: AdvisorSource, signal: AbortSignal): Promise<AdvisorSourceStatus> {
     const response = await api.get<ApiResponse<{ status: AdvisorSourceStatus }>>(
         `/students/advisor-dashboard/source-status/${source}`,
         { signal },
     )
+    return response.data.data.status
+}
+
+const warehouseSyncPath = '/students/advisor-dashboard/warehouse-sync'
+
+export async function requestAdvisorWarehouseSync(signal: AbortSignal): Promise<AdvisorWarehouseSyncStatus> {
+    const response = await api.post<ApiResponse<{ status: AdvisorWarehouseSyncStatus }>>(warehouseSyncPath, null, { signal })
+    return response.data.data.status
+}
+
+export async function getAdvisorWarehouseSyncStatus(signal: AbortSignal): Promise<AdvisorWarehouseSyncStatus> {
+    const response = await api.get<ApiResponse<{ status: AdvisorWarehouseSyncStatus }>>(warehouseSyncPath, { signal })
     return response.data.data.status
 }

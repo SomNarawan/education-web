@@ -1,5 +1,6 @@
+import { useAdvisorStudentLink } from './useAdvisorStudentLink'
 import { useEffect, useMemo, useState } from 'react'
-import { Button, Empty, Modal, Table, Tooltip } from 'antd'
+import { Button, Empty, Modal, Table } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { Link } from 'react-router-dom'
 import type { AdvisorHistory, AdvisorHistoryStudent, AdvisorPrerequisiteSubject, AdvisorSourceStatus, AdvisorSummary } from '../../types/AdvisorSummary'
@@ -66,35 +67,39 @@ function breakdown(members: Member[]) {
     return labels.join(' + ')
 }
 
+function courseLabel(code: string, name?: string | null) {
+    return <div className="advisor-backlog-course"><strong>{code}</strong><span>{name?.trim() || 'ไม่ระบุชื่อวิชา'}</span></div>
+}
+
 function prerequisiteCell(course: Course, fetched: Map<number, AdvisorPrerequisiteSubject>, status: AdvisorSourceStatus, loading: boolean) {
     if (!course.code) return '-'
     if (status === 'checking') return 'กำลังตรวจสอบ…'
     if (status === 'not_configured') return 'ยังไม่ได้ตั้งค่า CMIS'
     if (status === 'unavailable') return 'เชื่อมต่อ CMIS ไม่ได้'
     if (status !== 'ready') return 'ตรวจสอบ CMIS ไม่สำเร็จ'
+    const unverified = 'ยังตรวจไม่ได้ว่าต้องเรียนวิชาไหนก่อน'
     const versions = [...course.subjects].map(([id, version]) => {
         const candidate = fetched.get(id)
         const match = candidate?.course_code === course.code && (version == null || candidate.subject_version === Number(version))
             ? candidate : undefined
         return { id, version: version ?? match?.subject_version, groups: match?.prerequisites }
     })
-    if (!versions.length) return <span title="ไม่พบเวอร์ชันของวิชาในแผน">ยังไม่มีข้อมูล</span>
+    if (!versions.length) return unverified
 
-    return versions.map(({ id, version, groups }) => <div key={id}>
-        {versions.length > 1 && version != null && <small>ฉบับ {version}<br /></small>}
+    return versions.map(({ id, version, groups }) => <div className="advisor-backlog-prerequisites" key={id}>
+        {versions.length > 1 && version != null && <small>ฉบับ {version}</small>}
         {groups?.length ? groups.map((group, index) => <div key={group.group_no}>
-            {index > 0 && 'หรือ '}
-            {group.conditions.map((item, conditionIndex) => <span key={conditionIndex}>
-                {conditionIndex > 0 && ' และ '}
-                <Tooltip title={[item.course_name, item.concurrent_allowed && 'ลงเรียนพร้อมกันได้', item.note].filter(Boolean).join(' · ')}>
-                    <span>{item.course_code}{item.concurrent_allowed && ' (พร้อมกันได้)'}</span>
-                </Tooltip>
-            </span>)}
-        </div>) : groups ? 'ไม่มี' : loading ? 'กำลังโหลด…' : 'ยังไม่มีข้อมูล'}
+            {index > 0 && <small className="advisor-backlog-connector">หรือ</small>}
+            {group.conditions.map((item, conditionIndex) => <div key={`${item.course_code}-${conditionIndex}`}>
+                {conditionIndex > 0 && <small className="advisor-backlog-connector">และ</small>}
+                {courseLabel(item.course_code, item.course_name)}
+            </div>)}
+        </div>) : groups ? '-' : loading ? 'กำลังโหลด…' : unverified}
     </div>)
 }
 
 export default function CourseBacklog({ summary, history, cmisStatus }: { summary: AdvisorSummary; history: AdvisorHistory | null; cmisStatus: AdvisorSourceStatus }) {
+    const studentLink = useAdvisorStudentLink()
     const [selected, setSelected] = useState<string | null>(null)
     const { courses, missingLists } = useMemo(() => collectCourses(summary), [summary])
     const [lookup, setLookup] = useState<{
@@ -128,28 +133,29 @@ export default function CourseBacklog({ summary, history, cmisStatus }: { summar
     const latestYear = Math.max(0, ...(history?.academic_terms ?? []).map(term => term.academic_year),
         ...summary.off_plan_students.map(student => student.latest_grade_term?.academic_year ?? 0))
     const hasUnplaced = courses.some(course => [...course.members.values()].some(member => !member.year || member.year > latestYear))
-    const cohortColumn = (title: string, contains: (year?: number) => boolean): ColumnsType<Course>[number] => ({
-        title, key: title, align: 'center', render: (_, course) => breakdown([...course.members.values()].filter(member => contains(member.year))),
+    const cohortColumn = (title: string, contains: (year?: number) => boolean, width = 96): ColumnsType<Course>[number] => ({
+        title, key: title, width, align: 'center', render: (_, course) => breakdown([...course.members.values()].filter(member => contains(member.year))),
     })
     const columns: ColumnsType<Course> = [
-        { title: 'รายวิชา / กลุ่มวิชา', key: 'course', width: '26%', render: (_, course) => course.code
-            ? <><strong>{course.code}</strong><br />{course.name || 'ไม่ระบุชื่อวิชา'}</> : <strong>{course.name}</strong> },
-        { title: 'วิชาที่ต้องเรียนก่อน', key: 'prerequisites', width: 172, render: (_, course) => prerequisiteCell(course, prereqsById, cmisStatus, loadingPrerequisites) },
+        { title: 'รายวิชา / กลุ่มวิชา', key: 'course', width: 320, render: (_, course) => course.code
+            ? courseLabel(course.code, course.name) : <strong>{course.name}</strong> },
+        { title: 'วิชาที่ต้องเรียนก่อน', key: 'prerequisites', width: 260, render: (_, course) => prerequisiteCell(course, prereqsById, cmisStatus, loadingPrerequisites) },
         ...(latestYear > 0 ? Array.from({ length: 4 }, (_, offset) => {
             const year = latestYear - offset
             return cohortColumn(`ปี ${offset + 1} (รุ่น ${String(year + 543).slice(-2)})`, value => value === year)
         }) : []),
         ...(latestYear > 0 ? [cohortColumn('ปี 4+', value => !!value && value < latestYear - 3)] : []),
-        ...(hasUnplaced ? [cohortColumn('ยังจัดรุ่นไม่ได้', value => !value || value > latestYear)] : []),
-        { title: 'รวม F / W / N', key: 'reasons', width: '15%', align: 'center', render: (_, course) => breakdown([...course.members.values()]) },
+        ...(hasUnplaced ? [cohortColumn('ยังจัดรุ่นไม่ได้', value => !value || value > latestYear, 128)] : []),
+        { title: 'รวม F / W / N', key: 'reasons', width: 148, align: 'center', render: (_, course) => breakdown([...course.members.values()]) },
         { title: 'รวม (คน)', key: 'people', align: 'right', width: 88, render: (_, course) =>
             <Button type="link" aria-label={`ดูรายชื่อนิสิตตกค้าง ${course.code || course.name}`} onClick={() => setSelected(course.key)}>{course.members.size} คน</Button> },
     ]
+    const tableWidth = columns.reduce((total, column) => total + Number(column.width ?? 0), 0)
     const detail = courses.find(course => course.key === selected)
     return <>
         {latestYear > 0 && <p>ข้อมูลถึงปีการศึกษา {latestYear + 543} · 4+ คือรุ่น {latestYear + 539} และก่อนหน้า</p>}
         <Table<Course> className="advisor-backlog-table" rowKey="key" columns={columns} dataSource={courses}
-            size="small" tableLayout="fixed" scroll={{ x: latestYear > 0 ? (hasUnplaced ? 1262 : 1112) : 792 }}
+            size="small" tableLayout="fixed" scroll={{ x: tableWidth }}
             pagination={{ pageSize: 10, hideOnSinglePage: true, showSizeChanger: false }}
             locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={summary.blocks.plan_status.available ? 'ไม่พบรายวิชาหรือกลุ่มวิชาที่ยังค้าง' : 'ยังไม่มีข้อมูลเพียงพอสำหรับตรวจวิชาค้าง'} /> }} />
         {cmisStatus === 'ready' && lookup?.requested === subjectIds && lookup.failed && <p className="advisor-footnote">
@@ -162,14 +168,14 @@ export default function CourseBacklog({ summary, history, cmisStatus }: { summar
             <summary>ยังประเมินไม่ได้ ({summary.unit_review_students.length} คน)</summary>
             <p className="advisor-footnote">ข้อมูลหน่วยหรือจำนวนที่ใช้เทียบแผนยังไม่เพียงพอ รายการเหล่านี้แยกไว้จากยอดวิชาค้าง</p>
             <ul>{summary.unit_review_students.map(student => <li key={student.id}>
-                <Link to={`/students/advisor/detail/${student.id}`} state={{ from: '/advisor-dashboard' }}>{student.full_name_th || student.student_code}</Link>
+                <Link {...studentLink(student.id)}>{student.full_name_th || student.student_code}</Link>
                 {' · '}{student.unassessed_courses?.map(course => course.course_name || course.course_code || 'ไม่ระบุชื่อวิชา').join(', ')}
             </li>)}</ul>
         </details>}
         <Modal open={!!detail} title={detail ? `นิสิตตกค้าง · ${[detail.code, detail.name].filter(Boolean).join(' ')}` : ''} onCancel={() => setSelected(null)} footer={null} width={720}>
             <Table<Member> rowKey={member => member.student.id} size="small" dataSource={detail ? [...detail.members.values()] : []}
                 pagination={{ pageSize: 8, hideOnSinglePage: true }} columns={[
-                    { title: 'นิสิต', render: (_, member) => <Link to={`/students/advisor/detail/${member.student.id}`} state={{ from: '/advisor-dashboard' }}>{member.student.full_name_th} ({member.student.student_code})</Link> },
+                    { title: 'นิสิต', render: (_, member) => <Link {...studentLink(member.student.id)}>{member.student.full_name_th} ({member.student.student_code})</Link> },
                     { title: 'ปีที่เข้าศึกษา', render: (_, member) => member.year ? member.year + 543 : '-' },
                     { title: 'สถานะ', render: (_, member) => [...member.reasons].join(' + ') || 'ยังระบุไม่ได้' },
                 ]} />
