@@ -74,7 +74,17 @@
 .advisor-chart-modal .advisor-plan-rows { max-width: 680px; margin-inline: auto; }
 .advisor-chart-modal .advisor-footnote { text-align: center; }
 .advisor-chart-empty { display: grid; min-height: 280px; place-items: center; }
-.advisor-cohort-table { margin-top: 20px; }
+.advisor-report-pair { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 20px; }
+.advisor-report-pair > *, .advisor-annual-year { min-width: 0; }
+.advisor-section:has(.advisor-report-pair) { container-type: inline-size; }
+@container (min-width: 900px) {
+    .advisor-report-cohort { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+    .advisor-report-term { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
+.advisor-annual-years { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 410px), 1fr)); gap: 20px; }
+.advisor-annual-year { padding: 16px; border: 1px solid #e7edf5; border-radius: 12px; }
+.advisor-annual-year h3 { margin: 0 0 16px; }
+.advisor-report-pair .advisor-chart-toolbar, .advisor-annual-year .advisor-chart-toolbar { flex-wrap: wrap; }
 .advisor-backlog-table { width: 100%; min-width: 0; }
 .advisor-backlog-table .ant-table-cell { vertical-align: middle; font-variant-numeric: tabular-nums; }
 .advisor-backlog-table .ant-table-tbody .ant-table-cell:first-child { overflow-wrap: anywhere; }
@@ -143,7 +153,6 @@
 .advisor-plan-counts, .advisor-lifetime { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; }
 .advisor-plan-counts strong { margin-left: 4px; }
 .advisor-lifetime { border-top: 1px solid #e7edf5; margin-top: 16px; padding-top: 12px; color: #53657a; font-size: 13px; }
-.advisor-report-tabs { min-width: 0; }
 
 .advisor-review-total { margin: 10px 0 16px; color: #53657a; }
 .advisor-review { display: grid; grid-template-columns: minmax(225px, 31%) minmax(0, 1fr); border: 1px solid #dce5ef; border-radius: 12px; overflow: hidden; }

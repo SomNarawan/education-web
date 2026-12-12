@@ -7,6 +7,23 @@ type GpaxRangeKey =
 
 export type GpaxRanges = Record<GpaxRangeKey, number>
 
+export interface AdvisorWarehouseBacklog {
+    enrolled: number
+    plan_coverage: number
+    academic_year: number | null
+    students_by_plan_status: { on_plan: number; off_plan: number; unknown: number }
+    courses: {
+        subject_code: string
+        subject_name: string | null
+        cohort_year: number
+        f: number
+        w: number
+        n: number
+        unknown: number
+        people: number
+    }[]
+}
+
 export interface AdvisorHistoryStudent {
     id: number
     student_code: string
@@ -34,7 +51,29 @@ interface AdvisorLatestGradeTerm {
     term_label: string
 }
 
+export type AdvisorSource = 'cmis' | 'warehouse'
+export type AdvisorSourceStatus = 'checking' | 'ready' | 'not_configured' | 'unavailable' | 'awaiting_sync' | 'check_failed'
+
+export interface AdvisorPrerequisiteGroup {
+    group_no: number
+    conditions: {
+        course_code: string
+        course_name: string
+        concurrent_allowed: boolean
+        note?: string | null
+    }[]
+}
+
+export interface AdvisorPrerequisiteSubject {
+    subject_id: number
+    subject_version: number
+    course_code: string
+    prerequisites: AdvisorPrerequisiteGroup[]
+}
+
 export interface AdvisorPendingCourse {
+    subject_id?: number
+    subject_version?: number | null
     course_code: string | null
     course_name: string | null
     course_group?: string | null

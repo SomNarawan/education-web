@@ -1,4 +1,4 @@
-import type { AppRole } from '../types/Auth'
+import type { AppRole, ProfileRole } from '../types/Auth'
 
 export type AppMode = 'staff' | 'student'
 
@@ -11,8 +11,8 @@ export const appMode: AppMode =
 export const appAllowedRoles: AppRole[] =
     appMode === 'student' ? ['student'] : ['admin', 'teacher']
 
-export function isRoleAllowedInApp(role: AppRole): boolean {
-    return appAllowedRoles.includes(role)
+export function isRoleAllowedInApp(role: ProfileRole): role is AppRole {
+    return appAllowedRoles.some(allowedRole => allowedRole === role)
 }
 
 export function getDefaultRouteForRole(role: AppRole): string {

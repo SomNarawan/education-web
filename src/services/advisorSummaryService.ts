@@ -1,5 +1,5 @@
 import api from '../config/axios'
-import type { AdvisorHistory, AdvisorHistoryStudent, AdvisorSummary, GpaxRanges } from '../types/AdvisorSummary'
+import type { AdvisorHistory, AdvisorHistoryStudent, AdvisorPrerequisiteSubject, AdvisorSource, AdvisorSourceStatus, AdvisorSummary, AdvisorWarehouseBacklog, GpaxRanges } from '../types/AdvisorSummary'
 import type { ApiResponse } from '../types/ApiResponse'
 
 // The API reads the advisor from the signed-in teacher's token.
@@ -32,4 +32,29 @@ export async function getAdvisorTermStudents(academicYear: number, semester: num
     )
 
     return response.data.data.students
+}
+
+export async function getAdvisorPrerequisites(subjectIds: number[], signal: AbortSignal): Promise<AdvisorPrerequisiteSubject[]> {
+    const response = await api.post<ApiResponse<AdvisorPrerequisiteSubject[]>>(
+        '/students/advisor-dashboard/prerequisites',
+        { subject_ids: subjectIds },
+        { signal },
+    )
+    return response.data.data
+}
+
+export async function getDepartmentAdvisorReport(signal: AbortSignal): Promise<AdvisorWarehouseBacklog> {
+    const response = await api.get<ApiResponse<AdvisorWarehouseBacklog>>(
+        '/students/advisor-dashboard/v2/course-backlog',
+        { params: { scope: 'department' }, signal },
+    )
+    return response.data.data
+}
+
+export async function getAdvisorSourceStatus(source: AdvisorSource, signal: AbortSignal): Promise<AdvisorSourceStatus> {
+    const response = await api.get<ApiResponse<{ status: AdvisorSourceStatus }>>(
+        `/students/advisor-dashboard/source-status/${source}`,
+        { signal },
+    )
+    return response.data.data.status
 }
