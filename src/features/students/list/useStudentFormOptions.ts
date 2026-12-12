@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
+import { useAsyncData } from '../../../hooks/useAsyncData'
 import {
     getAdmissionChannels,
     getCurriculums,
@@ -82,45 +83,27 @@ function useMissingOptions<T extends { id: number }>(
         () => missingId(baseOptions, secondCurrentId),
         [baseOptions, secondCurrentId],
     )
-    const [response, setResponse] = useState<{
-        firstId: number | null
-        secondId: number | null
-        result: OptionListResult<T>
-    } | null>(null)
+    const hasMissing = firstId !== null || secondId !== null
 
-    useEffect(() => {
-        if (firstId === null && secondId === null) return
-
-        let cancelled = false
+    // A failure becomes the list's error (shown on its select), not a throw.
+    const fetchMissing = useCallback(async (): Promise<
+        OptionListResult<T> | null
+    > => {
         const ids = [...new Set([firstId, secondId])]
             .filter((id): id is number => id !== null)
             .sort((a, b) => a - b)
 
-        const loadOptions = async () => {
-            let result: OptionListResult<T>
-            try {
-                result = await fetchMissingOptions(ids, load)
-            } catch (error) {
-                logError(
-                    'Unable to load current student form options',
-                    error instanceof Error ? error.name : undefined,
-                )
-                result = { options: [], error: loadOptionError }
-            }
-
-            if (!cancelled) setResponse({ firstId, secondId, result })
-        }
-
-        void loadOptions()
-        return () => {
-            cancelled = true
+        try {
+            return await fetchMissingOptions(ids, load)
+        } catch (error) {
+            logError('Unable to load current student form options', error)
+            return { options: [], error: loadOptionError }
         }
     }, [firstId, secondId, load])
-
-    const result =
-        response?.firstId === firstId && response.secondId === secondId
-            ? response.result
-            : null
+    const { data: result } = useAsyncData(fetchMissing, {
+        initialData: null,
+        enabled: hasMissing,
+    })
     const options = useMemo(
         () => result?.options.length
             ? [...result.options, ...(baseOptions ?? emptyOptions)]
@@ -130,7 +113,7 @@ function useMissingOptions<T extends { id: number }>(
 
     return {
         options,
-        loading: (firstId !== null || secondId !== null) && !result,
+        loading: hasMissing && !result,
         error: result?.error ?? null,
     }
 }
@@ -144,72 +127,43 @@ function useCurriculumOptions<Id extends OptionId>(
     currentName?: string | null,
     currentNameEn?: string | null,
 ) {
-    const [response, setResponse] = useState<{
-        curriculumId: number
-        currentId: Id | null | undefined
-        currentName: string | null | undefined
-        currentNameEn: string | null | undefined
-        result: OptionListResult<ListOfValue<Id>>
-    } | null>(null)
+    // A failure becomes the list's error (shown on its select), not a throw.
+    const fetchOptions = useCallback(async (): Promise<
+        OptionListResult<ListOfValue<Id>> | null
+    > => {
+        if (!curriculumId) return null
 
-    useEffect(() => {
-        if (!curriculumId) return
+        const currentOption = namedOption(currentId, currentName, currentNameEn)
+        let options = currentOption ? [currentOption] : emptyOptions
+        let optionError: string | null = null
 
-        let cancelled = false
-        const loadOptions = async () => {
-            const currentOption = namedOption(currentId, currentName, currentNameEn)
-            let options = currentOption ? [currentOption] : emptyOptions
-            let optionError: string | null = null
-            try {
-                const baseOptions = await load(curriculumId)
-                if (cancelled) return
+        try {
+            const baseOptions = await load(curriculumId)
 
-                options = addCurrentOption(baseOptions, currentOption)
-                if (
-                    currentId != null &&
-                    !currentOption &&
-                    !baseOptions.some(({ id }) => id === currentId)
-                ) {
-                    const missing = await fetchMissingOptions(
-                        [currentId],
-                        (ids) => load(curriculumId, ids),
-                    )
-                    options = [...missing.options, ...baseOptions]
-                    optionError = missing.error
-                }
-            } catch (error) {
-                logError(
-                    'Unable to load student curriculum options',
-                    error instanceof Error ? error.name : undefined,
+            options = addCurrentOption(baseOptions, currentOption)
+            if (
+                currentId != null &&
+                !currentOption &&
+                !baseOptions.some(({ id }) => id === currentId)
+            ) {
+                const missing = await fetchMissingOptions(
+                    [currentId],
+                    (ids) => load(curriculumId, ids),
                 )
-                optionError = loadOptionError
+                options = [...missing.options, ...baseOptions]
+                optionError = missing.error
             }
-
-            if (!cancelled) {
-                setResponse({
-                    curriculumId,
-                    currentId,
-                    currentName,
-                    currentNameEn,
-                    result: { options, error: optionError },
-                })
-            }
+        } catch (error) {
+            logError('Unable to load student curriculum options', error)
+            optionError = loadOptionError
         }
 
-        void loadOptions()
-        return () => {
-            cancelled = true
-        }
+        return { options, error: optionError }
     }, [curriculumId, currentId, currentName, currentNameEn, load])
-
-    const loadedResult =
-        response &&
-        response.curriculumId === curriculumId &&
-        response.currentId === currentId &&
-        response.currentName === currentName &&
-        response.currentNameEn === currentNameEn
-            ? response.result
-            : null
+    const { data: loadedResult } = useAsyncData(fetchOptions, {
+        initialData: null,
+        enabled: Boolean(curriculumId),
+    })
     // Options prefetched before the modal opened are usable on the first render.
     const prefetched = useMemo(() => {
         if (loadedResult || !curriculumId) return null

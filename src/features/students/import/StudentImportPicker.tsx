@@ -19,7 +19,8 @@ import {
 } from 'antd'
 import { toast, toastApiError } from '../../../config/toast'
 import type { UploadProps } from 'antd'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
+import { useAsyncData } from '../../../hooks/useAsyncData'
 import ListOfValueSelect from '../../../components/custom/ListOfValueSelect'
 import {
     downloadBlob,
@@ -64,6 +65,21 @@ interface StudentImportFormValues {
     studyPlanId: number
 }
 
+function handleCurriculumsError(error: unknown) {
+    logError('Unable to load curriculums', error)
+    toastApiError(error, 'โหลดข้อมูลหลักสูตรไม่สำเร็จ')
+}
+
+function handleDepartmentsError(error: unknown) {
+    logError('Unable to load system departments', error)
+    toastApiError(error, 'โหลดข้อมูลภาควิชาไม่สำเร็จ')
+}
+
+function handleStudyPlansError(error: unknown) {
+    logError('Unable to load study plans', error)
+    toastApiError(error, 'โหลดข้อมูลแผนการเรียนไม่สำเร็จ')
+}
+
 export default function StudentImportPicker({
     onImportComplete,
 }: StudentImportPickerProps) {
@@ -71,117 +87,39 @@ export default function StudentImportPicker({
     const [selectionForm] = Form.useForm<StudentImportFormValues>()
     const [selectedFile, setSelectedFile] = useState<File | null>(null)
     const [fileError, setFileError] = useState<string | null>(null)
-    const [curriculums, setCurriculums] = useState<Curriculum[]>([])
-    const [studyPlans, setStudyPlans] = useState<StudyPlan[]>([])
-    const [departments, setDepartments] = useState<ListOfValue[]>([])
     const [selectedCurriculumId, setSelectedCurriculumId] = useState<
         number | undefined
     >()
-    const [curriculumsLoading, setCurriculumsLoading] = useState(false)
-    const [studyPlansLoading, setStudyPlansLoading] = useState(false)
-    const [departmentsLoading, setDepartmentsLoading] = useState(false)
     const [importing, setImporting] = useState(false)
     const [templateDownloading, setTemplateDownloading] = useState(false)
     const [uploadPercent, setUploadPercent] = useState(0)
 
-    useEffect(() => {
-        let cancelled = false
-
-        const loadCurriculums = async () => {
-            try {
-                setCurriculumsLoading(true)
-                const data = await getCurriculums()
-
-                if (!cancelled) {
-                    setCurriculums(data)
-                }
-            } catch (error) {
-                if (!cancelled) {
-                    logError('Unable to load curriculums', error)
-                    toastApiError(error, 'โหลดข้อมูลหลักสูตรไม่สำเร็จ')
-                }
-            } finally {
-                if (!cancelled) {
-                    setCurriculumsLoading(false)
-                }
-            }
-        }
-
-        void loadCurriculums()
-
-        return () => {
-            cancelled = true
-        }
-    }, [])
-
-    useEffect(() => {
-        let cancelled = false
-
-        const loadDepartments = async () => {
-            try {
-                setDepartmentsLoading(true)
-                const data = await getSystemDepartments()
-
-                if (!cancelled) {
-                    setDepartments(data)
-                }
-            } catch (error) {
-                if (!cancelled) {
-                    logError('Unable to load system departments', error)
-                    toastApiError(error, 'โหลดข้อมูลภาควิชาไม่สำเร็จ')
-                }
-            } finally {
-                if (!cancelled) {
-                    setDepartmentsLoading(false)
-                }
-            }
-        }
-
-        void loadDepartments()
-
-        return () => {
-            cancelled = true
-        }
-    }, [])
-
-    useEffect(() => {
-        if (!selectedCurriculumId) {
-            return
-        }
-
-        let cancelled = false
-
-        const loadStudyPlans = async () => {
-            try {
-                setStudyPlansLoading(true)
-                const data = await getStudyPlans(selectedCurriculumId)
-
-                if (!cancelled) {
-                    setStudyPlans(data)
-                }
-            } catch (error) {
-                if (!cancelled) {
-                    logError('Unable to load study plans', error)
-                    toastApiError(error, 'โหลดข้อมูลแผนการเรียนไม่สำเร็จ')
-                }
-            } finally {
-                if (!cancelled) {
-                    setStudyPlansLoading(false)
-                }
-            }
-        }
-
-        void loadStudyPlans()
-
-        return () => {
-            cancelled = true
-        }
-    }, [selectedCurriculumId])
+    const { data: curriculums, loading: curriculumsLoading } = useAsyncData<
+        Curriculum[]
+    >(getCurriculums, {
+        initialData: [],
+        onError: handleCurriculumsError,
+    })
+    const { data: departments, loading: departmentsLoading } = useAsyncData<
+        ListOfValue[]
+    >(getSystemDepartments, {
+        initialData: [],
+        onError: handleDepartmentsError,
+    })
+    const fetchStudyPlans = useCallback(
+        async () => (selectedCurriculumId ? getStudyPlans(selectedCurriculumId) : []),
+        [selectedCurriculumId],
+    )
+    const { data: studyPlans, loading: studyPlansLoading } = useAsyncData<
+        StudyPlan[]
+    >(fetchStudyPlans, {
+        initialData: [],
+        enabled: Boolean(selectedCurriculumId),
+        onError: handleStudyPlansError,
+    })
 
     const handleCurriculumChange = (curriculumId?: number) => {
         setSelectedCurriculumId(curriculumId)
-        setStudyPlans([])
-        setStudyPlansLoading(false)
         selectionForm.setFieldValue('studyPlanId', undefined)
     }
 
