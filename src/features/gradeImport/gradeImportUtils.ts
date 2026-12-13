@@ -15,8 +15,13 @@ export const statusDisplay: Record<
     failed: { color: 'error', label: 'ไม่สำเร็จ' },
 }
 
+/** A finished import, whether or not some rows failed. */
+export function isGradeImportFinished(status: GradeImportStatus) {
+    return status === 'completed' || status === 'completed_with_errors'
+}
+
 export function getProgress(record: GradeImportHistory) {
-    if (record.status === 'completed') return 100
+    if (isGradeImportFinished(record.status)) return 100
     if (record.total_count === 0) return 0
 
     return Math.min(
@@ -30,7 +35,7 @@ export function getProgress(record: GradeImportHistory) {
 }
 
 export function getProgressStatus(status: GradeImportStatus) {
-    if (status === 'completed') return 'success' as const
+    if (isGradeImportFinished(status)) return 'success' as const
     if (status === 'failed') return 'exception' as const
     if (status === 'processing') return 'active' as const
 
