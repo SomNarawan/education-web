@@ -5,13 +5,13 @@ import { Button, Empty, Input, Select } from 'antd'
 import { Link } from 'react-router-dom'
 import type { AdvisorHistoryStudent, AdvisorPendingCourse } from '../../types/AdvisorSummary'
 import { assessedTermLabel, followUpReasonText, splitByFollowUp } from './planStatus'
+import { reviewRows, studyYears, type ReasonFilter } from './reviewList'
 
-type SortField = 'pending_credits' | 'pending_count' | 'gpax'
 const unitLabels: Record<string, string> = { credit: 'หน่วยกิต', course: 'วิชา', hour: 'ชั่วโมง', day: 'วัน', week: 'สัปดาห์' }
-const sortOptions = [
-    { label: 'หน่วยกิตค้าง', value: 'pending_credits' },
-    { label: 'จำนวนรายการค้าง', value: 'pending_count' },
-    { label: 'GPAX', value: 'gpax' },
+const reasonOptions: { label: string; value: ReasonFilter }[] = [
+    { label: 'GPAX ต่ำกว่า 2.00', value: 'low_gpax' },
+    { label: 'เกินระยะเวลาหลักสูตร', value: 'over_duration' },
+    { label: 'ยังไม่ตามแผนอย่างเดียว', value: 'none' },
 ]
 const number = (value: number) => value.toLocaleString('th-TH')
 const quantity = (value: number | null | undefined, unit: string) => value == null ? 'รอข้อมูล' : `${number(value)} ${unit}`
@@ -100,24 +100,21 @@ interface PendingReviewProps {
 export default function PendingStudentReview({ students, termLabel }: PendingReviewProps) {
     const studentLink = useAdvisorStudentLink()
     const [search, setSearch] = useState('')
-    const [sort, setSort] = useState<SortField>('pending_credits')
-    const [reverseOrder, setReverseOrder] = useState(false)
+    const [year, setYear] = useState<number | 'all'>('all')
+    const [reason, setReason] = useState<ReasonFilter | 'all'>('all')
     const [selectedId, setSelectedId] = useState<number | null>(null)
     const [showMobileDetail, setShowMobileDetail] = useState(false)
     const activeButton = useRef<HTMLButtonElement>(null)
     const backButton = useRef<HTMLButtonElement>(null)
-    const query = search.trim().toLocaleLowerCase('th-TH')
     const historical = Boolean(termLabel)
     const advisorLabel = historical ? 'อาจารย์ที่ปรึกษาปัจจุบัน' : 'อาจารย์ที่ปรึกษา'
-    const rows = students.filter((student) => `${student.student_code} ${student.full_name_th}`.toLocaleLowerCase('th-TH').includes(query))
-        .sort((a, b) => {
-            const first = sort === 'gpax' ? gpaxOf(a, historical) : a[sort]
-            const second = sort === 'gpax' ? gpaxOf(b, historical) : b[sort]
-            if (first == null || second == null) return Number(first == null) - Number(second == null)
-            const ascending = sort === 'gpax' ? !reverseOrder : reverseOrder
-            return ascending ? first - second : second - first
-        })
-    // Current lists are split into who to contact first and the others; each keeps the chosen order.
+    const filtered = search.trim() !== '' || year !== 'all' || reason !== 'all'
+    const rows = reviewRows(students, {
+        search,
+        year: year === 'all' ? undefined : year,
+        reason: reason === 'all' ? undefined : reason,
+    }, historical)
+    // Current lists are split into who to contact first and the others; each keeps the same order.
     const groups = historical ? null : splitByFollowUp(rows)
     const ordered = groups ? [...groups.first, ...groups.rest] : rows
     const selected = ordered.find((student) => student.id === selectedId) ?? ordered[0]
@@ -156,7 +153,7 @@ export default function PendingStudentReview({ students, termLabel }: PendingRev
     const heading = termLabel ?? assessedTermLabel(selected?.latest_grade_term)
     return <>
         <p className="advisor-review-total" aria-live="polite">
-            {query ? 'พบ' : 'ทั้งหมด'} {number(rows.length)} คน
+            {filtered ? 'พบ' : 'ทั้งหมด'} {number(rows.length)} คน
             {rows.length > 0 && <> · {historical ? 'ภาคที่เลือกค้าง' : 'ค้าง'} {totalCount()}{amounts && ` · ${amounts}`}
                 {rows.some((row) => row.pending_count == null || row.pending_courses?.some(course => course.credit == null)) && ' (รวมเฉพาะยอดที่มีข้อมูล)'}</>}
         </p>
@@ -164,9 +161,12 @@ export default function PendingStudentReview({ students, termLabel }: PendingRev
             <section className="advisor-review-list" aria-label="รายชื่อนิสิตไม่ตามแผน">
                 <Input allowClear value={search} onChange={(event) => setSearch(event.target.value)}
                     prefix={<SearchOutlined />} placeholder="ค้นหาชื่อหรือรหัสนิสิต" aria-label="ค้นหาชื่อหรือรหัสนิสิต" />
-                <div className="advisor-review-sort"><Select<SortField> aria-label="เรียงรายชื่อนิสิตตาม" value={sort}
-                    onChange={(field) => { setSort(field); setReverseOrder(false) }} options={sortOptions} />
-                    <Button onClick={() => setReverseOrder(!reverseOrder)} aria-label="สลับทิศทางการเรียงรายชื่อ">{(sort === 'gpax') !== reverseOrder ? 'น้อยไปมาก' : 'มากไปน้อย'}</Button>
+                <div className="advisor-review-filters">
+                    <Select<number | 'all'> aria-label="กรองตามชั้นปี" value={year} onChange={setYear}
+                        options={[{ label: 'ทุกชั้นปี', value: 'all' }, ...studyYears(students, historical).map((value) => ({ label: `ชั้นปีที่ ${value}`, value }))]} />
+                    {/* Reasons are only known for the current lists. */}
+                    {!historical && <Select<ReasonFilter | 'all'> aria-label="กรองตามเหตุผลที่ต้องติดตาม" value={reason} onChange={setReason}
+                        popupMatchSelectWidth={false} options={[{ label: 'ทุกเหตุผล', value: 'all' }, ...reasonOptions.filter((option) => reviewRows(students, { reason: option.value }).length > 0)]} />}
                 </div>
                 <ul className="advisor-review-names">
                     {!groups ? rows.map(nameItem) : <>
@@ -178,7 +178,7 @@ export default function PendingStudentReview({ students, termLabel }: PendingRev
                         {groups.rest.map(nameItem)}
                     </>}
                 </ul>
-                {!rows.length && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="ไม่พบนิสิตที่ตรงกับคำค้นหา" />}
+                {!rows.length && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="ไม่พบนิสิตที่ตรงกับเงื่อนไข" />}
             </section>
             {selected && <section key={selected.id} className="advisor-review-detail" aria-label="รายละเอียดวิชาค้าง">
                 <Button className="advisor-review-back" ref={backButton} icon={<ArrowLeftOutlined />} onClick={backToList}>กลับไปรายชื่อ</Button>

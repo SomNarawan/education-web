@@ -177,8 +177,8 @@
 .advisor-review { display: grid; grid-template-columns: minmax(225px, 31%) minmax(0, 1fr); border: 1px solid #dce5ef; border-radius: 12px; overflow: hidden; }
 .advisor-review-list, .advisor-review-detail { min-width: 0; max-height: min(62vh, 640px); padding: 16px; }
 .advisor-review-list { display: flex; flex-direction: column; gap: 10px; border-right: 1px solid #dce5ef; background: #f7f9fc; }
-.advisor-review-sort { display: flex; align-items: center; gap: 6px; }
-.advisor-review-sort .ant-select { flex: 1; min-width: 0; }
+.advisor-review-filters { display: flex; align-items: center; gap: 6px; }
+.advisor-review-filters .ant-select { flex: 1; min-width: 0; }
 .advisor-review-names, .advisor-review-courses { list-style: none; margin: 0; padding: 0; }
 .advisor-review-names { overflow-y: auto; min-height: 0; }
 .advisor-review-names button { width: 100%; border: 1px solid transparent; border-bottom-color: #dce5ef; padding: 10px 12px; text-align: left; font: inherit; color: #233b55; background: transparent; border-radius: 6px; cursor: pointer; }
