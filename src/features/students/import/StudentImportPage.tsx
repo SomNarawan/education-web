@@ -1,10 +1,11 @@
 import { Card, Typography } from 'antd'
 import { toast, toastApiError } from '../../../config/toast'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import RefreshButton from '../../../components/custom/RefreshButton'
 import { useAsyncData } from '../../../hooks/useAsyncData'
 import StudentImportHistoryTable from './StudentImportHistoryTable'
 import StudentImportPicker from './StudentImportPicker'
+import { isStudentImportRunning } from './studentImportUtils'
 import {
     canDownloadImportResult,
     downloadBlob,
@@ -16,6 +17,8 @@ import {
 import type { StudentImportHistory } from '../../../types/StudentImport'
 import { logError } from '../../../utils/logger'
 
+const POLL_INTERVAL_MS = 5000
+
 function handleHistoryError(error: unknown) {
     logError('Unable to load student import history', error)
     toastApiError(error, 'โหลดประวัติการ Import นักศึกษาไม่สำเร็จ')
@@ -25,6 +28,7 @@ export default function StudentImport() {
     // API เรียงรายการล่าสุดมาก่อนอยู่แล้ว จึงคงลำดับตาม response
     const {
         data: history,
+        setData: setHistory,
         loading: historyLoading,
         reload: loadHistory,
     } = useAsyncData<StudentImportHistory[]>(getStudentImportHistory, {
@@ -34,6 +38,23 @@ export default function StudentImport() {
     const [downloadingId, setDownloadingId] = useState<number | null>(null)
     // Bumped after each import so the history shows its newest entry.
     const [importCount, setImportCount] = useState(0)
+
+    // While an import is still running (one whose answer did not reach this
+    // page, or one started elsewhere), follow it until the history shows
+    // how it really ended.
+    const hasRunningImport = history.some((record) => isStudentImportRunning(record))
+
+    useEffect(() => {
+        if (!hasRunningImport) return
+
+        const intervalId = window.setInterval(() => {
+            getStudentImportHistory().then(setHistory, (error: unknown) => {
+                logError('Unable to refresh student import history', error)
+            })
+        }, POLL_INTERVAL_MS)
+
+        return () => window.clearInterval(intervalId)
+    }, [hasRunningImport, setHistory])
 
     const handleImportComplete = useCallback(async () => {
         setImportCount((count) => count + 1)

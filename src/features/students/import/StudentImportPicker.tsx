@@ -38,11 +38,15 @@ import {
 } from '../../../services/studentImportService'
 import type { Curriculum, StudyPlan } from '../../../types/MasterData'
 import type { ListOfValue } from '../../../types/ListOfValue'
-import { runStudentImportOnce } from './studentImportUtils'
+import {
+    runStudentImportOnce,
+    studentImportSummaryMessage,
+} from './studentImportUtils'
 import {
     applyApiFieldErrors,
     getApiErrorStatus,
     getApiFieldErrors,
+    isNetworkError,
 } from '../../../utils/apiError'
 import { logError } from '../../../utils/logger'
 
@@ -199,6 +203,8 @@ export default function StudentImportPicker({
 
         await runStudentImportOnce(importLock, async () => {
             let refreshHistory = false
+            // Whether the whole file reached the server before the error.
+            let fileSent = false
 
             try {
                 setImporting(true)
@@ -211,6 +217,7 @@ export default function StudentImportPicker({
                     (progressEvent) => {
                         if (!progressEvent.total) return
 
+                        fileSent = progressEvent.loaded >= progressEvent.total
                         setUploadPercent(
                             Math.min(
                                 99,
@@ -229,7 +236,7 @@ export default function StudentImportPicker({
                 if (!summary) {
                     toast.warning('ไม่ได้รับข้อมูลสรุปการนำเข้า กรุณาตรวจสอบประวัติการ Import')
                 } else {
-                    const summaryMessage = `นำเข้าทั้งหมด ${summary.total} รายการ สำเร็จ ${summary.success} รายการ และไม่สำเร็จ ${summary.failed} รายการ`
+                    const summaryMessage = studentImportSummaryMessage(summary)
 
                     if (summary.failed === 0) {
                         toast.success(summaryMessage)
@@ -246,7 +253,16 @@ export default function StudentImportPicker({
                 logError('Unable to import students', error)
                 applyApiFieldErrors(selectionForm, error, apiFieldNames)
                 setFileError(getApiFieldErrors(error).file?.[0] ?? null)
-                toastApiError(error, 'นำเข้านักศึกษาไม่สำเร็จ')
+                if (fileSent && isNetworkError(error)) {
+                    // The server got the file but its answer never arrived
+                    // (a proxy gave up, or PHP stopped). The import may still
+                    // be running or may have stopped: the history says which.
+                    toast.warning(
+                        'ส่งไฟล์ครบแล้ว แต่ไม่ได้รับผลการนำเข้าจากเซิร์ฟเวอร์ ดูสถานะจริงในรายการ Import ล่าสุดด้านล่าง',
+                    )
+                } else {
+                    toastApiError(error, 'นำเข้านักศึกษาไม่สำเร็จ')
+                }
                 // After a 401 the interceptor is already leaving the page.
                 refreshHistory = getApiErrorStatus(error) !== 401
             } finally {

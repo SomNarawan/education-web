@@ -29,6 +29,8 @@ export interface StudentImportSummary {
     total: number
     success: number
     failed: number
+    /** Existing students moved to the chosen department, curriculum or plan. */
+    moved: number
 }
 
 export interface StudentImportResult {
