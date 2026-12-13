@@ -1,4 +1,4 @@
-import { Avatar, Dropdown, Space } from 'antd'
+import { Avatar, Dropdown, Space, Tag } from 'antd'
 import type { MenuProps } from 'antd'
 import { UserOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
@@ -7,6 +7,7 @@ import { useAuth } from '../hooks/useAuth'
 import type { AppRole } from '../types/Auth'
 import {
     appMode,
+    canViewDepartmentDashboard,
     getDefaultRouteForRole,
     isRoleAllowedInApp,
 } from '../config/appMode'
@@ -26,7 +27,12 @@ export default function HeaderBar() {
         key: `role-${r}`,
         label: (
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span>{r}</span>
+                <span>
+                    {r}
+                    {r === 'teacher' && canViewDepartmentDashboard(user) && (
+                        <Tag color="blue" style={{ marginInlineStart: 8 }}>หัวหน้าภาค</Tag>
+                    )}
+                </span>
                 {currentRole === r ? <span style={{ color: '#1890ff' }}>✓</span> : null}
             </div>
         ),
