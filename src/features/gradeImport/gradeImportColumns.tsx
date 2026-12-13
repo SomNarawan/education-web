@@ -126,7 +126,7 @@ export function createGradeImportColumns({
                         onClick={() => onDownload(record)}
                     >
                         {isRunning
-                            ? 'กำลังประมวลผล'
+                            ? statusDisplay[record.status].label
                             : canDownload
                               ? 'ดาวน์โหลดผลลัพธ์'
                               : 'ไม่มีไฟล์ผลลัพธ์'}
