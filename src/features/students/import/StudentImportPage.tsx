@@ -32,6 +32,13 @@ export default function StudentImport() {
         onError: handleHistoryError,
     })
     const [downloadingId, setDownloadingId] = useState<number | null>(null)
+    // Bumped after each import so the history shows its newest entry.
+    const [importCount, setImportCount] = useState(0)
+
+    const handleImportComplete = useCallback(async () => {
+        setImportCount((count) => count + 1)
+        await loadHistory()
+    }, [loadHistory])
 
     const handleDownload = useCallback(
         async (record: StudentImportHistory) => {
@@ -69,7 +76,7 @@ export default function StudentImport() {
 
             <Card className="student-import-card">
                 <StudentImportPicker
-                    onImportComplete={loadHistory}
+                    onImportComplete={handleImportComplete}
                 />
             </Card>
 
@@ -89,6 +96,7 @@ export default function StudentImport() {
                     loading={historyLoading}
                     downloadingId={downloadingId}
                     onDownload={(record) => void handleDownload(record)}
+                    resetPageKey={importCount}
                 />
             </Card>
         </div>

@@ -5,7 +5,7 @@ import {
 } from '@ant-design/icons'
 import { Button, Empty, Modal, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { toastApiError } from '../../../config/toast'
 import { useAsyncData } from '../../../hooks/useAsyncData'
 import CustomTable from '../../../components/custom/CustomTable'
@@ -34,6 +34,8 @@ interface StudentImportHistoryTableProps {
     loading: boolean
     downloadingId: number | null
     onDownload: (record: StudentImportHistory) => void
+    /** Changes after an import, to show the newest entry on page one. */
+    resetPageKey?: unknown
 }
 
 function getDownloadButton(record: StudentImportHistory) {
@@ -70,6 +72,7 @@ export default function StudentImportHistoryTable({
     loading,
     downloadingId,
     onDownload,
+    resetPageKey,
 }: StudentImportHistoryTableProps) {
     const [errorRecord, setErrorRecord] = useState<StudentImportHistory | null>(
         null,
@@ -89,15 +92,27 @@ export default function StudentImportHistoryTable({
         [departments],
     )
 
+    // Search what the table shows, not the raw ids and status codes.
+    const getHistorySearchText = useCallback(
+        (record: StudentImportHistory) =>
+            [
+                record.file_name,
+                record.system_department_id
+                    ? departmentNames.get(record.system_department_id)
+                    : undefined,
+                record.curriculum_code,
+                record.curriculum_plan_name_th,
+                formatThaiDateTime(record.started_at),
+                record.imported_by,
+                statusDisplay[record.status]?.label,
+            ]
+                .filter(Boolean)
+                .join(' '),
+        [departmentNames],
+    )
+
     const columns = useMemo<ColumnsType<StudentImportHistory>>(
         () => [
-            {
-                title: 'ลำดับ',
-                key: 'sequence',
-                width: 72,
-                align: 'center',
-                render: (_, __, index) => index + 1,
-            },
             {
                 title: 'ชื่อไฟล์',
                 dataIndex: 'file_name',
@@ -221,12 +236,15 @@ export default function StudentImportHistoryTable({
         <>
             <CustomTable<StudentImportHistory>
                 rowKey="id"
-                showNo={false}
+                noColumnTitle="ลำดับ"
+                noColumnWidth={72}
                 columns={columns}
                 dataSource={data}
                 loading={loading}
                 tableLayout={'fixed'}
-                searchPlaceholder="ค้นหาประวัติจากชื่อไฟล์หรือผู้นำเข้า"
+                searchPlaceholder="ค้นหาชื่อไฟล์ ภาควิชา สถานะ หรือผู้นำเข้า"
+                searchText={getHistorySearchText}
+                resetPageKey={resetPageKey}
                 locale={{
                     emptyText: (
                         <Empty
