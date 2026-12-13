@@ -36,7 +36,7 @@
 .advisor-attention-icon { font-size: 20px; color: #b08228; margin-top: 2px; }
 .advisor-attention strong { color: #795e2d; font-size: 14px; }
 .advisor-attention p { margin: 5px 0 0; color: #8b7652; font-size: 13px; line-height: 1.75; }
-.advisor-attention > a { display: inline-flex; gap: 8px; align-items: center; flex-shrink: 0; margin-left: auto; padding-top: 2px; font-size: 13px; }
+.advisor-attention > .ant-btn { display: inline-flex; gap: 8px; align-items: center; flex-shrink: 0; margin-left: auto; padding-top: 2px; font-size: 13px; }
 .advisor-section .ant-card-body { padding: 24px; }
 .advisor-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
 .advisor-section-heading h2 { margin: 0; color: #243e5c; font-size: 17px; font-weight: 600; line-height: 1.6; }
@@ -158,7 +158,7 @@
     .advisor-hero { padding: 22px 20px; } .advisor-metrics { gap: 12px; }
     .advisor-metric .ant-card-body { padding: 16px; } .advisor-metric-top { align-items: flex-start; font-size: 12px; }
     .advisor-metric-icon { width: 30px; height: 30px; font-size: 16px; } .advisor-metric-value { font-size: 32px; }
-    .advisor-attention { flex-wrap: wrap; padding: 16px; } .advisor-attention > div { flex: 1; min-width: 0; } .advisor-attention > a { margin-left: 34px; }
+    .advisor-attention { flex-wrap: wrap; padding: 16px; } .advisor-attention > div { flex: 1; min-width: 0; } .advisor-attention > .ant-btn { margin-left: 34px; }
     .advisor-section .ant-card-body { padding: 18px; } .advisor-section-heading { flex-wrap: wrap; }
     .advisor-gpax-item { padding: 14px; } .advisor-range-caption { font-size: 10px; }
     .advisor-plan-summary { gap: 16px; } .advisor-chart-toolbar { align-items: flex-start; flex-wrap: wrap; }
@@ -219,3 +219,22 @@
 .advisor-follow-up-total .ant-btn { height: auto; padding: 0; font-size: 32px; font-weight: 700; }
 .advisor-follow-up-total strong { font-size: 32px; }
 .advisor-follow-up-total small { flex-basis: 100%; font-weight: 400; font-size: 13px; color: #58697b; }
+
+.advisor-term-filter { margin-bottom: 20px; }
+.advisor-term-selects { display: flex; flex-wrap: wrap; gap: 10px 24px; margin-bottom: 14px; }
+.advisor-term-selects label { display: flex; align-items: center; gap: 8px; font-weight: 600; color: #233b55; }
+.advisor-term-selects .ant-select { min-width: 180px; font-weight: 400; }
+/* Steps along one line: a dot per term, the chosen one filled. */
+.advisor-timeline { display: flex; overflow-x: auto; padding-bottom: 6px; }
+.advisor-timeline button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; flex: 1 0 108px; padding: 4px 6px; border: 0; background: none; color: #506378; font: inherit; cursor: pointer; }
+.advisor-timeline button::before { content: ''; position: absolute; top: 12px; left: 0; right: 0; height: 2px; background: #dce5ef; }
+.advisor-timeline button:first-child::before { left: 50%; }
+.advisor-timeline button:last-child::before { right: 50%; }
+.advisor-step-label { white-space: nowrap; }
+.advisor-step-dot { position: relative; box-sizing: border-box; width: 18px; height: 18px; border: 2px solid #b8c7da; border-radius: 50%; background: #fff; }
+.advisor-timeline button:hover .advisor-step-dot { border-color: #245c9e; }
+.advisor-timeline button[aria-pressed="true"] { color: #1d3a5c; font-weight: 700; }
+.advisor-timeline button[aria-pressed="true"] .advisor-step-dot { border-color: #245c9e; background: #245c9e; box-shadow: 0 0 0 4px #dbe8fa; }
+.advisor-timeline button:focus-visible { outline: 2px solid #245c9e; outline-offset: -2px; border-radius: 6px; }
+.advisor-timeline .ant-tag { margin: 0; }
+.advisor-term-note { margin: 10px 0 0; color: #a94a13; font-size: 13px; }

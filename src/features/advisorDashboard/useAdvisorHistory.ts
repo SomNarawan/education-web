@@ -8,8 +8,8 @@ function handleLoadError(error: unknown) {
     logError('Unable to load advisor history', error)
 }
 
-export function useAdvisorHistory(scope?: DepartmentDashboardScope) {
-    const fetcher = useCallback(() => getAdvisorHistory(scope), [scope])
+export function useAdvisorHistory(scope?: DepartmentDashboardScope, enabled = true) {
+    const fetcher = useCallback(() => enabled ? getAdvisorHistory(scope) : Promise.resolve(null), [scope, enabled])
     const { data, loading, error, reload } = useAsyncData<AdvisorHistory | null>(
         fetcher,
         { initialData: null, onError: handleLoadError },

@@ -7,8 +7,32 @@ type GpaxRangeKey =
 
 export type GpaxRanges = Record<GpaxRangeKey, number>
 
+export type AcademicCalendarKey = 'thai' | 'international'
+
+export interface DashboardTerm {
+    // CE year, as the API sends it.
+    academicYear: number
+    semester: number
+}
+
 export interface DepartmentDashboardScope {
     teacherId?: string
+    calendar?: AcademicCalendarKey
+    curriculumId?: number
+    // A past term to look back at; without it the latest data is shown.
+    term?: DashboardTerm
+}
+
+export interface DepartmentCurriculum {
+    id: number
+    name: string
+    revision_year: number | null
+    calendar: AcademicCalendarKey
+}
+
+export interface DepartmentDashboardOptions {
+    calendars: { key: AcademicCalendarKey; current_term: { academic_year: number; semester_order: number } | null }[]
+    curricula: DepartmentCurriculum[]
 }
 
 export interface DepartmentAdvisorSummary {
@@ -166,6 +190,18 @@ interface AdvisorSummaryDataQuality {
     // usually grades were never imported.
     gpax_zero: number
     gpax_missing: number
+    students: AdvisorGpaxIssueStudent[]
+}
+
+export interface AdvisorGpaxIssueStudent {
+    id: number
+    student_code: string
+    full_name_th: string
+    study_year: number | null
+    current_gpax: number | null
+    status: 'studying' | 'graduated'
+    // Department dashboard only.
+    advisor_name?: string | null
 }
 
 // GPA by study year and plan status counts per term. The students of a term are loaded when it is opened.

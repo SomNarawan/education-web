@@ -1,13 +1,26 @@
 import api from '../config/axios'
-import type { AdvisorHistory, AdvisorHistoryStudent, AdvisorPrerequisiteSubject, AdvisorSource, AdvisorSourceStatus, AdvisorSummary, AdvisorWarehouseSyncStatus, DepartmentDashboardScope, GpaxRanges } from '../types/AdvisorSummary'
+import type { AdvisorHistory, AdvisorHistoryStudent, AdvisorPrerequisiteSubject, AdvisorSource, AdvisorSourceStatus, AdvisorSummary, AdvisorWarehouseSyncStatus, DepartmentDashboardOptions, DepartmentDashboardScope, GpaxRanges } from '../types/AdvisorSummary'
 import type { ApiResponse } from '../types/ApiResponse'
 
 async function getDashboardData<T>(path: string, scope?: DepartmentDashboardScope): Promise<T> {
     const base = scope ? '/students/department-dashboard' : '/students/advisor-summary'
-    const response = await api.get<ApiResponse<T>>(base + path, {
-        params: scope?.teacherId ? { teacher_id: scope.teacherId } : undefined,
-    })
+    const response = await api.get<ApiResponse<T>>(base + path, { params: scope && scopeParams(scope) })
     return response.data.data
+}
+
+// Empty values are left out by axios, so an unfiltered scope sends nothing.
+function scopeParams({ teacherId, calendar, curriculumId, term }: DepartmentDashboardScope) {
+    return {
+        teacher_id: teacherId || undefined,
+        calendar,
+        curriculum_id: curriculumId,
+        academic_year: term?.academicYear,
+        semester: term?.semester,
+    }
+}
+
+export function getDepartmentDashboardOptions(): Promise<DepartmentDashboardOptions> {
+    return getDashboardData('/options', {})
 }
 
 export function getAdvisorSummary(scope?: DepartmentDashboardScope): Promise<AdvisorSummary> {

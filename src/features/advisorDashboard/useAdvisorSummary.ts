@@ -10,8 +10,8 @@ function handleLoadError(error: unknown) {
     toastApiError(error, 'โหลดข้อมูลภาพรวมนิสิตในที่ปรึกษาไม่สำเร็จ')
 }
 
-export function useAdvisorSummary(scope?: DepartmentDashboardScope) {
-    const fetcher = useCallback(() => getAdvisorSummary(scope), [scope])
+export function useAdvisorSummary(scope?: DepartmentDashboardScope, enabled = true) {
+    const fetcher = useCallback(() => enabled ? getAdvisorSummary(scope) : Promise.resolve(null), [scope, enabled])
     const { data, error, loading, reload } = useAsyncData<AdvisorSummary | null>(
         fetcher,
         { initialData: null, onError: handleLoadError, keepPreviousData: !!scope },
