@@ -266,6 +266,9 @@ export default function StudentImportPicker({
         )
 
         if (validationError) {
+            // Drop the earlier file too, so Import cannot send a file other
+            // than the one just picked.
+            setSelectedFile(null)
             setFileError(validationError)
             return Upload.LIST_IGNORE
         }
