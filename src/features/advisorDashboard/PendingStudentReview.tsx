@@ -4,6 +4,7 @@ import { ArrowLeftOutlined, ArrowRightOutlined, SearchOutlined } from '@ant-desi
 import { Button, Empty, Input, Select } from 'antd'
 import { Link } from 'react-router-dom'
 import type { AdvisorHistoryStudent, AdvisorPendingCourse } from '../../types/AdvisorSummary'
+import { assessedTermLabel, followUpReasonText, splitByFollowUp } from './planStatus'
 
 type SortField = 'pending_credits' | 'pending_count' | 'gpax'
 const unitLabels: Record<string, string> = { credit: 'หน่วยกิต', course: 'วิชา', hour: 'ชั่วโมง', day: 'วัน', week: 'สัปดาห์' }
@@ -116,7 +117,10 @@ export default function PendingStudentReview({ students, termLabel }: PendingRev
             const ascending = sort === 'gpax' ? !reverseOrder : reverseOrder
             return ascending ? first - second : second - first
         })
-    const selected = rows.find((student) => student.id === selectedId) ?? rows[0]
+    // Current lists are split into who to contact first and the others; each keeps the chosen order.
+    const groups = historical ? null : splitByFollowUp(rows)
+    const ordered = groups ? [...groups.first, ...groups.rest] : rows
+    const selected = ordered.find((student) => student.id === selectedId) ?? ordered[0]
     const amounts = outstandingAmounts(rows)
     const totalCount = () => {
         const known = rows.filter((student) => student.pending_count != null)
@@ -133,10 +137,23 @@ export default function PendingStudentReview({ students, termLabel }: PendingRev
         setShowMobileDetail(false)
         requestAnimationFrame(() => activeButton.current?.focus({ preventScroll: true }))
     }
+    const nameItem = (student: AdvisorHistoryStudent) => {
+        const year = yearOf(student, historical)
+        const studentAmounts = historical ? '' : outstandingAmounts([student])
+        const reasons = historical ? '' : followUpReasonText(student)
+        return <li key={student.id}><button type="button" aria-pressed={selected?.id === student.id}
+            ref={selected?.id === student.id ? activeButton : undefined} onClick={() => showStudent(student)}>
+            <strong>{student.full_name_th || student.student_code}</strong>
+            {reasons && <span className="advisor-follow-up">{reasons}</span>}
+            <span>{student.student_code} · {year == null ? 'ไม่ระบุชั้นปี' : `ชั้นปีที่ ${year}`}</span>
+            {student.advisor_name !== undefined && <span>{advisorLabel} · {student.advisor_name ?? 'ยังไม่ได้กำหนด'}</span>}
+            <span>{pendingSummary(student, historical)}{studentAmounts && ` · ${studentAmounts}`}</span>
+            {!historical && <span>{assessedTermLabel(student.latest_grade_term)}</span>}
+        </button></li>
+    }
     if (!students.length) return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={historical ? 'ไม่มีนิสิตที่เรียนไม่ตามแผนในภาคนี้' : 'ไม่มีนิสิตที่ยังเรียนไม่ตามแผน'} />
-    const latestTerm = selected?.latest_grade_term?.term_label
     const selectedAmounts = selected ? outstandingAmounts([selected]) : ''
-    const heading = termLabel ?? (latestTerm ? `ข้อมูลถึงปีการศึกษา ${latestTerm}` : 'ยังไม่มีข้อมูลภาคเรียนล่าสุด')
+    const heading = termLabel ?? assessedTermLabel(selected?.latest_grade_term)
     return <>
         <p className="advisor-review-total" aria-live="polite">
             {query ? 'พบ' : 'ทั้งหมด'} {number(rows.length)} คน
@@ -151,23 +168,25 @@ export default function PendingStudentReview({ students, termLabel }: PendingRev
                     onChange={(field) => { setSort(field); setReverseOrder(false) }} options={sortOptions} />
                     <Button onClick={() => setReverseOrder(!reverseOrder)} aria-label="สลับทิศทางการเรียงรายชื่อ">{(sort === 'gpax') !== reverseOrder ? 'น้อยไปมาก' : 'มากไปน้อย'}</Button>
                 </div>
-                <ul className="advisor-review-names">{rows.map((student) => {
-                    const year = yearOf(student, historical)
-                    const studentAmounts = historical ? '' : outstandingAmounts([student])
-                    return <li key={student.id}><button type="button" aria-pressed={selected?.id === student.id}
-                        ref={selected?.id === student.id ? activeButton : undefined} onClick={() => showStudent(student)}>
-                        <strong>{student.full_name_th || student.student_code}</strong>
-                        <span>{student.student_code} · {year == null ? 'ไม่ระบุชั้นปี' : `ชั้นปีที่ ${year}`}</span>
-                        {student.advisor_name !== undefined && <span>{advisorLabel} · {student.advisor_name ?? 'ยังไม่ได้กำหนด'}</span>}
-                        <span>{pendingSummary(student, historical)}{studentAmounts && ` · ${studentAmounts}`}</span>
-                    </button></li>
-                })}</ul>
+                <ul className="advisor-review-names">
+                    {!groups ? rows.map(nameItem) : <>
+                        {groups.first.length > 0 && <li className="advisor-review-group">ควรติดตามก่อน {number(groups.first.length)} คน
+                            <small>GPAX ต่ำกว่า 2.00 หรือเรียนเกินระยะเวลาหลักสูตร</small></li>}
+                        {groups.first.map(nameItem)}
+                        {groups.rest.length > 0 && <li className="advisor-review-group">ควรติดตาม {number(groups.rest.length)} คน
+                            <small>ยังไม่ตามแผน</small></li>}
+                        {groups.rest.map(nameItem)}
+                    </>}
+                </ul>
                 {!rows.length && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="ไม่พบนิสิตที่ตรงกับคำค้นหา" />}
             </section>
             {selected && <section key={selected.id} className="advisor-review-detail" aria-label="รายละเอียดวิชาค้าง">
                 <Button className="advisor-review-back" ref={backButton} icon={<ArrowLeftOutlined />} onClick={backToList}>กลับไปรายชื่อ</Button>
                 <header><h3>{selected.full_name_th || selected.student_code}</h3>
-                    <div className="advisor-course-meta">{selected.student_code} · {historical ? 'GPAX ณ สิ้นภาค' : 'GPAX'} {gpaxOf(selected, historical)?.toFixed(2) ?? 'รอข้อมูล'}</div>
+                    {!historical && followUpReasonText(selected) && <div className="advisor-follow-up">{followUpReasonText(selected)}</div>}
+                    <div className="advisor-course-meta">{selected.student_code}
+                        {/* A low GPAX is already named as a reason above. */}
+                        {(historical || !selected.follow_up_reasons?.includes('low_gpax')) && ` · ${historical ? 'GPAX ณ สิ้นภาค' : 'GPAX'} ${gpaxOf(selected, historical)?.toFixed(2) ?? 'รอข้อมูล'}`}</div>
                     {selected.advisor_name !== undefined && <div className="advisor-course-meta">{advisorLabel} · {selected.advisor_name ?? 'ยังไม่ได้กำหนด'}</div>}
                     <div className="advisor-course-meta">{heading}{historical && selectedAmounts && ` · ค้าง ${selectedAmounts}`}</div>
                     <h4>{pendingSummary(selected, historical)}</h4>

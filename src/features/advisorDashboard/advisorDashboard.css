@@ -86,7 +86,6 @@
 .advisor-section:has(.advisor-report-pair) { container-type: inline-size; }
 @container (min-width: 900px) {
     .advisor-report-cohort { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
-    .advisor-report-term { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 }
 .advisor-annual-years { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 410px), 1fr)); gap: 20px; }
 .advisor-annual-year { padding: 16px; border: 1px solid #e7edf5; border-radius: 12px; }
@@ -209,3 +208,14 @@
     .advisor-review .advisor-review-back { display: inline-flex; margin-bottom: 12px; }
 }
 
+.advisor-assessed-older { color: #a94a13; font-size: 13px; }
+.advisor-over-duration { margin: 8px 0 0; color: #233b55; }
+.advisor-missing-courses { margin: 0; padding-left: 16px; }
+.advisor-review-group { padding: 10px 12px 4px; font-weight: 600; color: #233b55; }
+.advisor-review-group small { display: block; font-weight: 400; color: #58697b; }
+.advisor-review-names button span.advisor-follow-up, .advisor-follow-up { color: #a94a13; font-weight: 600; }
+.advisor-group-title { margin: 8px 0 0; font-size: 20px; font-weight: 700; color: #1d3a5c; }
+.advisor-follow-up-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid #e7edf5; font-size: 16px; font-weight: 600; color: #233b55; }
+.advisor-follow-up-total .ant-btn { height: auto; padding: 0; font-size: 32px; font-weight: 700; }
+.advisor-follow-up-total strong { font-size: 32px; }
+.advisor-follow-up-total small { flex-basis: 100%; font-weight: 400; font-size: 13px; color: #58697b; }

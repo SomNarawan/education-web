@@ -15,8 +15,12 @@ export interface DepartmentAdvisorSummary {
     teacher_id: string | null
     teacher_full_name: string | null
     studying: number
+    // Studying, off plan students that have a reason to be contacted first.
+    follow_up: number
     plan: PlanStatusCounts
 }
+
+export type AdvisorFollowUpReason = 'low_gpax' | 'over_duration'
 
 export interface AdvisorHistoryStudent {
     id: number
@@ -36,11 +40,17 @@ export interface AdvisorHistoryStudent {
     pending_credits?: number | null
     pending_courses?: AdvisorPendingCourse[] | null
     unassessed_courses?: AdvisorPendingCourse[]
-    // Overview only: the latest term with grades of this student.
+    // Current lists: the latest term with grades of this student.
     latest_grade_term?: AdvisorLatestGradeTerm | null
+    // Studying students only: past the last study year of their study plan.
+    over_duration?: boolean
+    // Off plan lists only: why this student should be contacted before the others.
+    follow_up_reasons?: AdvisorFollowUpReason[]
+    // Department rosters only.
+    admission_channel?: string | null
 }
 
-interface AdvisorLatestGradeTerm {
+export interface AdvisorLatestGradeTerm {
     academic_year: number
     semester_order: number
     term_label: string
@@ -103,6 +113,8 @@ export interface AdvisorAcademicTerm {
     unknown: number
     incomplete_curriculum?: boolean
     curriculum_unavailable?: number
+    // Students studying now with no result in this term; null outside the first and second semester.
+    no_result_count?: number | null
 }
 
 interface AdvisorSummaryTotals {
@@ -182,6 +194,7 @@ export interface AdvisorSummary {
     studying_by_study_year: AdvisorSummaryStudyYear[]
     plan_status: PlanStatusCounts
     off_plan_students: AdvisorHistoryStudent[]
+    over_duration_count: number
     unit_review_students?: AdvisorHistoryStudent[]
     by_entry_year: AdvisorSummaryEntryYear[]
     data_quality: AdvisorSummaryDataQuality

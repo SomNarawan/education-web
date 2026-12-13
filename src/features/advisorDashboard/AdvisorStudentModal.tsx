@@ -6,10 +6,12 @@ import type { ColumnsType } from 'antd/es/table'
 import { Link } from 'react-router-dom'
 import type { AdvisorHistoryStudent } from '../../types/AdvisorSummary'
 
+import OverDurationTag from './OverDurationTag'
 import PendingStudentReview from './PendingStudentReview'
+import { assessedTermLabel } from './planStatus'
 
 const groupLabels: Record<string, string> = {
-    on_plan: 'ตามแผน', off_plan: 'ไม่ตามแผน', retired: 'พ้นสภาพนิสิต', unknown: 'รอข้อมูล',
+    on_plan: 'ตามแผน', off_plan: 'ไม่ตามแผน', retired: 'พ้นสภาพนิสิต', unknown: 'รอประเมิน',
     curriculum_unavailable: 'โหลดข้อมูลหลักสูตรไม่ได้',
     studying: 'กำลังศึกษา', graduated: 'จบการศึกษา', other: 'สถานะอื่น',
     range_3_25_4_00: '3.25 – 4.00', range_2_00_3_24: '2.00 – 3.24',
@@ -26,8 +28,7 @@ interface AdvisorStudentModalProps {
     gradeContext?: 'current' | 'annual' | 'term'
     showPending?: boolean
     pendingTermLabel?: string
-    // Show the latest term with grades of each student, and wait for rows that are still loading.
-    showLatestTerm?: boolean
+    // Wait for rows that are still loading.
     loading?: boolean
 }
 
@@ -40,7 +41,7 @@ export default function AdvisorStudentModal({ title, students, loading = false, 
     </Modal>
 }
 
-function StudentRoster({ students, gradeContext = 'current', showLatestTerm = false, loading }: Pick<AdvisorStudentModalProps, 'students' | 'gradeContext' | 'showLatestTerm' | 'loading'>) {
+function StudentRoster({ students, gradeContext = 'current', loading }: Pick<AdvisorStudentModalProps, 'students' | 'gradeContext' | 'loading'>) {
     const studentLink = useAdvisorStudentLink()
     const [filter, setFilter] = useState('all')
     const [search, setSearch] = useState('')
@@ -54,21 +55,20 @@ function StudentRoster({ students, gradeContext = 'current', showLatestTerm = fa
     const gradeField = isTerm ? 'gpax' : 'current_gpax'
     const columns: ColumnsType<AdvisorHistoryStudent> = [
         { title: 'รหัสนิสิต', dataIndex: 'student_code', width: 145, render: (code: string, row) => <Link {...studentLink(row.id)}>{code}</Link> },
-        { title: 'ชื่อ–นามสกุล', dataIndex: 'full_name_th', width: 230, render: (name: string) => <strong className="advisor-student-name">{name || '—'}</strong> },
+        { title: 'ชื่อ–นามสกุล', dataIndex: 'full_name_th', width: 230, render: (name: string, row) => <>
+            <strong className="advisor-student-name">{name || '—'}</strong>
+            {row.over_duration && <div><OverDurationTag /></div>}
+        </> },
         { title: isTerm ? 'ชั้นปีในภาคนั้น' : 'ชั้นปี', dataIndex: yearField, width: isTerm ? 125 : 85, align: 'center', render: (year: number | null | undefined) => year == null ? '—' : `ปี ${year}` },
         { title: isTerm ? 'GPAX ณ สิ้นภาค' : 'GPAX', dataIndex: gradeField, width: isTerm ? 140 : 90, align: 'right', render: grade, sorter: (a, b) => (a[gradeField] ?? -1) - (b[gradeField] ?? -1) },
     ]
     if (gradeContext === 'annual') columns.push({ title: 'GPA ปีที่เลือก', dataIndex: 'gpa', width: 125, align: 'right', render: grade })
-    if (showLatestTerm) {
-        const termRank = (student: AdvisorHistoryStudent) => student.latest_grade_term ? student.latest_grade_term.academic_year * 10 + student.latest_grade_term.semester_order : 0
-        const newest = (students ?? []).reduce<AdvisorHistoryStudent | null>((best, student) => best === null || termRank(student) > termRank(best) ? student : best, null)?.latest_grade_term?.term_label
-        columns.push({ title: 'ข้อมูลเกรดล่าสุด', key: 'latest_term', width: 150, render: (_, student) => {
-            const label = student.latest_grade_term?.term_label
-            return label ? <Tag color={label === newest ? 'default' : 'orange'}>{label}</Tag> : 'ไม่มีข้อมูลภาคเรียน'
-        } })
-    }
-    columns.push({ title: isTerm ? 'สถานะในภาคนั้น' : showLatestTerm ? 'สถานะตามแผน' : 'กลุ่ม', key: 'group', width: 155, render: (_, student) => <>
+    // The newest term in the list; an assessment that stops earlier is highlighted.
+    const termRank = (student: AdvisorHistoryStudent) => student.latest_grade_term ? student.latest_grade_term.academic_year * 10 + student.latest_grade_term.semester_order : 0
+    const newest = Math.max(0, ...(students ?? []).map(termRank))
+    columns.push({ title: isTerm ? 'สถานะในภาคนั้น' : gradeContext === 'annual' ? 'กลุ่ม' : 'สถานะ', key: 'group', width: 230, render: (_, student) => <>
         <Tag>{groupLabels[group(student)] ?? group(student)}</Tag>
+        {student.latest_grade_term !== undefined && <div className={termRank(student) < newest ? 'advisor-assessed-older' : 'advisor-course-meta'}>{assessedTermLabel(student.latest_grade_term)}</div>}
         {!!student.unassessed_courses?.length && <div className="advisor-course-meta">ยังประเมินไม่ได้ · {student.unassessed_courses.map(course => course.course_name || course.course_code || 'ไม่ระบุชื่อวิชา').join(', ')}</div>}
     </> })
     columns.push({ title: '', key: 'detail', width: 160, render: (_, row) => <Link {...studentLink(row.id)}>ดูรายละเอียด <ArrowRightOutlined /></Link> })

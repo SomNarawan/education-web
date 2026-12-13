@@ -28,6 +28,11 @@ export async function getAdvisorTermStudents(academicYear: number, semester: num
     return data.students
 }
 
+export async function getAdvisorTermMissingStudents(academicYear: number, semester: number, scope?: DepartmentDashboardScope): Promise<AdvisorHistoryStudent[]> {
+    const data = await getDashboardData<{ students: AdvisorHistoryStudent[] }>(`/history/${academicYear}/${semester}/missing`, scope)
+    return data.students
+}
+
 export async function getAdvisorPrerequisites(subjectIds: number[], signal: AbortSignal): Promise<AdvisorPrerequisiteSubject[]> {
     const response = await api.post<ApiResponse<AdvisorPrerequisiteSubject[]>>(
         '/students/advisor-dashboard/prerequisites',
