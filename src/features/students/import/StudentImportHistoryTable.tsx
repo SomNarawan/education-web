@@ -94,7 +94,7 @@ export default function StudentImportHistoryTable({
             {
                 title: 'ลำดับ',
                 key: 'sequence',
-                width: 60,
+                width: 72,
                 align: 'center',
                 render: (_, __, index) => index + 1,
             },
@@ -176,7 +176,7 @@ export default function StudentImportHistoryTable({
                 title: 'สาเหตุ',
                 dataIndex: 'error_message',
                 key: 'error_message',
-                width: 60,
+                width: 80,
                 align: 'center',
                 render: (value: string | null, record) =>
                     value ? (

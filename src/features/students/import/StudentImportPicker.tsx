@@ -429,7 +429,10 @@ export default function StudentImportPicker({
                         danger
                         icon={<DeleteOutlined />}
                         disabled={importing}
-                        onClick={() => setSelectedFile(null)}
+                        onClick={() => {
+                            setSelectedFile(null)
+                            setFileError(null)
+                        }}
                     >
                         ลบไฟล์
                     </Button>
