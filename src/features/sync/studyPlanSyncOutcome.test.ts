@@ -42,6 +42,15 @@ describe('getStudyPlanSyncOutcome', () => {
         expect(outcome.record.resultMessage).toContain('แผนปกติ')
     })
 
+    it('says the plan was updated when it changed but has no students', () => {
+        const outcome = getStudyPlanSyncOutcome(result({ plan_changed: true }))
+
+        expect(outcome.notice).toEqual({
+            type: 'success',
+            message: 'Sync แผนการเรียนสำเร็จ · อัปเดตแผนแล้ว ไม่มีนิสิตในแผนนี้',
+        })
+    })
+
     it('warns when some students failed', () => {
         const outcome = getStudyPlanSyncOutcome(result({
             status: 'partial_success',

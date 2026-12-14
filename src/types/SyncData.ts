@@ -48,6 +48,8 @@ export interface SyncResult {
     updated_by: string | null
     academic_year_results?: AcademicCalendarSyncYearResult[]
     skip_reasons?: SystemMasterDataSkipReason[]
+    /** Study plan syncs: whether CMIS had a newer plan than the one stored. */
+    plan_changed?: boolean
 }
 
 export interface SyncHistoryRecord {
