@@ -10,15 +10,18 @@ import { Button, Card, Typography } from 'antd'
 import { toast, toastApiError } from '../../config/toast'
 import RefreshButton from '../../components/custom/RefreshButton'
 import { renderRequiredFormMark } from '../../components/custom/RequiredFormMark'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { DragEvent } from 'react'
 import { updateStudentAdvisors } from '../../services/advisorAssignmentService'
+import ConfirmModal from '../../components/custom/ConfirmModal'
 import ListOfValueSelect from '../../components/custom/ListOfValueSelect'
+import { getApiErrorStatus, getApiFieldErrors } from '../../utils/apiError'
 import { logError } from '../../utils/logger'
 import {
     filterStudents,
     getAssignmentChanges,
     moveStudentsBetweenLists,
+    visibleIds,
     type StudentListSide,
 } from './advisorAssignmentUtils'
 import AdvisorStudentPanel from './AdvisorStudentPanel'
@@ -32,6 +35,14 @@ const { Text } = Typography
 interface DragPayload {
     side: StudentListSide
     studentIds: number[]
+}
+
+// A save refused for one of these was answered from data another admin changed
+// after the lists loaded.
+const STALE_LIST_FIELDS = ['assign_student_ids', 'remove_student_ids', 'student_ids']
+
+interface PendingDiscard {
+    run: () => void
 }
 
 export default function AdvisorAssignmentPage() {
@@ -57,6 +68,9 @@ export default function AdvisorAssignmentPage() {
     const [assignedSearchText, setAssignedSearchText] = useState('')
     const [saving, setSaving] = useState(false)
     const [dragPayload, setDragPayload] = useState<DragPayload | null>(null)
+    const [pendingDiscard, setPendingDiscard] = useState<PendingDiscard | null>(
+        null,
+    )
 
     const options = useAdvisorAssignmentOptions(selectedCurriculumId)
 
@@ -91,6 +105,35 @@ export default function AdvisorAssignmentPage() {
         assignmentChanges.assignStudentIds.length > 0 ||
         assignmentChanges.removeStudentIds.length > 0
 
+    // The buttons act on the rows the search shows, never on hidden ones.
+    const visibleSelectedUnassignedIds = useMemo(
+        () => visibleIds(selectedUnassignedIds, filteredUnassignedStudents),
+        [filteredUnassignedStudents, selectedUnassignedIds],
+    )
+    const visibleSelectedAssignedIds = useMemo(
+        () => visibleIds(selectedAssignedIds, filteredAssignedStudents),
+        [filteredAssignedStudents, selectedAssignedIds],
+    )
+
+    // Leaving the page drops moves not saved yet; let the browser ask.
+    useEffect(() => {
+        if (!hasAssignmentChanges) return
+
+        const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+        window.addEventListener('beforeunload', warn)
+
+        return () => window.removeEventListener('beforeunload', warn)
+    }, [hasAssignmentChanges])
+
+    /** Runs `action` at once, or after the user agrees to drop unsaved moves. */
+    const confirmDiscard = (action: () => void) => {
+        if (hasAssignmentChanges) {
+            setPendingDiscard({ run: action })
+        } else {
+            action()
+        }
+    }
+
     const moveStudents = (
         sourceSide: StudentListSide,
         studentIds: number[],
@@ -115,8 +158,8 @@ export default function AdvisorAssignmentPage() {
     ) => {
         const selectedIds =
             side === 'unassigned'
-                ? selectedUnassignedIds
-                : selectedAssignedIds
+                ? visibleSelectedUnassignedIds
+                : visibleSelectedAssignedIds
         const studentIds = selectedIds.includes(studentId)
             ? selectedIds
             : [studentId]
@@ -148,34 +191,43 @@ export default function AdvisorAssignmentPage() {
         setAssignedSearchText('')
     }
 
-    const handleCurriculumChange = (curriculumId?: number) => {
+    const changeCurriculum = (curriculumId?: number) => {
         setSelectedCurriculumId(curriculumId)
         setSelectedStudyPlanId(undefined)
         setSelectedTeacherId(undefined)
         resetListControls()
     }
 
-    const handleStudyPlanChange = (studyPlanId?: number) => {
-        setSelectedStudyPlanId(studyPlanId)
-        setSelectedTeacherId(undefined)
-        resetListControls()
-    }
+    const handleCurriculumChange = (curriculumId?: number) =>
+        confirmDiscard(() => changeCurriculum(curriculumId))
 
-    const handleTeacherChange = (teacherId: string) => {
-        setSelectedTeacherId(teacherId)
-        resetListControls()
-    }
+    const handleStudyPlanChange = (studyPlanId?: number) =>
+        confirmDiscard(() => {
+            setSelectedStudyPlanId(studyPlanId)
+            setSelectedTeacherId(undefined)
+            resetListControls()
+        })
 
-    const handleStudentStatusChange = (studentStatusId: number) => {
-        setSelectedStudentStatusId(studentStatusId)
-        resetListControls()
-    }
+    const handleTeacherChange = (teacherId: string) =>
+        confirmDiscard(() => {
+            setSelectedTeacherId(teacherId)
+            resetListControls()
+        })
 
-    const handleClearSearch = () => {
-        handleCurriculumChange(undefined)
-        setSelectedStudentStatusId(undefined)
-        setDragPayload(null)
-    }
+    const handleStudentStatusChange = (studentStatusId: number) =>
+        confirmDiscard(() => {
+            setSelectedStudentStatusId(studentStatusId)
+            resetListControls()
+        })
+
+    const handleClearSearch = () =>
+        confirmDiscard(() => {
+            changeCurriculum(undefined)
+            setSelectedStudentStatusId(undefined)
+            setDragPayload(null)
+        })
+
+    const handleRefresh = () => confirmDiscard(reloadStudents)
 
     const handleSave = async () => {
         const teacher = options.teacherOptions.find(
@@ -216,6 +268,19 @@ export default function AdvisorAssignmentPage() {
         } catch (error) {
             logError('Unable to save student advisors', error)
             toastApiError(error, 'บันทึกอาจารย์ที่ปรึกษาไม่สำเร็จ')
+
+            // Nothing was saved, and the lists no longer match the database:
+            // show what it holds now rather than let the user retry blindly.
+            const fieldErrors = getApiFieldErrors(error)
+            if (
+                getApiErrorStatus(error) === 422 &&
+                STALE_LIST_FIELDS.some((field) => field in fieldErrors)
+            ) {
+                setSelectedUnassignedIds([])
+                setSelectedAssignedIds([])
+                reloadStudents()
+                toast.info('โหลดรายชื่อนิสิตล่าสุดแล้ว กรุณาเลือกนิสิตใหม่อีกครั้ง')
+            }
         } finally {
             setSaving(false)
         }
@@ -239,7 +304,7 @@ export default function AdvisorAssignmentPage() {
                 <RefreshButton
                     loading={loadingStudents}
                     disabled={!filtersReady || saving}
-                    onClick={reloadStudents}
+                    onClick={handleRefresh}
                 />
             </div>
 
@@ -380,12 +445,12 @@ export default function AdvisorAssignmentPage() {
                             icon={<ArrowRightOutlined />}
                             disabled={
                                 !filtersReady ||
-                                selectedUnassignedIds.length === 0
+                                visibleSelectedUnassignedIds.length === 0
                             }
                             onClick={() =>
                                 moveStudents(
                                     'unassigned',
-                                    selectedUnassignedIds,
+                                    visibleSelectedUnassignedIds,
                                 )
                             }
                         >
@@ -395,25 +460,32 @@ export default function AdvisorAssignmentPage() {
                             icon={<DoubleRightOutlined />}
                             disabled={
                                 !filtersReady ||
-                                unassignedStudents.length === 0
+                                filteredUnassignedStudents.length === 0
                             }
                             onClick={() =>
                                 moveStudents(
                                     'unassigned',
-                                    unassignedStudents.map((student) => student.id),
+                                    filteredUnassignedStudents.map(
+                                        (student) => student.id,
+                                    ),
                                 )
                             }
                         >
-                            เพิ่มทั้งหมด
+                            {unassignedSearchText.trim()
+                                ? 'เพิ่มทั้งหมดที่ค้นพบ'
+                                : 'เพิ่มทั้งหมด'}
                         </Button>
                         <Button
                             icon={<ArrowLeftOutlined />}
                             disabled={
                                 !filtersReady ||
-                                selectedAssignedIds.length === 0
+                                visibleSelectedAssignedIds.length === 0
                             }
                             onClick={() =>
-                                moveStudents('assigned', selectedAssignedIds)
+                                moveStudents(
+                                    'assigned',
+                                    visibleSelectedAssignedIds,
+                                )
                             }
                         >
                             นำออก
@@ -422,16 +494,20 @@ export default function AdvisorAssignmentPage() {
                             icon={<DoubleLeftOutlined />}
                             disabled={
                                 !filtersReady ||
-                                assignedStudents.length === 0
+                                filteredAssignedStudents.length === 0
                             }
                             onClick={() =>
                                 moveStudents(
                                     'assigned',
-                                    assignedStudents.map((student) => student.id),
+                                    filteredAssignedStudents.map(
+                                        (student) => student.id,
+                                    ),
                                 )
                             }
                         >
-                            นำออกทั้งหมด
+                            {assignedSearchText.trim()
+                                ? 'นำออกทั้งหมดที่ค้นพบ'
+                                : 'นำออกทั้งหมด'}
                         </Button>
                     </div>
 
@@ -473,6 +549,22 @@ export default function AdvisorAssignmentPage() {
                     </Button>
                 </div>
             </Card>
+
+            <ConfirmModal
+                open={pendingDiscard !== null}
+                title="ยกเลิกการเปลี่ยนแปลงที่ยังไม่บันทึก?"
+                okText="ยกเลิกการเปลี่ยนแปลง"
+                okButtonProps={{ danger: true }}
+                cancelText="กลับไปแก้ไขต่อ"
+                onOk={() => {
+                    pendingDiscard?.run()
+                    setPendingDiscard(null)
+                }}
+                onCancel={() => setPendingDiscard(null)}
+            >
+                มีนิสิตที่ย้ายแล้วแต่ยังไม่ได้กด "บันทึกการกำหนด"
+                ถ้าทำต่อ การย้ายเหล่านี้จะหายไป
+            </ConfirmModal>
         </div>
     )
 }

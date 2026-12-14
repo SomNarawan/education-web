@@ -86,3 +86,15 @@ export function moveStudentsBetweenLists(
         ]),
     }
 }
+
+/** The ticked ids among the rows the search shows, in their order. */
+export function visibleIds(
+    selectedIds: number[],
+    visibleStudents: AdvisorAssignmentStudent[],
+) {
+    const selected = new Set(selectedIds)
+
+    return visibleStudents
+        .map((student) => student.id)
+        .filter((id) => selected.has(id))
+}
