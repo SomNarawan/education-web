@@ -4,7 +4,10 @@ import type {
     GradeImportDownload,
     GradeImportHistory,
 } from '../types/GradeImport'
-import { getDownloadFileName } from '../features/imports/importUtils'
+import {
+    fileDownloadRequest,
+    getDownloadFileName,
+} from '../features/imports/importUtils'
 
 export async function getGradeImportHistory(): Promise<GradeImportHistory[]> {
     const response = await api.get<ApiResponse<GradeImportHistory[]>>(
@@ -34,9 +37,10 @@ export async function importGrades(
 }
 
 export async function downloadGradeImportTemplate(): Promise<Blob> {
-    const response = await api.get<Blob>('/grades/import/template', {
-        responseType: 'blob',
-    })
+    const response = await api.get<Blob>(
+        '/grades/import/template',
+        fileDownloadRequest,
+    )
 
     return response.data
 }
@@ -44,9 +48,10 @@ export async function downloadGradeImportTemplate(): Promise<Blob> {
 export async function downloadGradeImportResult(
     importId: number,
 ): Promise<GradeImportDownload> {
-    const response = await api.get<Blob>(`/imports/${importId}/result`, {
-        responseType: 'blob',
-    })
+    const response = await api.get<Blob>(
+        `/imports/${importId}/result`,
+        fileDownloadRequest,
+    )
 
     return {
         blob: response.data,

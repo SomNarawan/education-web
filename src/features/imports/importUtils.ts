@@ -69,6 +69,16 @@ export function validateXlsxImportFile(
     return null
 }
 
+/**
+ * Request options for downloading an import file. The file can change at
+ * the same URL (a new template), so the browser must not answer from its
+ * cache.
+ */
+export const fileDownloadRequest = {
+    responseType: 'blob',
+    headers: { 'Cache-Control': 'no-cache' },
+} as const
+
 export function getDownloadFileName(
     headers: unknown,
     fallbackFileName: string,

@@ -6,7 +6,10 @@ import type {
     StudentImportHistory,
     StudentImportResult,
 } from '../types/StudentImport'
-import { getDownloadFileName } from '../features/imports/importUtils'
+import {
+    fileDownloadRequest,
+    getDownloadFileName,
+} from '../features/imports/importUtils'
 import { parseStudentImportSummary } from '../features/students/import/studentImportUtils'
 
 export async function getStudentImportHistory(): Promise<
@@ -52,9 +55,10 @@ export async function importStudents(
 export async function downloadStudentImportResult(
     importId: number,
 ): Promise<StudentImportDownload> {
-    const response = await api.get<Blob>(`/imports/${importId}/result`, {
-        responseType: 'blob',
-    })
+    const response = await api.get<Blob>(
+        `/imports/${importId}/result`,
+        fileDownloadRequest,
+    )
 
     return {
         blob: response.data,
@@ -69,8 +73,8 @@ export async function downloadStudentImportTemplate(
     curriculumId: number,
 ): Promise<Blob> {
     const response = await api.get<Blob>('/students/import/template', {
+        ...fileDownloadRequest,
         params: { curriculum_id: curriculumId },
-        responseType: 'blob',
     })
 
     return response.data
