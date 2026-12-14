@@ -110,6 +110,22 @@ describe('restoreGradePrediction', () => {
         expect(restored.courseIds).toEqual(['x'])
     })
 
+    it('tells elective slots with the same code apart by name', () => {
+        const restored = restoreGradePrediction(
+            [
+                saved({ code: '-', name: 'GE64 วิชาภาษาไทย', source: 'backlog', grade: 'B' }),
+                saved({ code: '-', name: 'GE64 สุนทรียศาสตร์', source: 'backlog', grade: 'A' }),
+            ],
+            [
+                course({ id: 'thai', code: '-', name: 'GE64 วิชาภาษาไทย', source: 'backlog' }),
+                course({ id: 'art', code: '-', name: 'GE64 สุนทรียศาสตร์', source: 'backlog' }),
+            ],
+        )
+
+        expect(restored.grades).toEqual({ thai: 'B', art: 'A' })
+        expect(restored.unavailableCourseCount).toBe(0)
+    })
+
     it('counts courses that are no longer offered or appear twice', () => {
         const restored = restoreGradePrediction(
             [
@@ -134,6 +150,15 @@ describe('course selection', () => {
 
     it('selects backlog and next-semester courses by default', () => {
         expect(getDefaultCourseIds(courses)).toEqual(['b', 'n'])
+    })
+
+    it('leaves open elective credits unticked', () => {
+        expect(
+            getDefaultCourseIds([
+                ...courses,
+                course({ id: 'slot', code: '-', source: 'backlog', isElectiveSlot: true }),
+            ]),
+        ).toEqual(['b', 'n'])
     })
 
     it('returns selected courses in selection order and skips unknown ids', () => {

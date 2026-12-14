@@ -17,6 +17,8 @@ export interface PredictionCourse {
     reason: string
     courseGroup: string | null
     courseGroupGpa: number | null
+    /** Open credits of an elective group: shown, not ticked by default. */
+    isElectiveSlot?: boolean
 }
 
 export interface CalculatedCourse extends PredictionCourse {
