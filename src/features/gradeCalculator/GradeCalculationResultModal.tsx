@@ -109,7 +109,7 @@ export default function GradeCalculationResultModal({
                 </Col>
                 <Col xs={24} sm={12} lg={6}>
                     <Statistic
-                        title="หน่วยกิตสะสมหลังจบเทอม"
+                        title="หน่วยกิตที่ใช้คิด GPAX หลังจบเทอม"
                         value={result.cumulativeCredits}
                         suffix="หน่วยกิต"
                     />

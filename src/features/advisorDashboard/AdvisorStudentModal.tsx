@@ -4,6 +4,7 @@ import { Button, Empty, Input, Modal, Select, Table, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { Link } from 'react-router-dom'
 import type { AdvisorHistoryStudent, AdvisorPendingCourse } from '../../types/AdvisorSummary'
+import { isHourRequirement } from '../../utils/planCredit'
 
 const groupLabels: Record<string, string> = {
     on_plan: 'ตามแผน', off_plan: 'ไม่ตามแผน', retired: 'พ้นสภาพนิสิต', unknown: 'รอข้อมูล',
@@ -29,10 +30,10 @@ function PendingCourseTable({ courses, termLabel }: { courses: AdvisorPendingCou
                 { title: 'รหัสวิชา', dataIndex: 'course_code', width: 120, render: (value: string | null) => value && value !== '-' ? value : 'วิชาเลือก/เงื่อนไข' },
                 { title: 'รายวิชา / เงื่อนไขที่ยังขาด', dataIndex: 'course_name' },
                 { title: 'ภาคเรียนอ้างอิง', key: 'term', width: 160, render: (_, course) => <span>{course.study_period ?? '—'}{course.semester_year_be && <small className="advisor-reference-year">ปีการศึกษา {course.semester_year_be}</small>}</span> },
-                { title: 'หน่วยกิต / ชั่วโมง', key: 'credit', align: 'right', width: 125, render: (_, course) => course.credit == null ? '—' : `${number(course.credit)}${course.enrollment_type === 'hour' ? ' ชม.' : ''}` },
+                { title: 'หน่วยกิต / ชั่วโมง', key: 'credit', align: 'right', width: 125, render: (_, course) => course.credit == null ? '—' : `${number(course.credit)}${isHourRequirement(course) ? ' ชม.' : ''}` },
                 { title: 'ผลล่าสุด', key: 'grade', width: 100, render: (_, course) => {
                     const latest = course.grade_letter?.split(',').at(-1)?.trim()
-                    return latest ? <Tag color="red">{latest}</Tag> : 'ยังไม่มีผล'
+                    return latest ? <Tag color="red">{latest}{course.enrollment_type === 'audit' ? ' (Audit)' : ''}</Tag> : 'ยังไม่มีผล'
                 } },
                 { title: 'รายการค้าง', key: 'reason', width: 145, render: (_, course) => <Tag color={course.grade_letter ? 'red' : 'orange'}>{course.grade_letter ? 'ยังไม่ผ่าน' : course.course_code && course.course_code !== '-' ? 'ยังไม่พบผลการเรียน' : 'หน่วยกิตยังไม่ครบ'}</Tag> },
                 ...(termLabel ? [{ title: 'ปัจจุบัน', key: 'current', width: 200, render: (_: unknown, course: AdvisorPendingCourse) => course.resolved == null ? '—'

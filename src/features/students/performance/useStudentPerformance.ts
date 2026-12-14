@@ -9,40 +9,14 @@ import type { CourseGroupDataset } from '../../../types/StudentCourseGroupPerfor
 import type {
     SemesterCreditStatus,
     SemesterCreditStatusRecord,
-    StudentSemesterPerformance,
     StudentSemesterPerformanceRow,
 } from '../../../types/StudentSemesterPerformance'
 import { logError } from '../../../utils/logger'
+import { buildSemesterRows } from './semesterPerformance.utils'
 
 const creditStatusLabels: Record<string, string> = {
     credit_study: 'หน่วยกิตที่เรียน',
     credit_over: 'หน่วยกิตที่เรียนเกิน',
-}
-
-const semesterOrder: Record<string, number> = {
-    ภาคฤดูร้อน: 0,
-    ภาคต้น: 1,
-    ภาคปลาย: 2,
-}
-
-function buildSemesterRows(
-    rows: StudentSemesterPerformance[],
-): StudentSemesterPerformanceRow[] {
-    return [...rows]
-        .sort((first, second) => {
-            if (first.semester_year_be !== second.semester_year_be) {
-                return first.semester_year_be - second.semester_year_be
-            }
-
-            return (
-                (semesterOrder[first.semester] ?? 99) -
-                (semesterOrder[second.semester] ?? 99)
-            )
-        })
-        .map((row, index) => ({
-            ...row,
-            key: `${row.semester_year_be}-${row.semester}-${index}`,
-        }))
 }
 
 function buildCreditStatuses(

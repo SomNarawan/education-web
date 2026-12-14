@@ -299,7 +299,7 @@ export default function GradeCalculationHistoryModal({
                                 </strong>
                             </Text>
                             <Text>
-                                หน่วยกิตสะสม{' '}
+                                หน่วยกิตที่ใช้คิด GPAX{' '}
                                 <strong>
                                     {selectedCalculation.cumulative_credits}
                                 </strong>

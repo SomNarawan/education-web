@@ -1,3 +1,5 @@
+import type { CreditUnit } from './CurriculumDetail'
+
 type GpaxRangeKey =
     | 'range_3_25_4_00'
     | 'range_2_00_3_24'
@@ -33,6 +35,7 @@ export interface AdvisorPendingCourse {
     grade_letter: string | null
     enrollment_type: string
     credit: number | null
+    credit_unit?: CreditUnit
     // Past terms only: whether the course has been passed since, from the latest grades.
     resolved?: boolean
     resolved_term_label?: string | null
