@@ -1,124 +1,70 @@
-import {
-    CheckCircleOutlined,
-    ExclamationCircleOutlined,
-    StopOutlined,
-    SyncOutlined,
-    TeamOutlined,
-} from '@ant-design/icons'
-import { Alert, Button, Card, Col, Empty, Row, Space, Statistic, Table, Tag, Typography } from 'antd'
+import { Card, Empty, Space, Table, Tag } from 'antd'
 import type {
     AcademicPeriodSummary,
     StudentAcademicPeriodPreview as PreviewData,
     StudentAcademicPeriodPreviewGroup,
 } from '../../types/StudentAcademicPeriodSync'
-import { formatThaiDate } from '../../utils/dateFormat'
 import { academicPeriodSummaryColumns } from './academicPeriodSync.columns'
-
-const { Text } = Typography
+import { groupLabel } from './academicPeriodSync.utils'
 
 interface Props {
     preview: PreviewData | null
-    onOpenCalendar: () => void
 }
 
-function CalendarGroup({
-    group,
-    onOpenCalendar,
-}: {
-    group: StudentAcademicPeriodPreviewGroup
-    onOpenCalendar: () => void
-}) {
-    const ready = group.calendar_status === 'ready'
-    const notRequired = group.calendar_status === 'not_required'
-    const typeLabel = group.is_international ? 'นิสิตนานาชาติ' : 'นิสิตปกติ'
-    const allReady = group.ready_students === group.total_students
+function rowClassName(row: AcademicPeriodSummary) {
+    if (row.status !== 'ready') return 'academic-period-row-blocked'
 
+    return row.update_count > 0 ? 'academic-period-row-update' : ''
+}
+
+function GroupTable({ group }: { group: StudentAcademicPeriodPreviewGroup }) {
     return (
         <Card
-            title={typeLabel}
-            extra={notRequired ? undefined : (
-                <Tag color={allReady ? 'success' : ready ? 'warning' : 'error'}>
-                    พร้อม Sync {group.ready_students.toLocaleString()} /{' '}
-                    {group.total_students.toLocaleString()} คน
-                </Tag>
+            title={groupLabel(group)}
+            extra={(
+                <Space size={6} wrap>
+                    <Tag color="blue">
+                        จะเปลี่ยน {group.update_students.toLocaleString()} คน
+                    </Tag>
+                    <Tag>
+                        ตรงแล้ว {group.unchanged_students.toLocaleString()} คน
+                    </Tag>
+                    {group.invalid_students + group.missing_calendar_students > 0 && (
+                        <Tag color="error">
+                            ยังไม่พร้อม{' '}
+                            {(group.invalid_students + group.missing_calendar_students).toLocaleString()} คน
+                        </Tag>
+                    )}
+                </Space>
             )}
             className="academic-period-table-card"
         >
-            <div className="academic-period-group-alert">
-                <Alert
-                    showIcon
-                    type={ready ? 'success' : notRequired ? 'info' : 'error'}
-                    icon={ready ? <CheckCircleOutlined /> : <ExclamationCircleOutlined />}
-                    title={ready
-                        ? `ปีการศึกษา ${group.academic_year_be ?? '-'} · ${group.term_name_th ?? '-'}`
-                        : group.calendar_message}
-                    description={ready ? group.calendar_message : undefined}
-                    action={!ready && !notRequired ? (
-                        <Button size="small" onClick={onOpenCalendar}>
-                            ดูปฏิทินการศึกษา
-                        </Button>
-                    ) : undefined}
-                />
-            </div>
             <Table<AcademicPeriodSummary>
                 rowKey="entry_year"
                 columns={academicPeriodSummaryColumns}
                 dataSource={group.summaries}
+                rowClassName={rowClassName}
                 pagination={false}
-                scroll={{ x: 900 }}
+                scroll={{ x: 760 }}
                 locale={{ emptyText: 'ไม่พบนิสิตในกลุ่มนี้' }}
             />
         </Card>
     )
 }
 
-export default function AcademicPeriodPreview({
-    preview,
-    onOpenCalendar,
-}: Props) {
-    if (!preview) return <Empty description="ไม่พบข้อมูลสำหรับตรวจสอบ" />
+export default function AcademicPeriodPreview({ preview }: Props) {
+    const groups = preview?.groups.filter(
+        (group) => group.calendar_status !== 'not_required',
+    ) ?? []
 
-    const blockedStudents =
-        preview.missing_calendar_students + preview.invalid_students
+    if (groups.length === 0) {
+        return <Empty description="ไม่พบนิสิตที่กำลังศึกษา" />
+    }
 
     return (
         <Space direction="vertical" size={16} className="academic-period-stack">
-            <Card
-                title="สรุปผลการตรวจสอบ"
-                extra={(
-                    <Text type="secondary">
-                        อ้างอิงวันที่ {formatThaiDate(preview.reference_date)}
-                    </Text>
-                )}
-                className="academic-period-summary-card"
-            >
-                <Row>
-                    <Col xs={24} sm={12} lg={6} className="academic-period-metric">
-                        <Statistic title="นิสิตที่ตรวจสอบทั้งหมด" value={preview.total_students} suffix="คน" prefix={<TeamOutlined />} />
-                    </Col>
-                    <Col xs={24} sm={12} lg={6} className="academic-period-metric academic-period-metric-update">
-                        <Statistic title="จะได้รับการอัปเดต" value={preview.update_students} suffix="คน" prefix={<SyncOutlined />} />
-                    </Col>
-                    <Col xs={24} sm={12} lg={6} className="academic-period-metric academic-period-metric-unchanged">
-                        <Statistic title="ข้อมูลไม่เปลี่ยนแปลง" value={preview.unchanged_students} suffix="คน" prefix={<CheckCircleOutlined />} />
-                    </Col>
-                    <Col
-                        xs={24}
-                        sm={12}
-                        lg={6}
-                        className={`academic-period-metric${blockedStudents > 0 ? ' academic-period-metric-blocked' : ''}`}
-                    >
-                        <Statistic title="ยังไม่พร้อม Sync" value={blockedStudents} suffix="คน" prefix={<StopOutlined />} />
-                    </Col>
-                </Row>
-            </Card>
-
-            {preview.groups.map((group) => (
-                <CalendarGroup
-                    key={group.calendar_key}
-                    group={group}
-                    onOpenCalendar={onOpenCalendar}
-                />
+            {groups.map((group) => (
+                <GroupTable key={group.calendar_key} group={group} />
             ))}
         </Space>
     )
