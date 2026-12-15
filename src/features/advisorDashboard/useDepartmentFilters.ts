@@ -28,6 +28,7 @@ export function useDepartmentFilters(enabled: boolean) {
     const curriculumId = inCalendar.find((item) => String(item.id) === search.get('curriculum'))?.id
     const current = data?.calendars.find((item) => item.key === calendar)?.current_term
     const currentTerm = current ? { academicYear: current.academic_year, semester: current.semester_order } : null
+    const calendarTerms = data?.calendars.find((item) => item.key === calendar)?.terms ?? []
 
     const setFilters = (changes: Record<string, string | null>) => {
         const next = new URLSearchParams(search)
@@ -45,6 +46,8 @@ export function useDepartmentFilters(enabled: boolean) {
         curricula: inCalendar,
         curriculumId,
         currentTerm,
+        calendarTerms,
+        today: data?.today ?? null,
         term: enabled ? parseTermKey(search.get('term')) : null,
         setFilters,
         reload,

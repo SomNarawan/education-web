@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { curriculumLabel, dataNote, historyUpTo, latestResultTerm, parseTermKey, timelineTerms } from './termFilter'
+import { curriculumLabel, dataNote, historyUpTo, latestResultTerm, parseTermKey, shortDate, timelineSteps, timelineTerms } from './termFilter'
 
 const term = (academic_year: number, semester_order: number) => ({ academic_year, semester_order })
 const at = (academicYear: number, semester: number) => ({ academicYear, semester })
@@ -53,5 +53,55 @@ describe('term filter', () => {
     it('names a curriculum with its Buddhist year revision', () => {
         expect(curriculumLabel({ name: 'วิศวกรรมคอมพิวเตอร์', revision_year: 2022 })).toBe('วิศวกรรมคอมพิวเตอร์ · ฉบับ 2565')
         expect(curriculumLabel({ name: 'CUR-4', revision_year: null })).toBe('CUR-4')
+    })
+})
+
+describe('timeline steps with dates', () => {
+    const calendar = [
+        { academic_year: 2026, semester_order: 1, start_date: '2026-06-22', end_date: '2026-11-02' },
+        { academic_year: 2026, semester_order: 2, start_date: '2026-11-23', end_date: '2027-03-29' },
+        { academic_year: 2026, semester_order: 3, start_date: '2027-04-19', end_date: '2027-06-01' },
+    ]
+    const history = [term(2025, 1), term(2025, 2), term(2026, 1)]
+
+    it('writes a date in short Thai form with the Buddhist year', () => {
+        expect(shortDate('2026-12-16')).toBe('16 ธ.ค. 69')
+        expect(shortDate('2027-01-04')).toBe('4 ม.ค. 70')
+    })
+
+    it('puts today on the running term and marks the terms before and after it', () => {
+        const steps = timelineSteps(history, at(2026, 2), calendar, '2026-12-16')
+
+        expect(steps.map((step) => [step.term, step.status, step.selectable])).toEqual([
+            [at(2025, 1), 'done', true], [at(2025, 2), 'done', true], [at(2026, 1), 'done', true],
+            [at(2026, 2), 'running', true], [at(2026, 3), 'upcoming', false],
+        ])
+        const running = steps[3]
+        expect(running.current).toBe(true)
+        expect(running.dates).toBe('23 พ.ย. 69 – 29 มี.ค. 70')
+        expect(running.caption).toBe('วันนี้ 16 ธ.ค. 69 · สัปดาห์ที่ 4 จาก 19')
+        expect(running.progress).toBeCloseTo(24 / 127)
+        // The old terms the calendar does not cover keep only their names.
+        expect(steps[0].dates).toBeNull()
+        expect(steps[2].dates).toBe('22 มิ.ย. 69 – 2 พ.ย. 69')
+    })
+
+    it('says the term is on a break when its end has passed and names when the next one opens', () => {
+        const international = [
+            { academic_year: 2026, semester_order: 1, start_date: '2026-08-03', end_date: '2026-12-14' },
+            { academic_year: 2026, semester_order: 2, start_date: '2027-01-04', end_date: '2027-05-10' },
+        ]
+        const steps = timelineSteps(history, at(2026, 1), international, '2026-12-16')
+        const last = steps.filter((step) => step.current)
+
+        expect(last).toHaveLength(1)
+        expect(last[0].status).toBe('break')
+        expect(last[0].caption).toBe('ปิดภาค · เปิดภาคปลาย 4 ม.ค. 70')
+        expect(steps.at(-1)?.status).toBe('upcoming')
+    })
+
+    it('still lists the terms with results when there is no calendar', () => {
+        expect(timelineSteps(history, null, [], null).map((step) => step.status)).toEqual(['done', 'done', 'done'])
+        expect(timelineSteps(history, null, [], null).every((step) => step.dates === null && step.caption === null)).toBe(true)
     })
 })

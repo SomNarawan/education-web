@@ -30,8 +30,18 @@ export interface DepartmentCurriculum {
     calendar: AcademicCalendarKey
 }
 
+// A term of an academic calendar with its dates (YYYY-MM-DD). The year is CE.
+export interface CalendarTerm {
+    academic_year: number
+    semester_order: number
+    start_date: string
+    end_date: string
+}
+
 export interface DepartmentDashboardOptions {
-    calendars: { key: AcademicCalendarKey; current_term: { academic_year: number; semester_order: number } | null }[]
+    // The date the calendars were read at, in the time zone of the app.
+    today: string
+    calendars: { key: AcademicCalendarKey; current_term: { academic_year: number; semester_order: number } | null; terms: CalendarTerm[] }[]
     curricula: DepartmentCurriculum[]
 }
 

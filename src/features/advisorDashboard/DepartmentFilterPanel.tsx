@@ -1,17 +1,17 @@
 import { useEffect, useRef } from 'react'
 import { Card, Select, Tag } from 'antd'
 import type { AcademicCalendarKey, DashboardTerm } from '../../types/AdvisorSummary'
-import { compareTerms, curriculumLabel, dataNote, termKey, termText } from './termFilter'
+import { curriculumLabel, dataNote, termKey, termText, type TimelineStep } from './termFilter'
 import type { DepartmentFilters } from './useDepartmentFilters'
 
 interface DepartmentFilterPanelProps {
     filters: DepartmentFilters
-    terms: DashboardTerm[]
+    steps: TimelineStep[]
     selected: DashboardTerm | null
     latest: DashboardTerm | null
 }
 
-export default function DepartmentFilterPanel({ filters, terms, selected, latest }: DepartmentFilterPanelProps) {
+export default function DepartmentFilterPanel({ filters, steps, selected, latest }: DepartmentFilterPanelProps) {
     const timeline = useRef<HTMLDivElement>(null)
     const selectedKey = selected ? termKey(selected) : ''
     const note = selected ? dataNote(selected, filters.currentTerm, latest) : null
@@ -21,7 +21,7 @@ export default function DepartmentFilterPanel({ filters, terms, selected, latest
         const list = timeline.current
         const button = list?.querySelector<HTMLElement>('[aria-pressed="true"]')
         if (list && button) list.scrollLeft = button.offsetLeft - list.offsetLeft - (list.clientWidth - button.clientWidth) / 2
-    }, [selectedKey, terms.length])
+    }, [selectedKey, steps.length])
 
     return <Card className="advisor-section advisor-term-filter">
         <div className="advisor-term-selects">
@@ -38,13 +38,16 @@ export default function DepartmentFilterPanel({ filters, terms, selected, latest
             </label>
         </div>
         <div className="advisor-timeline" ref={timeline} role="group" aria-label="ภาคเรียน">
-            {terms.map((term) => {
-                const isCurrent = !!filters.currentTerm && compareTerms(term, filters.currentTerm) === 0
-                return <button type="button" key={termKey(term)} aria-pressed={termKey(term) === selectedKey}
-                    onClick={() => filters.setFilters({ term: isCurrent ? null : termKey(term) })}>
+            {steps.map(({ term, status, current, selectable, dates, caption, progress }) => {
+                return <button type="button" key={termKey(term)} className={`advisor-step-${status}`} aria-pressed={termKey(term) === selectedKey}
+                    disabled={!selectable} aria-current={current ? 'date' : undefined}
+                    onClick={() => filters.setFilters({ term: current ? null : termKey(term) })}>
                     <span className="advisor-step-dot" aria-hidden="true" />
                     <span className="advisor-step-label">{termText(term)}</span>
-                    {isCurrent && <Tag color="blue">ปัจจุบัน</Tag>}
+                    {dates && <span className="advisor-step-dates">{dates}</span>}
+                    {progress !== null && <span className="advisor-step-progress" aria-hidden="true"><span style={{ width: `${Math.round(progress * 100)}%` }} /></span>}
+                    {caption && <span className="advisor-step-caption">{caption}</span>}
+                    {current && <Tag color={status === 'break' ? 'orange' : 'blue'}>{status === 'break' ? 'ปิดภาค' : 'ปัจจุบัน'}</Tag>}
                 </button>
             })}
         </div>

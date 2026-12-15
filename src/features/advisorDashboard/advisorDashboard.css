@@ -226,7 +226,7 @@
 .advisor-term-selects .ant-select { min-width: 180px; font-weight: 400; }
 /* Steps along one line: a dot per term, the chosen one filled. */
 .advisor-timeline { display: flex; overflow-x: auto; padding-bottom: 6px; }
-.advisor-timeline button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; flex: 1 0 108px; padding: 4px 6px; border: 0; background: none; color: #506378; font: inherit; cursor: pointer; }
+.advisor-timeline button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 1 0 150px; padding: 4px 6px; border: 0; background: none; color: #506378; font: inherit; cursor: pointer; }
 .advisor-timeline button::before { content: ''; position: absolute; top: 12px; left: 0; right: 0; height: 2px; background: #dce5ef; }
 .advisor-timeline button:first-child::before { left: 50%; }
 .advisor-timeline button:last-child::before { right: 50%; }
@@ -237,4 +237,12 @@
 .advisor-timeline button[aria-pressed="true"] .advisor-step-dot { border-color: #245c9e; background: #245c9e; box-shadow: 0 0 0 4px #dbe8fa; }
 .advisor-timeline button:focus-visible { outline: 2px solid #245c9e; outline-offset: -2px; border-radius: 6px; }
 .advisor-timeline .ant-tag { margin: 0; }
+.advisor-step-dates { font-size: 12px; color: #6b7d92; white-space: nowrap; }
+.advisor-step-caption { font-size: 12px; color: #245c9e; white-space: nowrap; }
+.advisor-step-progress { width: 100%; max-width: 120px; height: 4px; border-radius: 2px; background: #dce5ef; overflow: hidden; }
+.advisor-step-progress > span { display: block; height: 100%; background: #245c9e; }
+.advisor-step-break .advisor-step-caption { color: #a94a13; }
+/* A term that has not started: shown, but there is nothing to look at yet. */
+.advisor-timeline button:disabled { cursor: default; opacity: 0.55; }
+.advisor-timeline button:disabled:hover .advisor-step-dot { border-color: #b8c7da; }
 .advisor-term-note { margin: 10px 0 0; color: #a94a13; font-size: 13px; }

@@ -18,7 +18,7 @@ import MissingResultModal from './MissingResultModal'
 import OverDurationTag from './OverDurationTag'
 import { admissionChannels, cohortStatusRows } from './cohortStatus'
 import { assessedTermLabel, buildStackData, formatOffPlanShare, splitByFollowUp } from './planStatus'
-import { compareTerms, historyUpTo, latestResultTerm, termKey, termText, timelineTerms } from './termFilter'
+import { compareTerms, historyUpTo, latestResultTerm, termKey, termText, timelineSteps } from './termFilter'
 import DepartmentFilterPanel from './DepartmentFilterPanel'
 import { useDepartmentFilters } from './useDepartmentFilters'
 import type { StackDatum, StackRow, StackSeries } from './planStatus'
@@ -651,7 +651,7 @@ export default function AdvisorDashboardPage({ department = false }: { departmen
                 {(!department || !teacherId) && <Link className="advisor-primary-link" to={studentListPath}>รายชื่อนิสิต <ArrowRightOutlined /></Link>}
             </Space>
         </div>
-        {department && filters.ready && <DepartmentFilterPanel filters={filters} terms={timelineTerms(fullHistory.history?.academic_terms ?? [], filters.currentTerm)}
+        {department && filters.ready && <DepartmentFilterPanel filters={filters} steps={timelineSteps(fullHistory.history?.academic_terms ?? [], filters.currentTerm, filters.calendarTerms, filters.today)}
             selected={selected} latest={latest} />}
         {loading ? <div className="advisor-loading" aria-label="กำลังโหลดภาพรวมนิสิต"><Skeleton active paragraph={{ rows: 8 }} /></div>
             : summary && current.summary ? <SummaryContent key={`${teacherId ?? ''}-${calendar}-${curriculumId}-${past ? termKey(past) : ''}`}
