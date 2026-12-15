@@ -122,6 +122,7 @@ export default function StudentNoteSearch({
                             placeholder="เลือกประเภท Note"
                             value={noteTypeId}
                             options={toListOfValueOptions(noteTypes)}
+                            optionFilterProp="label"
                             onChange={onNoteTypeChange}
                         />
                     </div>

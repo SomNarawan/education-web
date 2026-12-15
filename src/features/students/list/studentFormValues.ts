@@ -18,6 +18,16 @@ export const phoneRules = [
     },
 ]
 
+// Students may save a 9-digit landline on their own profile page, so editing
+// must accept one too.
+export const editPhoneRules = [
+    {
+        ...phoneRules[0],
+        pattern: /^[0-9]{9,10}$/,
+        message: 'กรุณากรอกเบอร์โทรเป็นตัวเลข 9-10 หลัก',
+    },
+]
+
 export function toStudentFormFields(
     student: StudentDetailResponse,
 ): Partial<StudentFormFieldValues> {

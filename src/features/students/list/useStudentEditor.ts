@@ -19,8 +19,8 @@ import {
 
 interface UseStudentEditorParams {
     canManage: boolean
-    /** Reload the list with the current search after a create or update. */
-    onSaved: () => Promise<void>
+    /** Reload the list with its last search after a create or update. */
+    onSaved: () => void
     onDeleted: (id: number) => void
 }
 
@@ -103,7 +103,7 @@ export function useStudentEditor({
                     : 'เพิ่มข้อมูลนิสิตสำเร็จ',
             )
             closeModal()
-            await onSaved()
+            onSaved()
         } catch (error) {
             logError('Unable to save student', error)
             applyApiFieldErrors(form, error)
