@@ -87,6 +87,18 @@ export async function deleteStudent(id: number): Promise<void> {
     await api.delete<ApiResponse<null>>(`/students/${id}`)
 }
 
+/** Brings a deleted student back with the data they had. */
+export async function restoreStudent(
+    studentCode: string,
+): Promise<StudentDetailResponse> {
+    const response = await api.post<ApiResponse<StudentDetailResponse>>(
+        '/students/restore',
+        { student_code: studentCode },
+    )
+
+    return response.data.data
+}
+
 export async function resetStudentGrades(
     studentId: number,
     data: ResetStudentGradesRequest,
