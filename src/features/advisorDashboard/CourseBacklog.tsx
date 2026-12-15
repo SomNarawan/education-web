@@ -43,10 +43,10 @@ function collectCourses(summary: AdvisorSummary) {
                 course.subjects.set(item.subject_id, item.subject_version ?? course.subjects.get(item.subject_id) ?? null)
             }
             const member = course.members.get(student.id) ?? { student, year: years.get(student.id), reasons: new Set<Reason>() }
-            for (const grade of (item.grade_letter ?? '').toUpperCase().split(',')) {
-                const value = grade.trim()
-                if (value === 'F' || value === 'W' || value === 'N') member.reasons.add(value)
-            }
+            // A due course with no failed or withdrawn grade has never been registered: the API lists only failing letters.
+            const letters = (item.grade_letter ?? '').toUpperCase().split(',').map(grade => grade.trim())
+            const reasons = letters.filter((value): value is Reason => value === 'F' || value === 'W' || value === 'N')
+            for (const reason of letters.some(Boolean) ? reasons : ['N' as const]) member.reasons.add(reason)
             course.members.set(student.id, member)
             courses.set(key, course)
         }

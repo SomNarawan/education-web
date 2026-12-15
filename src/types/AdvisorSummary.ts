@@ -80,10 +80,7 @@ export interface AdvisorLatestGradeTerm {
     term_label: string
 }
 
-export type AdvisorWarehouseSyncStatus = 'not_configured' | 'up_to_date' | 'queued' | 'running' | 'completed' | 'failed'
-
-export type AdvisorSource = 'cmis' | 'warehouse'
-export type AdvisorSourceStatus = 'checking' | 'ready' | 'not_configured' | 'unavailable' | 'awaiting_sync' | 'check_failed'
+export type AdvisorSourceStatus = 'checking' | 'ready' | 'not_configured' | 'unavailable' | 'check_failed'
 
 export interface AdvisorPrerequisiteGroup {
     group_no: number

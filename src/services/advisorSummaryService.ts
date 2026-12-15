@@ -1,5 +1,5 @@
 import api from '../config/axios'
-import type { AdvisorHistory, AdvisorHistoryStudent, AdvisorPrerequisiteSubject, AdvisorSource, AdvisorSourceStatus, AdvisorSummary, AdvisorWarehouseSyncStatus, DepartmentDashboardOptions, DepartmentDashboardScope, GpaxRanges } from '../types/AdvisorSummary'
+import type { AdvisorHistory, AdvisorHistoryStudent, AdvisorPrerequisiteSubject, AdvisorSourceStatus, AdvisorSummary, DepartmentDashboardOptions, DepartmentDashboardScope, GpaxRanges } from '../types/AdvisorSummary'
 import type { ApiResponse } from '../types/ApiResponse'
 
 async function getDashboardData<T>(path: string, scope?: DepartmentDashboardScope): Promise<T> {
@@ -55,22 +55,10 @@ export async function getAdvisorPrerequisites(subjectIds: number[], signal: Abor
     return response.data.data
 }
 
-export async function getAdvisorSourceStatus(source: AdvisorSource, signal: AbortSignal): Promise<AdvisorSourceStatus> {
+export async function getAdvisorSourceStatus(signal: AbortSignal): Promise<AdvisorSourceStatus> {
     const response = await api.get<ApiResponse<{ status: AdvisorSourceStatus }>>(
-        `/students/advisor-dashboard/source-status/${source}`,
+        '/students/advisor-dashboard/source-status/cmis',
         { signal },
     )
-    return response.data.data.status
-}
-
-const warehouseSyncPath = '/students/advisor-dashboard/warehouse-sync'
-
-export async function requestAdvisorWarehouseSync(signal: AbortSignal): Promise<AdvisorWarehouseSyncStatus> {
-    const response = await api.post<ApiResponse<{ status: AdvisorWarehouseSyncStatus }>>(warehouseSyncPath, null, { signal })
-    return response.data.data.status
-}
-
-export async function getAdvisorWarehouseSyncStatus(signal: AbortSignal): Promise<AdvisorWarehouseSyncStatus> {
-    const response = await api.get<ApiResponse<{ status: AdvisorWarehouseSyncStatus }>>(warehouseSyncPath, { signal })
     return response.data.data.status
 }

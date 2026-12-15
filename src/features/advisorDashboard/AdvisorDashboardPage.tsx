@@ -12,9 +12,7 @@ import GpaxIssueModal from './GpaxIssueModal'
 import { useAdvisorHistory } from './useAdvisorHistory'
 import RefreshButton from '../../components/custom/RefreshButton'
 import { useAdvisorSummary } from './useAdvisorSummary'
-import { AdvisorSourceStatuses } from './AdvisorSourceStatuses'
-import { useAdvisorSourceStatuses } from './useAdvisorSourceStatuses'
-import { useAdvisorWarehouseSync } from './useAdvisorWarehouseSync'
+import { useCmisStatus } from './useCmisStatus'
 import { getAdvisorGpaxStudents, getAdvisorTermMissingStudents, getAdvisorTermStudents } from '../../services/advisorSummaryService'
 import MissingResultModal from './MissingResultModal'
 import OverDurationTag from './OverDurationTag'
@@ -629,7 +627,7 @@ export default function AdvisorDashboardPage({ department = false }: { departmen
     const { summary, error } = shown
     const loading = !ready || current.loading || shown.loading
     const advisors = current.advisors
-    const { statuses, refresh } = useAdvisorSourceStatuses()
+    const { cmisStatus, refresh } = useCmisStatus()
     const studentListPath = department ? '/students/department' : '/students/advisor'
     const selectAdvisor = (id: string) => setFilters({ teacher: id || null })
     const reloadReports = () => {
@@ -639,7 +637,6 @@ export default function AdvisorDashboardPage({ department = false }: { departmen
         if (pastScope) void atTerm.load()
         refresh()
     }
-    const warehouseSync = useAdvisorWarehouseSync(reloadReports)
     return <div className="student-page advisor-dashboard">
         <div className="advisor-hero"><div><span className="advisor-eyebrow"><TeamOutlined /> {department ? 'สำหรับหัวหน้าภาควิชา' : 'สำหรับอาจารย์ที่ปรึกษา'}</span>
             <h1>{department ? 'ภาพรวมภาควิชา' : 'ภาพรวมนิสิตในที่ปรึกษา'}</h1>
@@ -658,11 +655,9 @@ export default function AdvisorDashboardPage({ department = false }: { departmen
             selected={selected} latest={latest} />}
         {loading ? <div className="advisor-loading" aria-label="กำลังโหลดภาพรวมนิสิต"><Skeleton active paragraph={{ rows: 8 }} /></div>
             : summary && current.summary ? <SummaryContent key={`${teacherId ?? ''}-${calendar}-${curriculumId}-${past ? termKey(past) : ''}`}
-                summary={summary} registry={current.summary} historyState={historyState} cmisStatus={statuses.cmis}
+                summary={summary} registry={current.summary} historyState={historyState} cmisStatus={cmisStatus}
                 scope={pastScope ?? scope} studentListPath={studentListPath} />
             : <Card><Empty description={error ? 'โหลดภาพรวมนิสิตไม่สำเร็จ' : 'ไม่มีข้อมูล'} /></Card>}
-        <AdvisorSourceStatuses statuses={statuses} sync={warehouseSync.status} syncing={warehouseSync.busy}
-            onSync={() => void warehouseSync.requestSync()} />
     </div>
 }
 
