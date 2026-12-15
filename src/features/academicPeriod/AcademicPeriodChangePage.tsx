@@ -1,10 +1,11 @@
-import { HistoryOutlined, SyncOutlined } from '@ant-design/icons'
+import { HistoryOutlined, SyncOutlined, TeamOutlined } from '@ant-design/icons'
 import { Button, Space, Spin, Tabs, Tooltip } from 'antd'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import RefreshButton from '../../components/custom/RefreshButton'
 import type { StudentAcademicPeriodPreview } from '../../types/StudentAcademicPeriodSync'
 import AcademicPeriodHistory from './AcademicPeriodHistory'
+import AcademicPeriodOverview from './AcademicPeriodOverview'
 import {
     AcademicPeriodConfirmModal,
     AcademicPeriodHistoryModal,
@@ -59,7 +60,8 @@ export default function AcademicPeriodChangePage() {
                 <div>
                     <h1>ซิงค์ชั้นปีและภาคการศึกษานิสิต</h1>
                     <p>
-                        คำนวณชั้นปีจากปีการศึกษาที่เข้า และภาคการศึกษาจากปฏิทินที่ Sync ไว้โดยอัตโนมัติ
+                        เลื่อนชั้นปีและภาคการศึกษาของนิสิตที่กำลังศึกษาให้ตรงกับปฏิทินการศึกษา
+                        ควรกดหลังเปิดภาคการศึกษาใหม่
                     </p>
                 </div>
                 <Space wrap>
@@ -93,6 +95,18 @@ export default function AcademicPeriodChangePage() {
                     <Spin size="large" />
                 </div>
             ) : (
+                <>
+                    {preview && (
+                        <Spin spinning={loading}>
+                            <AcademicPeriodOverview
+                                preview={preview}
+                                history={history}
+                                onOpenCalendar={() => {
+                                    navigate('/central-data/academic-calendar')
+                                }}
+                            />
+                        </Spin>
+                    )}
                 <Tabs
                     activeKey={activeTab}
                     onChange={(key) => setActiveTab(key as TabKey)}
@@ -101,19 +115,12 @@ export default function AcademicPeriodChangePage() {
                             key: 'preview',
                             label: (
                                 <span>
-                                    <SyncOutlined /> ตรวจสอบและ Sync
+                                    <TeamOutlined /> แยกตามปีที่เข้า
                                 </span>
                             ),
                             children: (
                                 <Spin spinning={loading}>
-                                    <AcademicPeriodPreview
-                                        preview={preview}
-                                        onOpenCalendar={() => {
-                                            navigate(
-                                                '/central-data/academic-calendar',
-                                            )
-                                        }}
-                                    />
+                                    <AcademicPeriodPreview preview={preview} />
                                 </Spin>
                             ),
                         },
@@ -134,6 +141,7 @@ export default function AcademicPeriodChangePage() {
                         },
                     ]}
                 />
+                </>
             )}
 
             <AcademicPeriodConfirmModal

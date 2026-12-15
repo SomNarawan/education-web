@@ -19,6 +19,7 @@ import type { StudentCreateFormOptionsState } from './useStudentCreateFormOption
 import { toBuddhistYear } from '../../../utils/academicYear'
 import OptionListSelect from './OptionListSelect'
 import {
+    editPhoneRules,
     phoneRules,
     toStudentFormFields,
     toStudentPayload,
@@ -242,7 +243,13 @@ export default function StudentFormModal({
                             <Form.Item
                                 label="ชื่อภาษาไทย"
                                 name="first_name_th"
-                                rules={[{ required: true, message: 'กรุณากรอกชื่อภาษาไทย' }]}
+                                rules={[
+                                    {
+                                        required: true,
+                                        whitespace: true,
+                                        message: 'กรุณากรอกชื่อภาษาไทย',
+                                    },
+                                ]}
                             >
                                 <Input maxLength={50} />
                             </Form.Item>
@@ -251,7 +258,13 @@ export default function StudentFormModal({
                             <Form.Item
                                 label="นามสกุลภาษาไทย"
                                 name="last_name_th"
-                                rules={[{ required: true, message: 'กรุณากรอกนามสกุลภาษาไทย' }]}
+                                rules={[
+                                    {
+                                        required: true,
+                                        whitespace: true,
+                                        message: 'กรุณากรอกนามสกุลภาษาไทย',
+                                    },
+                                ]}
                             >
                                 <Input maxLength={50} />
                             </Form.Item>
@@ -270,7 +283,7 @@ export default function StudentFormModal({
                             <Form.Item
                                 label="เบอร์โทร"
                                 name="phone"
-                                rules={isEditing ? undefined : phoneRules}
+                                rules={isEditing ? editPhoneRules : phoneRules}
                                 validateTrigger={[]}
                             >
                                 <Input
@@ -320,11 +333,7 @@ export default function StudentFormModal({
                             <Form.Item
                                 label="ภาควิชา"
                                 name="system_department_id"
-                                rules={
-                                    isEditing
-                                        ? []
-                                        : [{ required: true, message: 'กรุณาเลือกภาควิชา' }]
-                                }
+                                rules={[{ required: true, message: 'กรุณาเลือกภาควิชา' }]}
                             >
                                 <OptionListSelect
                                     list={dropdownData.systemDepartments}
@@ -433,7 +442,7 @@ export default function StudentFormModal({
                             <Form.Item
                                 label="เบอร์โทรผู้ปกครอง"
                                 name="guardian_phone"
-                                rules={isEditing ? undefined : phoneRules}
+                                rules={isEditing ? editPhoneRules : phoneRules}
                                 validateTrigger={[]}
                             >
                                 <Input

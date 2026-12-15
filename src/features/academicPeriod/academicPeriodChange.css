@@ -1,5 +1,5 @@
 .academic-period-page .ant-tabs-nav {
-    margin-bottom: 20px;
+    margin-bottom: 16px;
 }
 
 .academic-period-page .ant-tabs-tab {
@@ -16,79 +16,240 @@
     width: 100%;
 }
 
-.academic-period-summary-card,
-.academic-period-table-card {
-    border: 0;
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.07);
+/* Overview: the term each calendar syncs to, then four metric tiles. */
+.academic-period-overview {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-bottom: 24px;
 }
 
-.academic-period-summary-card .ant-card-body {
-    padding: 18px 12px;
+.academic-period-reference {
+    color: #64748b;
+    font-size: 13px;
+}
+
+.academic-period-terms {
+    display: grid;
+    gap: 16px;
+}
+
+.academic-period-terms-two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.academic-period-term {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 22px 26px;
+    border: 1px solid #dce8f7;
+    border-radius: 16px;
+    background: linear-gradient(115deg, #eaf2ff 0%, #f7faff 65%, #edf5fa 100%);
+}
+
+.academic-period-term-blocked {
+    border-color: #f4d4d6;
+    background: linear-gradient(115deg, #fff1f1 0%, #fffafa 70%);
+}
+
+.academic-period-term-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+}
+
+.academic-period-term-head .ant-tag {
+    margin-inline-end: 0;
+}
+
+.academic-period-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #426d9f;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.academic-period-term h2 {
+    margin: 6px 0 0;
+    color: #173b67;
+    font-size: clamp(22px, 1.8vw, 28px);
+    line-height: 1.35;
+    font-weight: 700;
+}
+
+.academic-period-term-blocked h2 {
+    color: #8c2f39;
+}
+
+.academic-period-term-dates {
+    margin: 0;
+    color: #365776;
+    font-size: 14px;
+}
+
+.academic-period-term-note {
+    margin: 0;
+    color: #8b6a2a;
+    font-size: 13px;
+}
+
+.academic-period-term-blocked .academic-period-term-note {
+    color: #a3434d;
+}
+
+.academic-period-term-last {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    padding-top: 12px;
+    width: 100%;
+    border-top: 1px dashed #cbd9ea;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.academic-period-term-last .ant-tag {
+    margin-inline-start: 4px;
+}
+
+.academic-period-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
 }
 
 .academic-period-metric {
-    padding: 2px 20px;
+    padding: 18px 22px;
+    border: 1px solid #e7edf5;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 4px 18px rgb(15 35 65 / 3%);
 }
 
-.academic-period-metric .ant-statistic-content {
-    color: #334155;
+.academic-period-metric-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    color: #52647b;
+    font-weight: 500;
 }
 
-.academic-period-metric-update .ant-statistic-content {
-    color: var(--app-color-info);
+.academic-period-metric-icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    font-size: 18px;
+    background: #eef5ff;
+    color: #2675cc;
 }
 
-.academic-period-metric-unchanged .ant-statistic-content {
-    color: var(--app-color-success);
+.academic-period-tone-indigo .academic-period-metric-icon {
+    background: #f0f0ff;
+    color: #6871c8;
 }
 
-.academic-period-metric-blocked .ant-statistic-content {
-    color: var(--app-color-error);
+.academic-period-tone-green .academic-period-metric-icon {
+    background: #edf8f3;
+    color: #419879;
 }
 
-/* Dividers between the four metrics: one row on large screens, 2x2 on
-   medium screens, a single column on small screens. */
-@media (min-width: 992px) {
-    .academic-period-metric + .academic-period-metric {
-        border-inline-start: 1px solid #e5e7eb;
-    }
+.academic-period-tone-rose .academic-period-metric-icon {
+    background: #fff0f1;
+    color: #c76470;
 }
 
-@media (min-width: 576px) and (max-width: 991px) {
-    .academic-period-metric {
-        padding-block: 14px;
-    }
-
-    .academic-period-metric:nth-child(2n) {
-        border-inline-start: 1px solid #e5e7eb;
-    }
-
-    .academic-period-metric:nth-child(n + 3) {
-        border-top: 1px solid #e5e7eb;
-    }
+.academic-period-metric-value {
+    margin-top: 4px;
+    color: #193c63;
+    font-size: 32px;
+    line-height: 1.3;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 575px) {
-    .academic-period-metric {
-        padding-block: 14px;
-    }
+.academic-period-metric-value > span {
+    margin-left: 8px;
+    color: #7b899a;
+    font-size: 13px;
+    font-weight: 400;
+}
 
-    .academic-period-metric + .academic-period-metric {
-        border-top: 1px solid #e5e7eb;
-    }
+.academic-period-metric p {
+    margin: 6px 0 0;
+    color: #7b899a;
+    font-size: 12px;
+}
+
+/* Per entry year tables. */
+.academic-period-table-card {
+    border: 1px solid #e7edf5;
+    border-radius: 14px;
+    box-shadow: 0 4px 18px rgb(15 35 65 / 3%);
 }
 
 .academic-period-table-card .ant-card-body {
     padding: 0;
 }
 
-.academic-period-group-alert {
-    padding: 16px 24px;
-}
-
 .academic-period-table-card .ant-table-wrapper {
     overflow: hidden;
-    border-radius: 0 0 12px 12px;
+    border-radius: 0 0 14px 14px;
+}
+
+.academic-period-row-update > td {
+    background: #f5f9ff;
+}
+
+.academic-period-row-blocked > td {
+    background: #fff7f7;
+}
+
+.academic-period-update-count {
+    color: var(--app-color-info);
+}
+
+/* Confirm modal: what each calendar's students become. */
+.academic-period-confirm-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.academic-period-confirm-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid #e7edf5;
+    border-radius: 10px;
+    background: #f8fafc;
+}
+
+.academic-period-confirm-row strong,
+.academic-period-confirm-row span {
+    display: block;
+}
+
+.academic-period-confirm-row span {
+    color: #64748b;
+    font-size: 13px;
+}
+
+.academic-period-confirm-row .ant-tag {
+    margin-inline-end: 0;
 }
 
 .academic-period-history-error {
@@ -104,6 +265,12 @@
     min-height: 44px;
 }
 
+@media (max-width: 991px) {
+    .academic-period-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
 @media (max-width: 768px) {
     .academic-period-title {
         align-items: stretch;
@@ -117,7 +284,17 @@
         width: 100%;
     }
 
-    .academic-period-group-alert {
-        padding: 12px 16px;
+    .academic-period-terms-two {
+        grid-template-columns: 1fr;
+    }
+
+    .academic-period-term {
+        padding: 18px;
+    }
+}
+
+@media (max-width: 480px) {
+    .academic-period-metrics {
+        grid-template-columns: 1fr;
     }
 }

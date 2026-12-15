@@ -55,6 +55,8 @@ export interface CurriculumEnrollmentPlan {
     unplanned_courses: CurriculumCourse[]
 }
 
+export type CreditUnit = 'credits' | 'hours'
+
 export interface CurriculumEnrollmentRecord {
     study_year: number
     semester: string
@@ -73,6 +75,8 @@ export interface CurriculumEnrollmentRecord {
     grade_point?: string | number | null
     enrollment_type?: string
     credit: number | null
+    // "hours" for a requirement counted in hours, such as training.
+    credit_unit?: CreditUnit
 }
 
 export interface CurriculumCourseRow extends CurriculumEnrollmentRecord {

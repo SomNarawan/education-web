@@ -99,25 +99,10 @@ function StudentList() {
         departmentId: selectedDepartmentId,
     })
 
-    const reloadAfterSave = async () => {
-        if (!isFacultyListPage) {
-            await loadStudents(getNoteSearchQuery())
-            return
-        }
-
-        // The faculty table is hidden until a search has been made.
-        if (!hasFacultySearched) return
-
-        await loadStudents({
-            searchText: getTrimmedText(
-                facultySearchForm.getFieldValue('searchText'),
-            ),
-        })
-    }
-
     const editor = useStudentEditor({
         canManage: isAdmin,
-        onSaved: reloadAfterSave,
+        // Repeat the last search, not filters chosen but never searched with.
+        onSaved: () => reloadStudents?.(),
         onDeleted: removeStudent,
     })
 

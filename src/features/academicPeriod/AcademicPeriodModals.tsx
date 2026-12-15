@@ -18,6 +18,7 @@ import type {
 import { formatThaiDate, formatThaiDateTime } from '../../utils/dateFormat'
 import { academicPeriodHistoryStatusDisplay } from './academicPeriodSync.constants'
 import ConfirmModal from '../../components/custom/ConfirmModal'
+import { groupLabel } from './academicPeriodSync.utils'
 
 interface AcademicPeriodConfirmModalProps {
     open: boolean
@@ -49,11 +50,32 @@ export function AcademicPeriodConfirmModal({
             onOk={onConfirm}
             onCancel={onCancel}
         >
+            <div className="academic-period-confirm-list">
+                {preview?.groups
+                    .filter((group) => group.calendar_status !== 'not_required')
+                    .map((group) => (
+                        <div
+                            key={group.calendar_key}
+                            className="academic-period-confirm-row"
+                        >
+                            <div>
+                                <strong>{groupLabel(group)}</strong>
+                                <span>
+                                    {group.calendar_status === 'ready'
+                                        ? `${group.term_name_th ?? '-'} ${group.academic_year_be ?? ''}`
+                                        : 'ไม่มีปฏิทิน จะไม่ถูกเปลี่ยน'}
+                                </span>
+                            </div>
+                            <Tag color={group.update_students > 0 ? 'blue' : 'default'}>
+                                เปลี่ยน {group.update_students.toLocaleString()} คน
+                            </Tag>
+                        </div>
+                    ))}
+            </div>
             <Alert
-                type="warning"
+                type="info"
                 showIcon
-                title={`ระบบจะ Sync นิสิตที่มีปฏิทินการศึกษารองรับ ${preview?.ready_students.toLocaleString() ?? 0} คน`}
-                description="ชั้นปีและภาคการศึกษาจะถูกคำนวณใหม่จากฐานข้อมูลโดยอัตโนมัติ กรุณาตรวจสอบสรุปก่อนยืนยัน"
+                title="ชั้นปีคิดจากปีที่เข้า ภาคการศึกษาคิดจากปฏิทินของวันนี้ นิสิตที่ตรงอยู่แล้วจะไม่ถูกแก้"
             />
         </ConfirmModal>
     )

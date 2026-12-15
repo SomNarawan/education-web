@@ -1,6 +1,9 @@
 import { AxiosHeaders } from 'axios'
 import type { AxiosHeaderValue, AxiosResponse } from 'axios'
-import type { StudentImportSummary } from '../../../types/StudentImport'
+import type {
+    StudentImportHistory,
+    StudentImportSummary,
+} from '../../../types/StudentImport'
 
 interface SubmissionLock {
     current: boolean
@@ -32,6 +35,8 @@ export function parseStudentImportSummary(
     const total = parseHeaderNumber(headers, 'x-import-total')
     const success = parseHeaderNumber(headers, 'x-import-success')
     const failed = parseHeaderNumber(headers, 'x-import-failed')
+    // An older API does not send it.
+    const moved = parseHeaderNumber(headers, 'x-import-moved') ?? 0
 
     if (
         importId === null ||
@@ -45,7 +50,26 @@ export function parseStudentImportSummary(
         return null
     }
 
-    return { importId, total, success, failed }
+    return { importId, total, success, failed, moved }
+}
+
+export function studentImportSummaryMessage(summary: StudentImportSummary): string {
+    const message = `นำเข้าทั้งหมด ${summary.total} รายการ สำเร็จ ${summary.success} รายการ และไม่สำเร็จ ${summary.failed} รายการ`
+
+    return summary.moved > 0
+        ? `${message} (ย้ายภาควิชา หลักสูตร หรือแผนการเรียนของนิสิตเดิม ${summary.moved} รายการ ดูรายละเอียดในไฟล์ผลลัพธ์)`
+        : message
+}
+
+/** Started in the last 6 hours and still running: worth following. */
+export function isStudentImportRunning(
+    record: Pick<StudentImportHistory, 'status' | 'started_at'>,
+    now = Date.now(),
+): boolean {
+    if (record.status !== 'processing') return false
+
+    const startedAt = Date.parse(record.started_at)
+    return !Number.isNaN(startedAt) && now - startedAt < 6 * 60 * 60 * 1000
 }
 
 export async function runStudentImportOnce<T>(

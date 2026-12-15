@@ -18,7 +18,7 @@ const { Text } = Typography
 
 export const academicPeriodSummaryColumns: TableColumnsType<AcademicPeriodSummary> = [
     {
-        title: 'ปีการศึกษาที่เข้า',
+        title: 'ปีที่เข้า',
         dataIndex: 'entry_year_be',
         key: 'entry_year_be',
         render: (value: number) => <Text strong>{value}</Text>,
@@ -31,15 +31,15 @@ export const academicPeriodSummaryColumns: TableColumnsType<AcademicPeriodSummar
         render: (value: number) => `${value.toLocaleString()} คน`,
     },
     {
-        title: 'ชั้นปีจากระบบ',
+        title: 'ชั้นปี',
         dataIndex: 'study_year',
         key: 'study_year',
         align: 'center',
         render: (value: number | null) =>
-            value === null ? '-' : `ชั้นปีที่ ${value}`,
+            value === null ? '-' : `ปีที่ ${value}`,
     },
     {
-        title: 'ปี/ภาคการศึกษาที่จะ Sync',
+        title: 'ภาคการศึกษา',
         key: 'targetPeriod',
         render: (_, record) =>
             record.academic_year_be && record.term_name_th
@@ -47,14 +47,21 @@ export const academicPeriodSummaryColumns: TableColumnsType<AcademicPeriodSummar
                 : '-',
     },
     {
-        title: 'จะอัปเดต',
+        title: 'จะเปลี่ยน',
         dataIndex: 'update_count',
         key: 'update_count',
         align: 'right',
-        render: (value: number) => `${value.toLocaleString()} คน`,
+        render: (value: number) =>
+            value > 0 ? (
+                <Text strong className="academic-period-update-count">
+                    {value.toLocaleString()} คน
+                </Text>
+            ) : (
+                <Text type="secondary">-</Text>
+            ),
     },
     {
-        title: 'ไม่เปลี่ยนแปลง',
+        title: 'ตรงแล้ว',
         dataIndex: 'unchanged_count',
         key: 'unchanged_count',
         align: 'right',

@@ -5,22 +5,30 @@ import {
     createStudent,
     deleteStudent,
     getStudentDetail,
+    restoreStudent,
     updateStudent,
 } from '../../../services/studentService'
 import type { StudentDetailResponse } from '../../../types/StudentDetailResponse'
 import type { StudentFormValues } from '../../../types/StudentFormValues'
 import type { FormInstance } from 'antd'
-import { applyApiFieldErrors } from '../../../utils/apiError'
+import {
+    applyApiFieldErrors,
+    getApiErrorBody,
+    getApiFieldErrors,
+} from '../../../utils/apiError'
 import { logError } from '../../../utils/logger'
 import {
     clearCurriculumOptionsCache,
     prefetchCurriculumOptions,
 } from './curriculumOptionsCache'
 
+/** The API's code when the new student's code belongs to a deleted one. */
+const STUDENT_DELETED_CODE = 'STUDENT_DELETED'
+
 interface UseStudentEditorParams {
     canManage: boolean
-    /** Reload the list with the current search after a create or update. */
-    onSaved: () => Promise<void>
+    /** Reload the list with its last search after a create or update. */
+    onSaved: () => void
     onDeleted: (id: number) => void
 }
 
@@ -84,6 +92,25 @@ export function useStudentEditor({
         clearCurriculumOptionsCache()
     }
 
+    const confirmRestore = (studentCode: string, reason?: string) => {
+        showConfirmModal({
+            title: 'ต้องการกู้คืนนิสิตคนนี้หรือไม่',
+            content: `${reason ?? 'รหัสนิสิตนี้เป็นของนิสิตที่ถูกลบไปแล้ว'} หากกู้คืน ข้อมูลเดิมรวมถึงผลการเรียนและ Note จะกลับมา ส่วนข้อมูลที่กรอกในฟอร์มนี้จะไม่ถูกบันทึก`,
+            okText: 'กู้คืน',
+            onOk: async () => {
+                try {
+                    await restoreStudent(studentCode)
+                    toast.success('กู้คืนข้อมูลนิสิตสำเร็จ')
+                    closeModal()
+                    onSaved()
+                } catch (error) {
+                    logError('Unable to restore student', error)
+                    toastApiError(error, 'กู้คืนข้อมูลนิสิตไม่สำเร็จ')
+                }
+            },
+        })
+    }
+
     const persistStudent = async (
         values: StudentFormValues,
         form: FormInstance,
@@ -103,10 +130,22 @@ export function useStudentEditor({
                     : 'เพิ่มข้อมูลนิสิตสำเร็จ',
             )
             closeModal()
-            await onSaved()
+            onSaved()
         } catch (error) {
             logError('Unable to save student', error)
             applyApiFieldErrors(form, error)
+
+            if (
+                !editingStudent &&
+                getApiErrorBody(error)?.code === STUDENT_DELETED_CODE
+            ) {
+                confirmRestore(
+                    values.student_code,
+                    getApiFieldErrors(error).student_code?.[0],
+                )
+                return
+            }
+
             toastApiError(
                 error,
                 editingStudent

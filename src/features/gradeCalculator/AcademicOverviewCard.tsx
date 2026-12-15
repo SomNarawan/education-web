@@ -68,7 +68,7 @@ export default function AcademicOverviewCard({
                             value={formatDecimal(overview.gpax)}
                         />
                         <Statistic
-                            title="หน่วยกิตสะสม"
+                            title="หน่วยกิตที่ใช้คิด GPAX"
                             value={overview.cumulative_credits ?? '-'}
                             suffix={
                                 overview.cumulative_credits === null

@@ -2,6 +2,11 @@ import { Card, Space, Table } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useMemo } from 'react'
 import type { FailedPlannedCourseRow } from '../../../types/CurriculumDetail'
+import {
+    formatPlanCredit,
+    formatPlanGrade,
+    sumPlanCredits,
+} from '../../../utils/planCredit'
 import type {
     CourseResultTableProps,
     StudentFailedPlannedCoursesSectionProps,
@@ -55,7 +60,7 @@ const columns: ColumnsType<FailedPlannedCourseRow> = [
         key: 'credit',
         width: '9%',
         align: 'center',
-        render: (value: number | null) => value ?? '-',
+        render: (_: number | null, row) => formatPlanCredit(row),
     },
     {
         title: 'สถานะ',
@@ -63,7 +68,8 @@ const columns: ColumnsType<FailedPlannedCourseRow> = [
         key: 'grade_letter',
         width: '8%',
         align: 'center',
-        render: (value: string | null) => value || '-',
+        render: (value: string | null, row) =>
+            formatPlanGrade(value, row.enrollment_type),
     },
 ]
 
@@ -84,10 +90,7 @@ function CourseResultTable({
     rows,
     loading,
 }: CourseResultTableProps) {
-    const totalCredit = useMemo(
-        () => rows.reduce((total, row) => total + (row.credit ?? 0), 0),
-        [rows],
-    )
+    const totalCredit = useMemo(() => sumPlanCredits(rows), [rows])
     const tableColumns = useMemo(
         () => buildColumns(courseNameTitle),
         [courseNameTitle],

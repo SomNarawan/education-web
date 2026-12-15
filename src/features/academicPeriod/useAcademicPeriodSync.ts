@@ -62,6 +62,7 @@ export function useAcademicPeriodSync() {
             }
             loadData()
         } catch (syncError) {
+            setConfirmOpen(false)
             logError('Unable to sync student academic periods', syncError)
             toastApiError(syncError, 'Sync ชั้นปีและภาคการศึกษาไม่สำเร็จ')
         } finally {

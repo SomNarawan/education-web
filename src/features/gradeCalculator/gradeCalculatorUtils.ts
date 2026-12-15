@@ -80,17 +80,20 @@ export function buildPredictionCourses(
     performanceByGroup: StudentGraphData['by_group'],
 ): PredictionCourse[] {
     return [
-        ...overview.pending_courses.map((course, index) =>
-            toPredictionCourse(
+        ...overview.pending_courses.map((course, index) => ({
+            ...toPredictionCourse(
                 course,
                 index,
                 'backlog',
                 course.previous_grade
                     ? `ผลการเรียนเดิม ${course.previous_grade}`
-                    : 'ยังไม่มีผลการเรียน',
+                    : course.is_elective_slot
+                      ? 'วิชาเลือก ยังไม่ได้เลือกรายวิชา'
+                      : 'ยังไม่มีผลการเรียน',
                 performanceByGroup,
             ),
-        ),
+            isElectiveSlot: course.is_elective_slot === true,
+        })),
         ...overview.next_term.courses.map((course, index) =>
             toPredictionCourse(
                 course,
@@ -114,7 +117,7 @@ export function buildPredictionCourses(
 
 export function getDefaultCourseIds(courses: PredictionCourse[]): string[] {
     return courses
-        .filter((course) => course.source !== 'other')
+        .filter((course) => course.source !== 'other' && !course.isElectiveSlot)
         .map(({ id }) => id)
 }
 
@@ -153,6 +156,13 @@ export function restoreGradePrediction(
     savedCourses: GradeCalculationCourse[],
     currentCourses: PredictionCourse[],
 ): RestoredGradePrediction {
+    // Elective slots share the code "-": their name tells them apart.
+    const coursesBySourceCodeAndName = new Map(
+        currentCourses.map((course) => [
+            `${course.source}:${normalizeCourseCode(course.code)}:${course.name}`,
+            course,
+        ]),
+    )
     const coursesBySourceAndCode = new Map(
         currentCourses.map((course) => [
             `${course.source}:${normalizeCourseCode(course.code)}`,
@@ -169,6 +179,9 @@ export function restoreGradePrediction(
     for (const savedCourse of savedCourses) {
         const code = normalizeCourseCode(savedCourse.code)
         const course =
+            coursesBySourceCodeAndName.get(
+                `${savedCourse.source}:${code}:${savedCourse.name}`,
+            ) ??
             coursesBySourceAndCode.get(`${savedCourse.source}:${code}`) ??
             coursesByCode.get(code)
 

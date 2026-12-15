@@ -14,6 +14,7 @@ import { canDownloadImportResult } from '../imports/importUtils'
 import {
     getProgress,
     getProgressStatus,
+    isGradeImportFinished,
     isGradeImportRunning,
     statusDisplay,
 } from './gradeImportUtils'
@@ -58,6 +59,12 @@ export function createGradeImportColumns({
                 <Progress
                     percent={getProgress(record)}
                     status={getProgressStatus(record.status)}
+                    // A finished import shows 100% instead of the check icon.
+                    format={
+                        isGradeImportFinished(record.status)
+                            ? (percent) => `${percent}%`
+                            : undefined
+                    }
                 />
             ),
         },
@@ -119,7 +126,7 @@ export function createGradeImportColumns({
                         onClick={() => onDownload(record)}
                     >
                         {isRunning
-                            ? 'กำลังประมวลผล'
+                            ? statusDisplay[record.status].label
                             : canDownload
                               ? 'ดาวน์โหลดผลลัพธ์'
                               : 'ไม่มีไฟล์ผลลัพธ์'}

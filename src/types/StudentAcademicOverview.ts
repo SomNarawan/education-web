@@ -23,6 +23,8 @@ interface StudentPendingCourse {
     course_category: string | null
     course_sub_category: string | null
     course_group: string | null
+    /** Open credits of an elective group, not a course. Older API: absent. */
+    is_elective_slot?: boolean
 }
 
 export interface StudentNextTermCourse {

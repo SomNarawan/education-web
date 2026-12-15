@@ -9,6 +9,12 @@ const { Search } = Input
 interface CustomTableProps<T> extends TableProps<T> {
     searchPlaceholder?: string
     showNo?: boolean
+    noColumnTitle?: string
+    noColumnWidth?: number
+    /** Text the search matches; defaults to every field of the record. */
+    searchText?: (record: T) => string
+    /** Go back to the first page whenever this value changes. */
+    resetPageKey?: unknown
 }
 
 function getSearchText(value: unknown): string {
@@ -70,30 +76,52 @@ function addEmptyCellFallback<T>(columns: ColumnsType<T>): ColumnsType<T> {
 export default function CustomTable<T extends object>({
     searchPlaceholder = 'ค้นหา...',
     showNo = true,
+    noColumnTitle = 'No.',
+    noColumnWidth = 70,
+    searchText,
+    resetPageKey,
     dataSource = [],
     pagination,
     columns = [],
+    locale,
     ...props
 }: CustomTableProps<T>) {
     const [keyword, setKeyword] = useState('')
+    const [currentPage, setCurrentPage] = useState(1)
+    const [pageSize, setPageSize] = useState(10)
+    const [lastResetPageKey, setLastResetPageKey] = useState(resetPageKey)
+
+    if (resetPageKey !== lastResetPageKey) {
+        setLastResetPageKey(resetPageKey)
+        setCurrentPage(1)
+    }
+
+    const trimmedKeyword = keyword.trim().toLowerCase()
 
     const filteredData = useMemo(() => {
-        const searchText = keyword.trim().toLowerCase()
-
-        if (!searchText) {
+        if (!trimmedKeyword) {
             return dataSource
         }
 
         return dataSource.filter((record) =>
-            getSearchText(record).toLowerCase().includes(searchText),
+            (searchText ? searchText(record) : getSearchText(record))
+                .toLowerCase()
+                .includes(trimmedKeyword),
         )
-    }, [dataSource, keyword])
+    }, [dataSource, searchText, trimmedKeyword])
+
+    // Number rows by their place in the original data, so the number stays
+    // the same on every page and while searching.
+    const rowNumbers = useMemo(
+        () => new Map<T, number>(dataSource.map((record, index) => [record, index + 1])),
+        [dataSource],
+    )
 
     const noColumn: ColumnsType<T>[number] = {
-        title: 'No.',
-        width: 70,
+        title: noColumnTitle,
+        width: noColumnWidth,
         align: 'center',
-        render: (_, __, index) => index + 1,
+        render: (_, record) => rowNumbers.get(record) ?? '-',
     }
 
     const columnsWithFallback = addEmptyCellFallback(columns as ColumnsType<T>)
@@ -107,7 +135,10 @@ export default function CustomTable<T extends object>({
             <Search
                 placeholder={searchPlaceholder}
                 allowClear
-                onChange={(e) => setKeyword(e.target.value)}
+                onChange={(e) => {
+                    setKeyword(e.target.value)
+                    setCurrentPage(1)
+                }}
                 style={{ maxWidth: 360 }}
             />
 
@@ -115,16 +146,27 @@ export default function CustomTable<T extends object>({
                 {...props}
                 columns={customColumns}
                 dataSource={filteredData}
+                locale={
+                    trimmedKeyword && filteredData.length === 0
+                        ? { ...locale, emptyText: 'ไม่พบข้อมูลที่ตรงกับคำค้นหา' }
+                        : locale
+                }
                 pagination={
                     pagination === false
                         ? false
                         : {
-                              defaultPageSize: 10,
                               showSizeChanger: true,
                               pageSizeOptions: ['10', '20', '50', '100'],
                               showTotal: (total) =>
                                   `จำนวนรายการทั้งหมด ${total} รายการ`,
                               ...pagination,
+                              current: currentPage,
+                              pageSize,
+                              onChange: (page, size) => {
+                                  setCurrentPage(size === pageSize ? page : 1)
+                                  setPageSize(size)
+                                  pagination?.onChange?.(page, size)
+                              },
                           }
                 }
             />

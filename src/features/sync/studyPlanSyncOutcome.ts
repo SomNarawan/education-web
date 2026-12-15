@@ -13,7 +13,8 @@ interface StudyPlanSyncOutcome {
 
 /**
  * The API counts regenerated students in updated_count and students that
- * failed in skipped_count; no update at all means the plan was unchanged.
+ * failed in skipped_count, and says in plan_changed whether CMIS had a newer
+ * plan: a changed plan with no students also updates nobody.
  */
 export function getStudyPlanSyncOutcome(
     result: SyncResult,
@@ -50,7 +51,9 @@ export function getStudyPlanSyncOutcome(
             type: 'success',
             message: result.updated_count > 0
                 ? `Sync แผนการเรียนสำเร็จ · อัปเดตข้อมูลนิสิต ${updated} คน`
-                : 'Sync แผนการเรียนสำเร็จ · รายวิชาในแผนเป็นปัจจุบันแล้ว',
+                : result.plan_changed
+                  ? 'Sync แผนการเรียนสำเร็จ · อัปเดตแผนแล้ว ไม่มีนิสิตในแผนนี้'
+                  : 'Sync แผนการเรียนสำเร็จ · รายวิชาในแผนเป็นปัจจุบันแล้ว',
         },
     }
 }
