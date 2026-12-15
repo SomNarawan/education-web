@@ -243,7 +243,13 @@ export default function StudentFormModal({
                             <Form.Item
                                 label="ชื่อภาษาไทย"
                                 name="first_name_th"
-                                rules={[{ required: true, message: 'กรุณากรอกชื่อภาษาไทย' }]}
+                                rules={[
+                                    {
+                                        required: true,
+                                        whitespace: true,
+                                        message: 'กรุณากรอกชื่อภาษาไทย',
+                                    },
+                                ]}
                             >
                                 <Input maxLength={50} />
                             </Form.Item>
@@ -252,7 +258,13 @@ export default function StudentFormModal({
                             <Form.Item
                                 label="นามสกุลภาษาไทย"
                                 name="last_name_th"
-                                rules={[{ required: true, message: 'กรุณากรอกนามสกุลภาษาไทย' }]}
+                                rules={[
+                                    {
+                                        required: true,
+                                        whitespace: true,
+                                        message: 'กรุณากรอกนามสกุลภาษาไทย',
+                                    },
+                                ]}
                             >
                                 <Input maxLength={50} />
                             </Form.Item>

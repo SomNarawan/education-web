@@ -12,9 +12,9 @@ export interface StudentFormFieldValues
 
 export const phoneRules = [
     {
-        pattern: /^[0-9]{10}$/,
+        pattern: /^0[0-9]{9}$/,
         transform: (value: string | null | undefined) => value?.trim(),
-        message: 'กรุณากรอกเบอร์โทรเป็นตัวเลข 10 หลัก',
+        message: 'กรุณากรอกเบอร์โทรเป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 0',
     },
 ]
 
@@ -23,8 +23,8 @@ export const phoneRules = [
 export const editPhoneRules = [
     {
         ...phoneRules[0],
-        pattern: /^[0-9]{9,10}$/,
-        message: 'กรุณากรอกเบอร์โทรเป็นตัวเลข 9-10 หลัก',
+        pattern: /^0[0-9]{8,9}$/,
+        message: 'กรุณากรอกเบอร์โทรเป็นตัวเลข 9-10 หลัก ขึ้นต้นด้วย 0',
     },
 ]
 
