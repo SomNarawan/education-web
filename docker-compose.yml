@@ -12,7 +12,7 @@ services:
         VITE_PORTAL_LOGIN_URL: ${VITE_PORTAL_LOGIN_URL:-https://office.eng.kps.ku.ac.th/eng-main/home}
         VITE_PORTAL_LOGOUT_URL: ${VITE_PORTAL_LOGOUT_URL:-}
     ports:
-      - "3001:80"
+      - "3008:80"
 
   education-web-student:
     image: education-web-student
@@ -25,4 +25,4 @@ services:
         VITE_BASE_PATH: ""
         VITE_AUTH_PROVIDER: mock
     ports:
-      - "3002:80"
+      - "3007:80"

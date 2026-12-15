@@ -4,9 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --mode localdeploy.private --port 3001",
-    "dev:private": "vite --mode localdeploy.private --port 3001",
-    "dev:public": "vite --mode localdeploy.public --port 3002",
+    "dev": "vite --mode localdeploy.private --port 3008",
+    "dev:private": "vite --mode localdeploy.private --port 3008",
+    "dev:public": "vite --mode localdeploy.public --port 3007",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",

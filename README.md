@@ -57,8 +57,8 @@ npm run dev:private
 npm run dev:public
 ```
 
-- Staff: http://localhost:3001
-- Student: http://localhost:3002
+- Staff: http://localhost:3008
+- Student: http://localhost:3007
 
 ทั้งสองคำสั่งใช้ค่าเดียวกับการทดสอบ deploy ในเครื่อง คือเรียก API ที่พอร์ต 3009 และใช้ Mock Login
 
@@ -170,8 +170,8 @@ Route declarations รวมอยู่ที่ `src/App.tsx` และหน�
 
 ```sh
 npm run dev          # Vite development server
-npm run dev:private  # staff mode ที่พอร์ต 3001
-npm run dev:public   # student mode ที่พอร์ต 3002
+npm run dev:private  # staff mode ที่พอร์ต 3008
+npm run dev:public   # student mode ที่พอร์ต 3007
 npm run lint         # ตรวจด้วย ESLint
 npm run build        # TypeScript project build และ Vite production build
 npm run preview      # preview ไฟล์ใน dist/
@@ -190,8 +190,8 @@ npm run build
 
 `docker compose` จะ build source เดียวกันเป็น 2 images และเสิร์ฟด้วย Nginx:
 
-- `education-web-staff` ที่ http://localhost:3001
-- `education-web-student` ที่ http://localhost:3002
+- `education-web-staff` ที่ http://localhost:3008
+- `education-web-student` ที่ http://localhost:3007
 
 เริ่มและหยุดระบบ:
 
