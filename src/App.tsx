@@ -347,6 +347,9 @@ export default function App() {
                             }
                         />
                     </Route>
+
+                    {/* Unknown URL: back to the home page of the role. */}
+                    <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
             </Suspense>
         </BrowserRouter>

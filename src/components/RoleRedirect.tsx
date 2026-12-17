@@ -7,7 +7,7 @@ import { appMode } from '../config/appMode'
 import { authProvider, portalLoginUrl } from '../config/auth'
 
 export default function RoleRedirect() {
-    const { token, user, currentRole } = useAuth()
+    const { token, user, currentRole, logout } = useAuth()
     const [connectionError, setConnectionError] = useState<string | null>(
         null,
     )
@@ -39,7 +39,30 @@ export default function RoleRedirect() {
     }, [token, goToPortal])
 
     if (appMode === 'student') {
-        if (token && !user) {
+        if (currentRole === 'student' && user?.roles.includes('student')) {
+            return <Navigate to="/student/home" replace />
+        }
+
+        // บัญชีที่ไม่ใช่นิสิต เช่น อาจารย์ — ให้ออกจากระบบเพื่อเปลี่ยนบัญชีได้
+        if (token && user && !user.roles.includes('student')) {
+            return (
+                <div style={{ padding: 60 }}>
+                    <Alert
+                        type="warning"
+                        showIcon
+                        title="บัญชีนี้ไม่มีสิทธิ์ใช้งานระบบส่วนนี้"
+                        action={
+                            <Button size="small" onClick={() => void logout()}>
+                                ออกจากระบบ
+                            </Button>
+                        }
+                    />
+                </div>
+            )
+        }
+
+        // รอให้ /me โหลดข้อมูลและกำหนด role
+        if (token) {
             return (
                 <div
                     style={{
@@ -53,11 +76,7 @@ export default function RoleRedirect() {
             )
         }
 
-        return currentRole === 'student' && user?.roles.includes('student') ? (
-            <Navigate to="/student/home" replace />
-        ) : (
-            <Navigate to="/student/mock-login" replace />
-        )
+        return <Navigate to="/student/mock-login" replace />
     }
 
     if (goToPortal) {
