@@ -45,6 +45,6 @@ export default function MissingResultModal({ termLabel, students, onClose }: Mis
         <Table<AdvisorHistoryStudent> rowKey="id" size="middle" columns={columns} dataSource={students ?? []} loading={students === null}
             locale={{ emptyText: 'ไม่มีนิสิตในกลุ่มนี้' }} scroll={{ x: 1090 }}
             pagination={{ pageSize: 8, hideOnSinglePage: true, showSizeChanger: false }} />
-        <p className="advisor-footnote">แสดงตามข้อมูลที่ Education มี ณ เวลาที่เปิดดู ไม่ได้ยืนยันว่าผลการเรียนของภาคนี้นำเข้าครบแล้ว</p>
+        <p className="advisor-footnote">แสดงตามข้อมูลที่ระบบมี ณ เวลาที่เปิดดู ไม่ได้ยืนยันว่าผลการเรียนของภาคนี้นำเข้าครบแล้ว</p>
     </Modal>
 }

@@ -23,6 +23,7 @@ import DepartmentFilterPanel from './DepartmentFilterPanel'
 import { useDepartmentFilters } from './useDepartmentFilters'
 import type { StackDatum, StackRow, StackSeries } from './planStatus'
 import AdvisorStudentModal from './AdvisorStudentModal'
+import { filterByPlan, overDurationStudents, type RosterPlanFilter } from './rosterFilter'
 import CourseBacklog from './CourseBacklog'
 import DepartmentAdvisorTrends from './DepartmentAdvisorTrends'
 import { useAuth } from '../../hooks/useAuth'
@@ -390,6 +391,7 @@ function DepartmentAdvisorBreakdown({ rows, cohorts, offPlanStudents }: {
 }) {
     const [selected, setSelected] = useState<DepartmentAdvisorSummary | null>(null)
     const [search, setSearch] = useState('')
+    const [planFilter, setPlanFilter] = useState<RosterPlanFilter>('all')
     const [page, setPage] = useState(1)
     const offPlanIds = useMemo(() => new Set(offPlanStudents.map(student => student.id)), [offPlanStudents])
     const [followUp, setFollowUp] = useState<DepartmentAdvisorSummary | null>(null)
@@ -399,12 +401,13 @@ function DepartmentAdvisorBreakdown({ rows, cohorts, offPlanStudents }: {
         : splitByFollowUp(offPlanStudents).first.filter(student => followUpIds.has(student.id))
     const advisorName = (row: DepartmentAdvisorSummary) => row.teacher_full_name || row.teacher_id || 'ยังไม่ได้กำหนดอาจารย์ที่ปรึกษา'
     const query = search.trim().toLocaleLowerCase('th-TH')
-    const roster = selected === null ? [] : cohorts.flatMap(cohort => cohort.students.filter(student =>
-        student.teacher_id === selected.teacher_id && student.status === 'studying'
-        && (student.student_code.includes(query) || student.full_name_th.toLocaleLowerCase('th-TH').includes(query)),
-    ))
+    const advisees = selected === null ? [] : cohorts.flatMap(cohort => cohort.students.filter(student =>
+        student.teacher_id === selected.teacher_id && student.status === 'studying'))
+    const roster = filterByPlan(advisees, planFilter).filter(student =>
+        student.student_code.includes(query) || student.full_name_th.toLocaleLowerCase('th-TH').includes(query))
     const openRoster = (row: DepartmentAdvisorSummary) => {
         setSearch('')
+        setPlanFilter('all')
         setPage(1)
         setSelected(row)
     }
@@ -434,6 +437,10 @@ function DepartmentAdvisorBreakdown({ rows, cohorts, offPlanStudents }: {
         <Modal open={selected !== null} onCancel={() => setSelected(null)} footer={null}
             title={selected?.teacher_id ? `นิสิตในที่ปรึกษาของ ${advisorName(selected)}` : 'นิสิตที่ยังไม่ได้กำหนดอาจารย์ที่ปรึกษา'}
             width={760} destroyOnHidden>
+            <Segmented<RosterPlanFilter> aria-label="กรองตามแผนการเรียน" style={{ marginBottom: 12 }} value={planFilter}
+                onChange={value => { setPlanFilter(value); setPage(1) }}
+                options={([['all', 'ทั้งหมด'], ['on_plan', 'ตามแผน'], ['off_plan', 'ไม่ตามแผน']] as const).map(([value, label]) =>
+                    ({ value, label: `${label} (${number(filterByPlan(advisees, value).length)})` }))} />
             <Input aria-label="ค้นหารายชื่อนิสิต" placeholder="ค้นหาชื่อหรือรหัสนิสิต" prefix={<SearchOutlined />}
                 value={search} allowClear style={{ marginBottom: 12 }} onChange={event => { setSearch(event.target.value); setPage(1) }} />
             <Table className="department-advisor-roster" rowKey="id" size="small" dataSource={roster}
@@ -468,6 +475,7 @@ function SummaryContent({ summary, registry = summary, historyState, cmisStatus,
     const [offPlanOpen, setOffPlanOpen] = useState(false)
     const [followUpOpen, setFollowUpOpen] = useState(false)
     const [gpaxIssuesOpen, setGpaxIssuesOpen] = useState(false)
+    const [overDurationOpen, setOverDurationOpen] = useState(false)
     const [gpaxView, setGpaxView] = useState<{ title: string; students: AdvisorHistoryStudent[] | null } | null>(null)
     const gpaxRequest = useRef(0)
     const closeGpax = () => {
@@ -522,7 +530,9 @@ function SummaryContent({ summary, registry = summary, historyState, cmisStatus,
             </> : <PendingPanel title="สถานะตามแผนการเรียน" block={summary.blocks.plan_status}>{plan.unknown > 0 ? `ยังประเมินไม่ได้ ${number(plan.unknown)} คน ข้อมูลยังไม่พอที่จะเทียบกับเกณฑ์ของหลักสูตร` : 'ยังไม่มีข้อมูลเพียงพอสำหรับประเมินแผนการเรียน'}</PendingPanel>}
             {summary.blocks.plan_status.reason === 'imported_plan_result' && <Alert type="info" showIcon title="ติดต่อ CMIS ไม่ได้ สถานะของนิสิตที่ได้รับผลกระทบอ้างอิงจากการนำเข้าเกรดครั้งล่าสุด" />}
             {summary.blocks.plan_status.reason === 'curriculum_unavailable' && <Alert type="warning" showIcon title={curriculumMessage} />}
-            {summary.over_duration_count > 0 && <p className="advisor-over-duration"><OverDurationTag /> {number(summary.over_duration_count)} คน จากนิสิตที่กำลังศึกษา</p>}
+            {summary.over_duration_count > 0 && <p className="advisor-over-duration"><OverDurationTag />
+                <Button type="link" className="advisor-off-plan-count" aria-label={`ดูนิสิตที่เกินระยะเวลาหลักสูตร ${number(summary.over_duration_count)} คน`}
+                    onClick={() => setOverDurationOpen(true)}>{number(summary.over_duration_count)} คน <ArrowRightOutlined /></Button> จากนิสิตที่กำลังศึกษา</p>}
             {!past && <div className="advisor-lifetime"><span>นิสิตทั้งหมด {number(totals.all)} คน</span><span>จบการศึกษา {number(totals.graduated)} คน</span>
                 <span>พ้นสภาพ {number(totals.retired)} คน</span><span>สถานะอื่น {number(totals.other)} คน</span></div>}
         </SectionCard>
@@ -595,6 +605,8 @@ function SummaryContent({ summary, registry = summary, historyState, cmisStatus,
             loading={gpaxView !== null && gpaxView.students === null} onClose={closeGpax} />
         <AdvisorStudentModal key={offPlanOpen ? 'off-plan-open' : 'off-plan-closed'} title="นิสิตที่ยังเรียนไม่ตามแผน" students={offPlanOpen ? summary.off_plan_students : null} showPending onClose={() => setOffPlanOpen(false)} />
         <AdvisorStudentModal key={followUpOpen ? 'follow-up-open' : 'follow-up-closed'} title="นิสิตที่ควรติดตามก่อน" students={followUpOpen ? followUpStudents : null} showPending onClose={() => setFollowUpOpen(false)} />
+        <AdvisorStudentModal key={overDurationOpen ? 'over-duration-open' : 'over-duration-closed'} title="นิสิตที่เกินระยะเวลาหลักสูตร"
+            students={overDurationOpen ? overDurationStudents(summary.by_entry_year) : null} onClose={() => setOverDurationOpen(false)} />
         <GpaxIssueModal open={gpaxIssuesOpen} students={summary.data_quality.students} onClose={() => setGpaxIssuesOpen(false)} />
     </div>
 }
