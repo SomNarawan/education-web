@@ -6,6 +6,7 @@ import type {
     StudentAcademicOverview,
     StudentAcademicTerm,
     StudentNextTermCourse,
+    StudentPendingCourse,
     StudentUnattemptedCoursesData,
 } from '../../types/StudentAcademicOverview'
 import type { StudentGraphData } from '../../types/StudentJsonData'
@@ -16,6 +17,9 @@ import type {
     RestoredGradePrediction,
 } from './gradeCalculator.types'
 import { gradeOptions } from './gradeOptions'
+
+/** What the API sends, and saved calculations keep, for a group with no code. */
+const NO_COURSE_CODE = '-'
 
 function findCourseGroupPerformance(
     course: StudentNextTermCourse,
@@ -59,13 +63,29 @@ function toPredictionCourse(
 ): PredictionCourse {
     return {
         id: `${source}-${course.course_code ?? 'course'}-${index}`,
-        code: course.course_code ?? '-',
+        code: course.course_code ?? NO_COURSE_CODE,
         name: course.course_name_th ?? '-',
         credits: course.credit ?? 0,
         source,
         reason,
         ...findCourseGroupPerformance(course, performanceByGroup),
     }
+}
+
+const ELECTIVE_SLOT_REASON = 'วิชาเลือก ยังไม่ได้เลือกรายวิชา'
+
+function getPendingReason(course: StudentPendingCourse): string {
+    if (course.previous_grade) return `ผลการเรียนเดิม ${course.previous_grade}`
+
+    const reason = course.is_elective_slot ? ELECTIVE_SLOT_REASON : null
+
+    if (course.ungraded_study_period) {
+        return [course.ungraded_study_period, reason, 'ยังไม่มีเกรดในระบบ']
+            .filter(Boolean)
+            .join(' · ')
+    }
+
+    return reason ?? 'ยังไม่มีผลการเรียน'
 }
 
 function getCourseCategory(course: StudentNextTermCourse): string | null {
@@ -85,24 +105,24 @@ export function buildPredictionCourses(
                 course,
                 index,
                 'backlog',
-                course.previous_grade
-                    ? `ผลการเรียนเดิม ${course.previous_grade}`
-                    : course.is_elective_slot
-                      ? 'วิชาเลือก ยังไม่ได้เลือกรายวิชา'
-                      : 'ยังไม่มีผลการเรียน',
+                getPendingReason(course),
+                performanceByGroup,
+            ),
+            isElectiveSlot: course.is_elective_slot === true,
+            isUngradedTerm: Boolean(course.ungraded_study_period),
+        })),
+        ...overview.next_term.courses.map((course, index) => ({
+            ...toPredictionCourse(
+                course,
+                index,
+                'next-semester',
+                course.is_elective_slot
+                    ? ELECTIVE_SLOT_REASON
+                    : (getCourseCategory(course) ?? 'รายวิชาตามแผนการเรียน'),
                 performanceByGroup,
             ),
             isElectiveSlot: course.is_elective_slot === true,
         })),
-        ...overview.next_term.courses.map((course, index) =>
-            toPredictionCourse(
-                course,
-                index,
-                'next-semester',
-                getCourseCategory(course) ?? 'รายวิชาตามแผนการเรียน',
-                performanceByGroup,
-            ),
-        ),
         ...unattempted.courses.map((course, index) =>
             toPredictionCourse(
                 course,
@@ -115,9 +135,22 @@ export function buildPredictionCourses(
     ]
 }
 
+/** The name with its code, or the name alone for a group that has no code. */
+export function getCourseLabel({
+    code,
+    name,
+}: Pick<PredictionCourse, 'code' | 'name'>): string {
+    return code === NO_COURSE_CODE ? name : `${code} — ${name}`
+}
+
 export function getDefaultCourseIds(courses: PredictionCourse[]): string[] {
     return courses
-        .filter((course) => course.source !== 'other' && !course.isElectiveSlot)
+        .filter(
+            (course) =>
+                course.source !== 'other' &&
+                !course.isElectiveSlot &&
+                !course.isUngradedTerm,
+        )
         .map(({ id }) => id)
 }
 
@@ -156,36 +189,31 @@ export function restoreGradePrediction(
     savedCourses: GradeCalculationCourse[],
     currentCourses: PredictionCourse[],
 ): RestoredGradePrediction {
-    // Elective slots share the code "-": their name tells them apart.
-    const coursesBySourceCodeAndName = new Map(
-        currentCourses.map((course) => [
-            `${course.source}:${normalizeCourseCode(course.code)}:${course.name}`,
-            course,
-        ]),
-    )
-    const coursesBySourceAndCode = new Map(
-        currentCourses.map((course) => [
-            `${course.source}:${normalizeCourseCode(course.code)}`,
-            course,
-        ]),
-    )
-    const coursesByCode = new Map(
-        currentCourses.map((course) => [normalizeCourseCode(course.code), course]),
-    )
+    const sameCode = (course: PredictionCourse, saved: GradeCalculationCourse) =>
+        normalizeCourseCode(course.code) === normalizeCourseCode(saved.code)
     const courseIds: string[] = []
     const grades: Record<string, string> = {}
     let unavailableCourseCount = 0
 
     for (const savedCourse of savedCourses) {
-        const code = normalizeCourseCode(savedCourse.code)
+        // Groups can share a code, and a plan can repeat one in several
+        // terms: the name tells groups apart and each is restored once.
+        const candidates = currentCourses.filter(
+            (course) =>
+                !courseIds.includes(course.id) &&
+                sameCode(course, savedCourse) &&
+                (savedCourse.code !== NO_COURSE_CODE ||
+                    course.name === savedCourse.name),
+        )
         const course =
-            coursesBySourceCodeAndName.get(
-                `${savedCourse.source}:${code}:${savedCourse.name}`,
+            candidates.find(
+                ({ source, name }) =>
+                    source === savedCourse.source && name === savedCourse.name,
             ) ??
-            coursesBySourceAndCode.get(`${savedCourse.source}:${code}`) ??
-            coursesByCode.get(code)
+            candidates.find(({ source }) => source === savedCourse.source) ??
+            candidates[0]
 
-        if (!course || courseIds.includes(course.id)) {
+        if (!course) {
             unavailableCourseCount += 1
             continue
         }

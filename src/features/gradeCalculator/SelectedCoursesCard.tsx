@@ -9,6 +9,7 @@ import type {
     GradeCalculationFormValues,
     PredictionCourse,
 } from './gradeCalculator.types'
+import { getCourseLabel } from './gradeCalculatorUtils'
 import { gradeOptions } from './gradeOptions'
 
 interface SelectedCoursesCardProps {
@@ -69,7 +70,7 @@ export default function SelectedCoursesCard({
                     style={{ marginBottom: 0 }}
                 >
                     <Select
-                        aria-label={`เกรดคาดการณ์วิชา ${course.code}`}
+                        aria-label={`เกรดคาดการณ์วิชา ${getCourseLabel(course)}`}
                         placeholder="เลือกเกรด"
                         options={gradeSelectOptions}
                         onChange={onGradeChange}
@@ -86,7 +87,7 @@ export default function SelectedCoursesCard({
                 <Button
                     danger
                     icon={<DeleteOutlined />}
-                    aria-label={`นำวิชา ${course.code} ออก`}
+                    aria-label={`นำวิชา ${getCourseLabel(course)} ออก`}
                     onClick={() => onRemove(course.id)}
                 />
             ),

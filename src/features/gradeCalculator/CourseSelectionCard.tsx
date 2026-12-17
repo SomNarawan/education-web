@@ -1,5 +1,6 @@
 import { Card, Checkbox, Empty, Select, Typography } from 'antd'
 import type { CourseSource, PredictionCourse } from './gradeCalculator.types'
+import { getCourseLabel } from './gradeCalculatorUtils'
 
 interface CourseSelectionCardProps {
     termLabel: string
@@ -19,7 +20,7 @@ const courseGroups: Array<{ source: CourseSource; title: string; description: st
     {
         source: 'next-semester',
         title: 'วิชาที่ต้องลงในเทอมถัดไป',
-        description: 'เฉพาะรายวิชา subject ตามแผนการเรียน',
+        description: 'รายวิชาและกลุ่มวิชาเลือกตามแผนการเรียน',
     },
 ]
 
@@ -34,7 +35,7 @@ export default function CourseSelectionCard({
     const otherCourseOptions = courses
         .filter(({ source }) => source === 'other')
         .map((course) => ({
-            label: `${course.code} — ${course.name} (${course.credits} หน่วยกิต · ${course.reason})`,
+            label: `${getCourseLabel(course)} (${course.credits} หน่วยกิต · ${course.reason})`,
             value: course.id,
         }))
 
@@ -70,7 +71,7 @@ export default function CourseSelectionCard({
                                         >
                                             <span className="grade-course-choice-content">
                                                 <strong>
-                                                    {course.code} — {course.name}
+                                                    {getCourseLabel(course)}
                                                 </strong>
                                                 <span>
                                                     {course.credits} หน่วยกิต · {course.reason}
