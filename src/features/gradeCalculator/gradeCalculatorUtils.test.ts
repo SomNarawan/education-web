@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { GradeCalculationCourse } from '../../types/GradeCalculation'
 import type { PredictionCourse } from './gradeCalculator.types'
 import {
+    buildPredictionCourses,
     calculateGradePrediction,
+    getCourseLabel,
     getDefaultCourseIds,
     getSelectedCourses,
     restoreGradePrediction,
@@ -19,6 +21,7 @@ function course(overrides: Partial<PredictionCourse>): PredictionCourse {
         reason: '',
         courseGroup: null,
         courseGroupGpa: null,
+        prerequisites: [],
         ...overrides,
     }
 }
@@ -126,6 +129,26 @@ describe('restoreGradePrediction', () => {
         expect(restored.unavailableCourseCount).toBe(0)
     })
 
+    it('restores a group that the plan repeats in several terms', () => {
+        const pool = { code: '-', name: 'วิชาเลือก', source: 'backlog' } as const
+        const restored = restoreGradePrediction(
+            [saved({ ...pool, grade: 'A' }), saved({ ...pool, grade: 'B' })],
+            [course({ ...pool, id: 'p1' }), course({ ...pool, id: 'p2' })],
+        )
+
+        expect(restored.grades).toEqual({ p1: 'A', p2: 'B' })
+    })
+
+    it('does not restore a group as another group without a code', () => {
+        const restored = restoreGradePrediction(
+            [saved({ code: '-', name: 'กลุ่มเดิม' })],
+            [course({ id: 'p1', code: '-', name: 'กลุ่มอื่น' })],
+        )
+
+        expect(restored.courseIds).toEqual([])
+        expect(restored.unavailableCourseCount).toBe(1)
+    })
+
     it('counts courses that are no longer offered or appear twice', () => {
         const restored = restoreGradePrediction(
             [
@@ -138,6 +161,70 @@ describe('restoreGradePrediction', () => {
 
         expect(restored.courseIds).toEqual(['x'])
         expect(restored.unavailableCourseCount).toBe(2)
+    })
+})
+
+describe('getCourseLabel', () => {
+    it('leaves out the code of a group that has none', () => {
+        expect(getCourseLabel({ code: '01417168', name: 'Math' })).toBe('01417168 — Math')
+        expect(getCourseLabel({ code: '-', name: 'GE64' })).toBe('GE64')
+    })
+})
+
+describe('buildPredictionCourses', () => {
+    const base = {
+        course_code: '01200101',
+        course_name_th: 'Course',
+        credit: 3,
+        course_category: null,
+        course_sub_category: null,
+        course_group: null,
+    }
+
+    it('shows ungraded terms and elective groups without ticking them', () => {
+        const term = { year: 5, semester: 'ภาคปลาย', semester_order: 2 }
+        const courses = buildPredictionCourses(
+            {
+                student_id: 1,
+                student_code: '1',
+                current_term: term,
+                gpax: 0,
+                cumulative_credits: 0,
+                latest_gpa: null,
+                latest_completed_term: null,
+                academic_history: [],
+                pending_courses: [
+                    { ...base, previous_grade: null },
+                    {
+                        ...base,
+                        previous_grade: null,
+                        ungraded_study_period: 'ปีที่ 2 ภาคปลาย',
+                    },
+                ],
+                next_term: {
+                    ...term,
+                    source_import_id: null,
+                    courses: [base, { ...base, course_code: '-', is_elective_slot: true }],
+                },
+                missing_sections: [],
+            },
+            {
+                student_id: 1,
+                student_code: '1',
+                source_import_id: null,
+                courses: [],
+                missing_sections: [],
+            },
+            {},
+        )
+
+        expect(courses.map(({ reason }) => reason)).toEqual([
+            'ยังไม่มีผลการเรียน',
+            'ปีที่ 2 ภาคปลาย · ยังไม่มีเกรดในระบบ',
+            'รายวิชาตามแผนการเรียน',
+            'วิชาเลือก ยังไม่ได้เลือกรายวิชา',
+        ])
+        expect(getDefaultCourseIds(courses)).toEqual([courses[0].id, courses[2].id])
     })
 })
 

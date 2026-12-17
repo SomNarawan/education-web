@@ -1,3 +1,4 @@
+import type { CoursePrerequisites } from '../../types/CoursePrerequisite'
 import type { GradeCalculationCourseSource } from '../../types/GradeCalculation'
 
 export type CourseSource = GradeCalculationCourseSource
@@ -17,8 +18,14 @@ export interface PredictionCourse {
     reason: string
     courseGroup: string | null
     courseGroupGpa: number | null
+    prerequisites: CoursePrerequisites
     /** Open credits of an elective group: shown, not ticked by default. */
     isElectiveSlot?: boolean
+    /**
+     * Due after the latest imported grades, so it may be taken already:
+     * shown, not ticked by default.
+     */
+    isUngradedTerm?: boolean
 }
 
 export interface CalculatedCourse extends PredictionCourse {

@@ -10,7 +10,7 @@ interface StudentAuthenticatedRouteProps {
 export default function StudentAuthenticatedRoute({
     children,
 }: StudentAuthenticatedRouteProps) {
-    const { currentRole, user } = useAuth()
+    const { token, currentRole, user } = useAuth()
 
     if (appMode !== 'student') {
         return <Navigate to="/" replace />
@@ -21,7 +21,10 @@ export default function StudentAuthenticatedRoute({
         !user ||
         !user.roles.includes('student')
     ) {
-        return <Navigate to="/student/mock-login" replace />
+        // Signed in but not as a student: RoleRedirect says why.
+        return (
+            <Navigate to={token ? '/' : '/student/mock-login'} replace />
+        )
     }
 
     return children

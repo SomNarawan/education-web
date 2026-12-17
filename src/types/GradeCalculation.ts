@@ -1,3 +1,5 @@
+import type { CoursePrerequisites } from './CoursePrerequisite'
+
 export type GradeCalculationCourseSource =
     | 'backlog'
     | 'next-semester'
@@ -16,6 +18,8 @@ export interface GradeCalculationCourse {
     source: GradeCalculationCourseSource
     course_group?: string | null
     course_group_gpa?: number | null
+    /** Absent in calculations saved before it was kept. */
+    prerequisites?: CoursePrerequisites
     grade: string
     grade_points: number
 }
@@ -70,6 +74,7 @@ export interface CreateGradeCalculationRequest {
         source: GradeCalculationCourseSource
         course_group: string | null
         course_group_gpa: number | null
+        prerequisites: CoursePrerequisites
         grade: string
     }>
 }

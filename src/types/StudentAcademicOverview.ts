@@ -1,3 +1,5 @@
+import type { CoursePrerequisites } from './CoursePrerequisite'
+
 export interface StudentAcademicTerm {
     year: number
     semester: string
@@ -15,7 +17,7 @@ export interface StudentAcademicHistory extends StudentCompletedAcademicTerm {
     gpax: number
 }
 
-interface StudentPendingCourse {
+export interface StudentPendingCourse {
     course_code: string | null
     course_name_th: string | null
     credit: number | null
@@ -23,8 +25,15 @@ interface StudentPendingCourse {
     course_category: string | null
     course_sub_category: string | null
     course_group: string | null
+    /** Older API: absent. */
+    prerequisites?: CoursePrerequisites
     /** Open credits of an elective group, not a course. Older API: absent. */
     is_elective_slot?: boolean
+    /**
+     * The course's term, when it is later than the latest imported grades: it
+     * may be taken already. Older API: absent.
+     */
+    ungraded_study_period?: string | null
 }
 
 export interface StudentNextTermCourse {
@@ -34,6 +43,10 @@ export interface StudentNextTermCourse {
     course_category: string | null
     course_sub_category: string | null
     course_group: string | null
+    /** Older API: absent. */
+    prerequisites?: CoursePrerequisites
+    /** Open credits of an elective group, not a course. Older API: absent. */
+    is_elective_slot?: boolean
 }
 
 interface StudentNextAcademicTerm extends StudentAcademicTerm {
