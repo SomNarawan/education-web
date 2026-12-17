@@ -2,6 +2,8 @@ import { CalculatorOutlined, DeleteOutlined, HistoryOutlined } from '@ant-design
 import { Button, Card, Form, Select, Space, Table } from 'antd'
 import type { FormInstance } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
+import type { CoursePrerequisites } from '../../types/CoursePrerequisite'
+import { formatPrerequisites } from '../../utils/coursePrerequisites'
 import { renderRequiredFormMark } from '../../components/custom/RequiredFormMark'
 import { CourseGroupPerformance, CourseSourceTag } from './GradeCourseDetails'
 import type {
@@ -44,6 +46,13 @@ export default function SelectedCoursesCard({
     const columns: ColumnsType<PredictionCourse> = [
         { title: 'รหัสวิชา', dataIndex: 'code', width: 115 },
         { title: 'ชื่อรายวิชา', dataIndex: 'name' },
+        {
+            title: 'วิชาที่ต้องเรียนก่อนหน้า',
+            dataIndex: 'prerequisites',
+            width: 260,
+            render: (value: CoursePrerequisites | undefined) =>
+                formatPrerequisites(value) ?? '-',
+        },
         {
             title: 'เกรดเฉลี่ยของหมวดวิชา',
             key: 'courseGroupPerformance',
@@ -119,7 +128,7 @@ export default function SelectedCoursesCard({
                     pagination={false}
                     size="small"
                     tableLayout="fixed"
-                    scroll={{ x: 1180 }}
+                    scroll={{ x: 1440 }}
                 />
             </Form>
             <div className="grade-calculator-actions">

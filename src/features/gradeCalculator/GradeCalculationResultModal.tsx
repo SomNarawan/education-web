@@ -1,6 +1,8 @@
 import { Alert, Button, Col, Modal, Row, Statistic, Table } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { appColors } from '../../config/appColors'
+import type { CoursePrerequisites } from '../../types/CoursePrerequisite'
+import { formatPrerequisites } from '../../utils/coursePrerequisites'
 import { CourseGroupPerformance } from './GradeCourseDetails'
 import type { CalculatedCourse, GradeCalculationResult } from './gradeCalculator.types'
 
@@ -15,11 +17,18 @@ interface GradeCalculationResultModalProps {
 
 const columns: ColumnsType<CalculatedCourse> = [
     { title: 'รหัสวิชา', dataIndex: 'code', width: 120 },
-    { title: 'ชื่อรายวิชา', dataIndex: 'name', width: 320 },
+    { title: 'ชื่อรายวิชา', dataIndex: 'name', width: 260 },
+    {
+        title: 'วิชาที่ต้องเรียนก่อนหน้า',
+        dataIndex: 'prerequisites',
+        width: 260,
+        render: (value: CoursePrerequisites | undefined) =>
+            formatPrerequisites(value) ?? '-',
+    },
     {
         title: 'เกรดเฉลี่ยของหมวดวิชา',
         key: 'courseGroupPerformance',
-        width: 360,
+        width: 280,
         render: (_, course) => <CourseGroupPerformance {...course} />,
     },
     { title: 'หน่วยกิต', dataIndex: 'credits', align: 'center', width: 90 },
@@ -126,6 +135,7 @@ export default function GradeCalculationResultModal({
                 pagination={false}
                 size="small"
                 tableLayout="fixed"
+                scroll={{ x: 1240 }}
             />
         </Modal>
     )

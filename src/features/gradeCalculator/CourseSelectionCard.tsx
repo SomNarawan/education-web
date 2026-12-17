@@ -1,5 +1,6 @@
 import { Card, Checkbox, Empty, Select, Typography } from 'antd'
 import type { CourseSource, PredictionCourse } from './gradeCalculator.types'
+import { formatPrerequisites } from '../../utils/coursePrerequisites'
 import { getCourseLabel } from './gradeCalculatorUtils'
 
 interface CourseSelectionCardProps {
@@ -9,6 +10,12 @@ interface CourseSelectionCardProps {
     otherCourseIds: string[]
     onToggleCourse: (courseId: string, checked: boolean) => void
     onChangeOtherCourses: (courseIds: string[]) => void
+}
+
+function PrerequisiteLine({ course }: { course: PredictionCourse }) {
+    const prerequisites = formatPrerequisites(course.prerequisites)
+
+    return prerequisites ? <span>ต้องเรียนก่อน: {prerequisites}</span> : null
 }
 
 const courseGroups: Array<{ source: CourseSource; title: string; description: string }> = [
@@ -37,6 +44,7 @@ export default function CourseSelectionCard({
         .map((course) => ({
             label: `${getCourseLabel(course)} (${course.credits} หน่วยกิต · ${course.reason})`,
             value: course.id,
+            course,
         }))
 
     return (
@@ -76,6 +84,7 @@ export default function CourseSelectionCard({
                                                 <span>
                                                     {course.credits} หน่วยกิต · {course.reason}
                                                 </span>
+                                                <PrerequisiteLine course={course} />
                                             </span>
                                         </Checkbox>
                                     ))}
@@ -95,6 +104,12 @@ export default function CourseSelectionCard({
                     placeholder="ค้นหาและเลือกวิชาที่ยังไม่เคยเรียน"
                     value={otherCourseIds}
                     options={otherCourseOptions}
+                    optionRender={({ label, data }) => (
+                        <span className="grade-course-choice-content">
+                            {label}
+                            <PrerequisiteLine course={data.course} />
+                        </span>
+                    )}
                     onChange={onChangeOtherCourses}
                 />
             </div>

@@ -15,7 +15,9 @@ import type {
     GradeCalculationCourse,
     GradeCalculationCourseSource,
 } from '../../types/GradeCalculation'
+import type { CoursePrerequisites } from '../../types/CoursePrerequisite'
 import type { StudentAcademicHistory } from '../../types/StudentAcademicOverview'
+import { formatPrerequisites } from '../../utils/coursePrerequisites'
 import type { GradeCalculationHistoryState } from './useGradeCalculationHistory'
 
 const { Text } = Typography
@@ -191,9 +193,16 @@ export default function GradeCalculationHistoryModal({
         { title: 'รหัสวิชา', dataIndex: 'code', width: 110 },
         { title: 'ชื่อรายวิชา', dataIndex: 'name' },
         {
+            title: 'วิชาที่ต้องเรียนก่อนหน้า',
+            dataIndex: 'prerequisites',
+            width: 260,
+            render: (value: CoursePrerequisites | undefined) =>
+                formatPrerequisites(value) ?? '-',
+        },
+        {
             title: 'เกรดเฉลี่ยของหมวดวิชา',
             key: 'courseGroupPerformance',
-            width: 360,
+            width: 280,
             render: (_, course) => renderCourseGroupPerformance(course),
         },
         {
@@ -264,7 +273,7 @@ export default function GradeCalculationHistoryModal({
             </Modal>
 
             <Modal
-                width={1200}
+                width={1500}
                 open={selectedCalculation !== null}
                 title={
                     selectedCalculation
@@ -312,14 +321,15 @@ export default function GradeCalculationHistoryModal({
                             </Text>
                         </div>
                         <Table<GradeCalculationCourse>
+                            // Elective groups can share a code and a name.
                             rowKey={(course) =>
-                                `${course.source}-${course.code}`
+                                selectedCalculation.courses.indexOf(course)
                             }
                             columns={courseColumns}
                             dataSource={selectedCalculation.courses}
                             pagination={false}
                             size="small"
-                            scroll={{ x: 1100 }}
+                            scroll={{ x: 1240 }}
                         />
                     </>
                 )}

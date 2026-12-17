@@ -68,6 +68,7 @@ function toPredictionCourse(
         credits: course.credit ?? 0,
         source,
         reason,
+        prerequisites: course.prerequisites ?? [],
         ...findCourseGroupPerformance(course, performanceByGroup),
     }
 }
@@ -277,6 +278,7 @@ export function buildGradeCalculationRequest(
             source: course.source,
             course_group: course.courseGroup,
             course_group_gpa: course.courseGroupGpa,
+            prerequisites: course.prerequisites,
             grade: course.grade,
         })),
     }

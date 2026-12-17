@@ -21,6 +21,7 @@ function course(overrides: Partial<PredictionCourse>): PredictionCourse {
         reason: '',
         courseGroup: null,
         courseGroupGpa: null,
+        prerequisites: [],
         ...overrides,
     }
 }
