@@ -49,11 +49,20 @@ export type ResetStudentGradesRequest =
           study_year: number
           semester: number
       }
+    | {
+          scope: 'course'
+          course_code: string
+          /** C.E. */
+          academic_year: number
+          semester: number
+      }
 
 export interface ResetStudentGradesResponse {
     student_code: string
-    scope: 'all' | 'semester'
+    scope: 'all' | 'semester' | 'course'
     study_year: number | null
     semester: number | null
+    course_code: string | null
+    academic_year: number | null
     reset_count: number
 }

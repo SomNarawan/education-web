@@ -183,6 +183,23 @@ Never weaken frontend guards, trust arbitrary route parameters, log auth tokens,
 or place secrets in `VITE_*` variables. Vite environment variables are exposed
 to the browser.
 
+## Self-check before handoff
+
+Do this for every code change, without being asked, so nothing needs fixing
+afterwards:
+
+1. Reread the whole `git diff` and fix what does not read cleanly: state that
+   repeats a form value or can be derived, repeated logic, nested ternaries,
+   long parameter lists, unclear names, outdated user-facing text, leftover
+   debug code and misplaced imports.
+2. Follow the formatting of the file and run `git diff --check`.
+3. Run `npm run lint`, `npm test` and `npm run build`. When the change also
+   touches `education-api`, run `vendor/bin/pint --dirty --test` and
+   `php artisan test` there.
+4. For a UI change, open the screen and check the browser console for new
+   errors and Ant Design deprecation warnings.
+5. Report what was checked and what was not.
+
 ## Change discipline
 
 - Inspect `git status` before editing and preserve unrelated user changes.

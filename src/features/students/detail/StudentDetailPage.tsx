@@ -14,10 +14,7 @@ import { ClearOutlined, FileTextOutlined } from '@ant-design/icons'
 import { useCallback, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import type { StudentDetailResponse } from '../../../types/StudentDetailResponse'
-import {
-    getStudentDetail,
-    resetStudentGrades,
-} from '../../../services/studentService'
+import { getStudentDetail } from '../../../services/studentService'
 import { createNote } from '../../../services/noteService'
 import { getNoteTypes } from '../../../services/listOfValueService'
 import NoteHistoryModal from '../notes/NoteHistoryModal'
@@ -35,7 +32,7 @@ import { formatStudentStatus } from '../../../utils/studentSubStatus'
 import { useAuth } from '../../../hooks/useAuth'
 import { useAsyncData } from '../../../hooks/useAsyncData'
 import ResetStudentGradesModal from './ResetStudentGradesModal'
-import type { ResetStudentGradesSelection } from './ResetStudentGradesModal'
+import { useResetStudentGrades } from './useResetStudentGrades'
 import { OTHER_NOTE_NAME } from '../notes/noteConstants'
 import GuardianPhoneHistory from '../GuardianPhoneHistory'
 import { logError } from '../../../utils/logger'
@@ -79,8 +76,6 @@ export default function StudentDetailPage() {
         initialData: null,
         onError: handleStudentError,
     })
-    const [resetGradesOpen, setResetGradesOpen] = useState(false)
-    const [resettingGrades, setResettingGrades] = useState(false)
     const [gradeDataVersion, setGradeDataVersion] = useState(0)
 
     const [noteForm] = Form.useForm<NoteFormValues>()
@@ -179,49 +174,6 @@ export default function StudentDetailPage() {
         await removeNote(id)
     }
 
-    const handleResetGrades = async (
-        selection: ResetStudentGradesSelection,
-    ): Promise<boolean> => {
-        if (!student?.student_code) {
-            toast.error('ไม่พบรหัสนิสิต')
-            return false
-        }
-
-        try {
-            setResettingGrades(true)
-            const result = await resetStudentGrades(
-                student.id,
-                selection.scope === 'all'
-                    ? { scope: 'all' }
-                    : {
-                          scope: 'semester',
-                          study_year: selection.studyYear,
-                          semester: selection.semester,
-                      },
-            )
-
-            if (result.reset_count > 0) {
-                toast.success(
-                    `รีเซ็ตผลการเรียนสำเร็จ ${result.reset_count} รายการ`,
-                )
-            } else {
-                toast.warning('ไม่พบผลการเรียนในปีและเทอมที่เลือก')
-            }
-
-            setResetGradesOpen(false)
-            setGradeDataVersion((version) => version + 1)
-            reloadPerformance()
-            loadStudent()
-            return true
-        } catch (error) {
-            logError('Unable to reset student grades', error)
-            toastApiError(error, 'รีเซ็ตผลการเรียนไม่สำเร็จ')
-            return false
-        } finally {
-            setResettingGrades(false)
-        }
-    }
-
     // Everything on the page comes again: the student, the report and the
     // course sections (remounted through their key).
     const refreshPage = () => {
@@ -229,6 +181,8 @@ export default function StudentDetailPage() {
         reloadPerformance()
         setGradeDataVersion((version) => version + 1)
     }
+
+    const gradeReset = useResetStudentGrades(student?.id, refreshPage)
 
     return (
         <Card
@@ -246,7 +200,8 @@ export default function StudentDetailPage() {
                         <Button
                             danger
                             icon={<ClearOutlined />}
-                            onClick={() => setResetGradesOpen(true)}
+                            loading={gradeReset.loadingGrades}
+                            onClick={() => void gradeReset.openModal()}
                         >
                             รีเซ็ตผลการเรียน
                         </Button>
@@ -561,14 +516,15 @@ export default function StudentDetailPage() {
                             }
                         />
                         <ResetStudentGradesModal
-                            open={resetGradesOpen}
+                            open={gradeReset.open}
                             studentCode={student.student_code ?? ''}
                             studentName={student.full_name_th}
                             currentStudyYear={student.study_year}
                             currentStudySemester={student.study_semester}
-                            loading={resettingGrades}
-                            onCancel={() => setResetGradesOpen(false)}
-                            onConfirm={handleResetGrades}
+                            grades={gradeReset.grades}
+                            loading={gradeReset.resetting}
+                            onCancel={gradeReset.closeModal}
+                            onConfirm={gradeReset.resetGrades}
                         />
                     </>
                 )}
