@@ -1,9 +1,11 @@
 import api from '../config/axios'
 import type { ApiResponse } from '../types/ApiResponse'
 import type {
+    GetSyncHistoryParams,
     GetSyncsParams,
+    LatestSyncRecord,
     SyncDataType,
-    SyncHistoryRecord,
+    SyncHistoryData,
     SyncResult,
     SyncedSystemDepartment,
     SyncedSystemFaculty,
@@ -43,9 +45,10 @@ export async function syncStudyPlan(
     return response.data.data
 }
 
-export async function getSyncHistory(
+/** The latest run of each sync type. */
+export async function getLatestSyncs(
     filters: GetSyncsParams = {},
-): Promise<SyncHistoryRecord[]> {
+): Promise<LatestSyncRecord[]> {
     const params: GetSyncsParams = {}
 
     if (filters.sync_type !== undefined) {
@@ -56,9 +59,22 @@ export async function getSyncHistory(
         params.status = filters.status
     }
 
-    const response = await api.get<ApiResponse<SyncHistoryRecord[]>>('/syncs', {
+    const response = await api.get<ApiResponse<LatestSyncRecord[]>>('/syncs', {
         params,
     })
+
+    return response.data.data
+}
+
+/** One page of every past run, newest first. */
+export async function getSyncHistory(
+    params: GetSyncHistoryParams,
+): Promise<SyncHistoryData> {
+    // Axios leaves out the filters that are undefined.
+    const response = await api.get<ApiResponse<SyncHistoryData>>(
+        '/syncs/history',
+        { params },
+    )
 
     return response.data.data
 }

@@ -10,26 +10,36 @@ export type SyncExecutionStatus =
     | 'partial_success'
     | 'failed'
 
-interface AcademicCalendarSyncYearResult {
-    academic_year: number
-    academic_year_be: number
-    status: 'inserted' | 'updated' | 'skipped' | 'no_data'
-}
+/**
+ * How a sync ended. `status` is "success" both when data was written and when
+ * it already matched; this tells the two apart.
+ */
+export type SyncOutcome =
+    | 'running'
+    | 'updated'
+    | 'up_to_date'
+    | 'not_updated'
+    | 'partial'
+    | 'failed'
 
-type SystemMasterDataSkipReasonCode =
-    | 'unchanged'
-    | 'invalid_source_data'
-    | 'duplicate_source_id'
-    | 'faculty_not_found'
-
-interface SystemMasterDataSkipReason {
-    code: SystemMasterDataSkipReasonCode
-    count: number
+/** What a sync did, as lines written for the user. */
+export interface SyncRunResult {
+    outcome: SyncOutcome
+    updated: string[]
+    /** Each line gives its reason. */
+    not_updated: string[]
+    failed: string[]
+    notes: string[]
 }
 
 export interface GetSyncsParams {
     sync_type?: SyncType
     status?: SyncExecutionStatus
+}
+
+export interface GetSyncHistoryParams extends GetSyncsParams {
+    page?: number
+    per_page?: number
 }
 
 export interface SyncResult {
@@ -42,30 +52,26 @@ export interface SyncResult {
     skipped_count: number
     status: SyncExecutionStatus
     error_message: string | null
+    result: SyncRunResult
     created_at: string
     created_by: string | null
     updated_at: string
     updated_by: string | null
-    academic_year_results?: AcademicCalendarSyncYearResult[]
-    skip_reasons?: SystemMasterDataSkipReason[]
-    /** Study plan syncs: whether CMIS had a newer plan than the one stored. */
-    plan_changed?: boolean
 }
 
-export interface SyncHistoryRecord {
-    id: number | null
-    sync_type: SyncType
-    sync_type_name: string
-    inserted_count: number | null
-    updated_count: number | null
-    inactivated_count: number | null
-    skipped_count: number | null
-    status: SyncExecutionStatus | null
-    error_message: string | null
-    created_at: string | null
-    created_by: string | null
-    updated_at: string | null
-    updated_by: string | null
+/** A sync type's latest run; only the type is set when it never ran. */
+export type LatestSyncRecord =
+    | SyncResult
+    | { id: null; sync_type: SyncType; sync_type_name: string }
+
+export interface SyncHistoryData {
+    items: SyncResult[]
+    pagination: {
+        current_page: number
+        last_page: number
+        per_page: number
+        total: number
+    }
 }
 
 export type SystemMasterDataStatus = 'active' | 'inactive'
@@ -96,10 +102,10 @@ export interface SyncedSystemDepartment extends SyncedDataBase {
     faculty_name: string | null
 }
 
-export type SyncStatus = 'waiting' | SyncExecutionStatus
+export type SyncStatus = 'waiting' | SyncOutcome
 
-export interface SyncTableRecord {
-    key: SyncTableDataType
+/** One sync as the latest results, the history and the details show it. */
+export interface SyncRunRow {
     label: string
     inserted: number | null
     updated: number | null
@@ -107,5 +113,10 @@ export interface SyncTableRecord {
     skipped: number | null
     status: SyncStatus
     syncedAt: string | null
-    resultMessage: string | null
+    syncedBy: string | null
+    result: SyncRunResult | null
+}
+
+export interface SyncTableRecord extends SyncRunRow {
+    key: SyncTableDataType
 }

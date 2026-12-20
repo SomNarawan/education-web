@@ -1,39 +1,26 @@
 import type {
-    SyncExecutionStatus,
-    SyncHistoryRecord,
+    LatestSyncRecord,
     SyncResult,
-    SyncStatus,
+    SyncRunResult,
+    SyncRunRow,
     SyncTableDataType,
     SyncTableRecord,
     SyncType,
 } from '../../types/SyncData'
 import { formatThaiDateTime } from '../../utils/dateFormat'
 
+export const studyPlanSyncType: SyncType = 4
+
 const syncOptions: {
     label: string
     value: SyncTableDataType
+    type: SyncType
 }[] = [
-    { label: 'คณะ', value: 'faculty' },
-    { label: 'ภาควิชา', value: 'department' },
-    { label: 'ปฏิทินการศึกษา', value: 'academic-calendar' },
-    { label: 'แผนการเรียน', value: 'study-plan' },
+    { label: 'คณะ', value: 'faculty', type: 1 },
+    { label: 'ภาควิชา', value: 'department', type: 2 },
+    { label: 'ปฏิทินการศึกษา', value: 'academic-calendar', type: 3 },
+    { label: 'แผนการเรียน', value: 'study-plan', type: studyPlanSyncType },
 ]
-
-const syncTypeByDataType: Record<SyncTableDataType, SyncType> = {
-    faculty: 1,
-    department: 2,
-    'academic-calendar': 3,
-    'study-plan': 4,
-}
-
-export const syncFailureMessage = 'Sync ข้อมูลไม่สำเร็จ'
-
-const skipReasonLabels = {
-    unchanged: 'ข้อมูลเป็นปัจจุบันแล้ว',
-    invalid_source_data: 'ข้อมูลจากระบบต้นทางไม่ครบหรือไม่ถูกต้อง',
-    duplicate_source_id: 'พบรหัสซ้ำจากระบบต้นทาง',
-    faculty_not_found: 'ไม่พบคณะที่ใช้งานอยู่สำหรับภาควิชา',
-} as const
 
 function createWaitingRecord(
     key: SyncTableDataType,
@@ -48,86 +35,78 @@ function createWaitingRecord(
         skipped: null,
         status: 'waiting',
         syncedAt: null,
-        resultMessage: null,
+        syncedBy: null,
+        result: null,
     }
 }
 
-function getSyncStatus(status: SyncExecutionStatus | null): SyncStatus {
-    if (status === 'running') return 'running'
-    if (status === 'success') return 'success'
-    if (status === 'partial_success') return 'partial_success'
-    if (status === 'failed') return 'failed'
+/** What the tables and the details show of one sync. */
+export function mapSyncResult(sync: SyncResult): Omit<SyncRunRow, 'label'> {
+    // A study plan sync only updates students: it never adds or deactivates.
+    const isStudyPlan = sync.sync_type === studyPlanSyncType
 
-    return 'waiting'
+    return {
+        inserted: isStudyPlan ? null : sync.inserted_count,
+        updated: sync.updated_count,
+        inactivated: isStudyPlan ? null : sync.inactivated_count,
+        skipped: sync.skipped_count,
+        status: sync.result.outcome,
+        syncedAt: formatThaiDateTime(sync.created_at),
+        syncedBy: sync.created_by,
+        result: sync.result,
+    }
 }
 
-function formatSyncDate(value: string | null | undefined): string | null {
-    return value ? formatThaiDateTime(value) : null
-}
-
-function getSyncResultMessage(
-    status: SyncStatus,
-    errorMessage: string | null,
-): string | null {
-    return errorMessage ?? (status === 'failed' ? syncFailureMessage : null)
-}
-
-export function mapHistoryToRecords(
-    history: SyncHistoryRecord[],
+/** One row per data type, with its latest sync if it has one. */
+export function mapLatestSyncsToRecords(
+    latestSyncs: LatestSyncRecord[],
 ): SyncTableRecord[] {
     return syncOptions.map((option) => {
-        const sync = history.find(
-            (item) => item.sync_type === syncTypeByDataType[option.value],
+        const sync = latestSyncs.find(
+            (item) => item.sync_type === option.type,
         )
 
-        if (!sync) {
+        if (!sync || sync.id === null) {
             return createWaitingRecord(option.value, option.label)
         }
-
-        const status = getSyncStatus(sync.status)
 
         return {
             key: option.value,
             label: sync.sync_type_name || option.label,
-            inserted: sync.inserted_count,
-            updated: sync.updated_count,
-            inactivated: sync.inactivated_count,
-            skipped: sync.skipped_count,
-            status,
-            syncedAt: formatSyncDate(sync.updated_at ?? sync.created_at),
-            resultMessage: getSyncResultMessage(
-                status,
-                sync.error_message,
-            ),
+            ...mapSyncResult(sync),
         }
     })
 }
 
-export function mapSyncResult(result: SyncResult): Partial<SyncTableRecord> {
-    const status = getSyncStatus(result.status)
-    const hasProblematicSkip = result.skip_reasons?.some(
-        (reason) => reason.code !== 'unchanged',
-    ) ?? false
-    const displayStatus = status === 'success' && hasProblematicSkip
-        ? 'partial_success'
-        : status
-    const skipReasonMessage = result.skip_reasons
-        ?.map((reason) =>
-            `ข้าม (${skipReasonLabels[reason.code]}): ${reason.count.toLocaleString()} รายการ`,
-        )
-        .join('\n') || null
+function findNote(result: SyncRunResult | null, prefix: string): string | null {
+    return (
+        result?.notes
+            .find((note) => note.startsWith(prefix))
+            ?.slice(prefix.length) ?? null
+    )
+}
+
+/**
+ * What a study plan sync was for. The plan is null when the sync failed before
+ * knowing it; the curriculum also for syncs from before it was recorded.
+ */
+export function getStudyPlanSyncTarget(result: SyncRunResult | null) {
+    return {
+        curriculum: findNote(result, 'หลักสูตร: '),
+        studyPlan: findNote(result, 'แผนการเรียน: '),
+    }
+}
+
+export interface SyncHistoryRow extends SyncRunRow {
+    key: number
+}
+
+export function mapSyncHistoryRow(sync: SyncResult): SyncHistoryRow {
+    const option = syncOptions.find((item) => item.type === sync.sync_type)
 
     return {
-        inserted: result.inserted_count,
-        updated: result.updated_count,
-        inactivated: result.inactivated_count,
-        skipped: result.skipped_count,
-        status: displayStatus,
-        syncedAt: formatSyncDate(result.updated_at ?? result.created_at),
-        resultMessage: getSyncResultMessage(
-            displayStatus,
-            result.error_message,
-        ) ??
-            skipReasonMessage,
+        key: sync.id,
+        label: sync.sync_type_name || (option?.label ?? '-'),
+        ...mapSyncResult(sync),
     }
 }

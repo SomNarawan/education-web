@@ -2,8 +2,8 @@ import { toastApiError } from '../../config/toast'
 import { useCallback } from 'react'
 import { useAsyncData } from '../../hooks/useAsyncData'
 import {
-    getStudyingStudentsBySystemTeacher,
-    getStudyingStudentsWithoutAdvisor,
+    getStudentsByAdvisor,
+    getStudentsWithoutAdvisor,
 } from '../../services/advisorAssignmentService'
 import {
     getCurriculumPersonnel,
@@ -109,8 +109,8 @@ export function useAdvisorStudentLists(
         }
 
         const [unassigned, assigned] = await Promise.all([
-            getStudyingStudentsWithoutAdvisor(studyPlanId, studentStatusId),
-            getStudyingStudentsBySystemTeacher(
+            getStudentsWithoutAdvisor(studyPlanId, studentStatusId),
+            getStudentsByAdvisor(
                 teacherId,
                 studyPlanId,
                 studentStatusId,

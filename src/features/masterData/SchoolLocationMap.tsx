@@ -6,10 +6,27 @@ import {
     useMap,
     useMapEvents,
 } from 'react-leaflet'
+import { icon } from 'leaflet'
 import type { LatLngExpression, Marker as LeafletMarker } from 'leaflet'
+import markerIconUrl from 'leaflet/dist/images/marker-icon.png'
+import markerIconRetinaUrl from 'leaflet/dist/images/marker-icon-2x.png'
+import markerShadowUrl from 'leaflet/dist/images/marker-shadow.png'
 import 'leaflet/dist/leaflet.css'
 
 const thailandCenter: LatLngExpression = [13.0, 101.0]
+
+// Leaflet's default icon guesses its image path from leaflet.css, which breaks
+// once Vite inlines the image as a data URI in a production build.
+const schoolMarkerIcon = icon({
+    iconUrl: markerIconUrl,
+    iconRetinaUrl: markerIconRetinaUrl,
+    shadowUrl: markerShadowUrl,
+    iconSize: [25, 41],
+    iconAnchor: [12, 41],
+    popupAnchor: [1, -34],
+    tooltipAnchor: [16, -28],
+    shadowSize: [41, 41],
+})
 
 interface SchoolLocationMapProps {
     latitude?: string | number | null
@@ -96,8 +113,8 @@ export default function SchoolLocationMap({
                 scrollWheelZoom
             >
                 <TileLayer
-                    attribution="&copy; OpenStreetMap contributors"
-                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                    url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
                 />
 
                 <MapPositionUpdater
@@ -114,6 +131,7 @@ export default function SchoolLocationMap({
                 {markerPosition && (
                     <Marker
                         position={markerPosition}
+                        icon={schoolMarkerIcon}
                         draggable={editable}
                         eventHandlers={
                             editable
