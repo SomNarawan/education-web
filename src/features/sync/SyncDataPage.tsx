@@ -2,10 +2,8 @@ import { EyeOutlined, SyncOutlined } from '@ant-design/icons'
 import {
     Button,
     Form,
-    Modal,
     Select,
     Space,
-    Typography,
 } from 'antd'
 import { toast, toastApiError } from '../../config/toast'
 import type { ColumnsType } from 'antd/es/table'
@@ -16,25 +14,24 @@ import RefreshButton from '../../components/custom/RefreshButton'
 import { renderRequiredFormMark } from '../../components/custom/RequiredFormMark'
 import { useAsyncData } from '../../hooks/useAsyncData'
 import { appColors } from '../../config/appColors'
-import {
-    getAcademicCalendarSyncOutcome,
-} from './academicCalendarSyncOutcome'
-import {
-    mapHistoryToRecords,
-    mapSyncResult,
-} from './syncData'
+import { mapLatestSyncsToRecords, mapSyncResult } from './syncData'
+import StudyPlanSyncHistoryModal from './StudyPlanSyncHistoryModal'
 import { createSyncResultColumns } from './syncResultColumns'
-import { getStudyPlanSyncOutcome } from './studyPlanSyncOutcome'
+import SyncResultModal from './SyncResultModal'
+import { createFailedResult, getSyncNotice } from './syncStatus'
+import { useStudyPlanSyncHistory } from './useStudyPlanSyncHistory'
 import { useStudyPlanSyncSelection } from './useStudyPlanSyncSelection'
 import ListOfValueSelect from '../../components/custom/ListOfValueSelect'
 import { describeApiError } from '../../utils/apiError'
 import { syncAcademicCalendars } from '../../services/academicCalendarService'
 import {
-    getSyncHistory,
+    getLatestSyncs,
     syncMasterData,
     syncStudyPlan,
 } from '../../services/syncService'
 import type {
+    SyncResult,
+    SyncRunRow,
     SyncTableDataType,
     SyncTableRecord,
 } from '../../types/SyncData'
@@ -45,14 +42,14 @@ import {
 import { logError } from '../../utils/logger'
 
 const currentAcademicYear = new Date().getFullYear()
-const emptyHistoryRecords = mapHistoryToRecords([])
+const emptyRecords = mapLatestSyncsToRecords([])
 
 async function fetchSyncRecords(): Promise<SyncTableRecord[]> {
-    return mapHistoryToRecords(await getSyncHistory())
+    return mapLatestSyncsToRecords(await getLatestSyncs())
 }
 
-function handleHistoryError(error: unknown) {
-    logError('Unable to load sync history', error)
+function handleLatestSyncsError(error: unknown) {
+    logError('Unable to load the latest syncs', error)
     toastApiError(error, 'โหลดสถานะ Sync ล่าสุดไม่สำเร็จ')
 }
 const academicYearOptions = createAcademicYearOptions(
@@ -64,15 +61,17 @@ export default function SyncData() {
     const [syncingType, setSyncingType] =
         useState<SyncTableDataType | null>(null)
     const [resultRecord, setResultRecord] =
-        useState<SyncTableRecord | null>(null)
+        useState<SyncRunRow | null>(null)
+    const studyPlanHistory = useStudyPlanSyncHistory()
+    const [studyPlanHistoryOpen, setStudyPlanHistoryOpen] = useState(false)
     const {
         data: records,
         setData: setRecords,
-        loading: historyLoading,
-        reload: loadSyncHistory,
+        loading: recordsLoading,
+        reload: reloadRecords,
     } = useAsyncData(fetchSyncRecords, {
-        initialData: emptyHistoryRecords,
-        onError: handleHistoryError,
+        initialData: emptyRecords,
+        onError: handleLatestSyncsError,
     })
     const [selectedAcademicYears, setSelectedAcademicYears] = useState<number[]>(
         [currentAcademicYear],
@@ -94,7 +93,13 @@ export default function SyncData() {
         )
     }
 
-    const handleSync = async (dataType: SyncTableDataType) => {
+    const openStudyPlanHistory = async () => {
+        if (await studyPlanHistory.load(1, studyPlanHistory.pageSize)) {
+            setStudyPlanHistoryOpen(true)
+        }
+    }
+
+    const handleSync = async ({ key: dataType, label }: SyncTableRecord) => {
         if (
             dataType === 'academic-calendar' &&
             selectedAcademicYears.length === 0
@@ -122,54 +127,28 @@ export default function SyncData() {
 
             updateRecord(dataType, {
                 status: 'running',
-                resultMessage: null,
+                result: null,
             })
 
-            if (dataType === 'study-plan') {
-                if (studyPlanTarget === null) return
+            let sync: SyncResult
 
-                const outcome = getStudyPlanSyncOutcome(
-                    await syncStudyPlan(
-                        studyPlanTarget.curriculumId,
-                        studyPlanTarget.studyPlanId,
-                    ),
+            if (studyPlanTarget !== null) {
+                sync = await syncStudyPlan(
+                    studyPlanTarget.curriculumId,
+                    studyPlanTarget.studyPlanId,
                 )
-                updateRecord(dataType, outcome.record)
-                toast[outcome.notice.type](outcome.notice.message)
-                return
-            }
-
-            const result = dataType === 'academic-calendar'
-                ? await syncAcademicCalendars(selectedAcademicYears)
-                : await syncMasterData(dataType)
-            if (dataType === 'academic-calendar') {
-                const outcome = getAcademicCalendarSyncOutcome(result)
-                updateRecord(dataType, outcome.record)
-                toast[outcome.notice.type](outcome.notice.message)
-                return
-            }
-
-            const syncRecord = mapSyncResult(result)
-            updateRecord(dataType, syncRecord)
-
-            if (
-                result.status === 'success' ||
-                result.status === 'partial_success'
-            ) {
-                if (syncRecord.status === 'partial_success') {
-                    toast.warning(
-                        `Sync ข้อมูลสำเร็จบางส่วน · ข้าม ${result.skipped_count.toLocaleString()} รายการ (ดูรายละเอียดที่สาเหตุ)`,
-                    )
-                } else if (result.skipped_count > 0) {
-                    toast.warning(
-                        `Sync ข้อมูลสำเร็จ · ข้าม ${result.skipped_count.toLocaleString()} รายการ (ดูรายละเอียดที่สาเหตุ)`,
-                    )
-                } else {
-                    toast.success('Sync ข้อมูลสำเร็จ')
-                }
+            } else if (dataType === 'faculty' || dataType === 'department') {
+                sync = await syncMasterData(dataType)
             } else {
-                toast.error('Sync ข้อมูลไม่สำเร็จ')
+                sync = await syncAcademicCalendars(selectedAcademicYears)
             }
+
+            updateRecord(dataType, mapSyncResult(sync))
+            const { type, title, description } = getSyncNotice(
+                label,
+                sync.result,
+            )
+            toast[type](title, { description })
         } catch (error) {
             logError(`Unable to sync ${dataType}`, error)
             const requestErrorMessage = describeApiError(
@@ -192,9 +171,16 @@ export default function SyncData() {
             )
 
             if (!failedRecord) {
+                // Nothing was recorded, so drop the previous run's values.
                 updateRecord(dataType, {
+                    inserted: null,
+                    updated: null,
+                    inactivated: null,
+                    skipped: null,
+                    syncedAt: null,
+                    syncedBy: null,
                     status: 'failed',
-                    resultMessage: requestErrorMessage,
+                    result: createFailedResult(requestErrorMessage),
                 })
             }
             toast.error(requestErrorMessage)
@@ -204,7 +190,14 @@ export default function SyncData() {
     }
 
     const columns: ColumnsType<SyncTableRecord> = [
-        ...createSyncResultColumns(setResultRecord),
+        ...createSyncResultColumns<SyncTableRecord>(setResultRecord),
+        {
+            title: 'Sync ล่าสุด',
+            dataIndex: 'syncedAt',
+            key: 'syncedAt',
+            align: 'center',
+            render: (value: string | null) => value ?? '-',
+        },
         {
             title: renderRequiredFormMark('ตัวเลือก', { required: true }),
             key: 'options',
@@ -347,26 +340,36 @@ export default function SyncData() {
                             (syncingType !== null &&
                                 syncingType !== record.key)
                         }
-                        onClick={() => handleSync(record.key)}
+                        onClick={() => handleSync(record)}
                     >
                         Sync
                     </Button>
                     {/* Study plans have no page of their own to open. */}
-                    {record.key !== 'study-plan' && (
-                        <Button
-                            icon={<EyeOutlined />}
-                            aria-label={'ดูข้อมูล ' + record.label}
-                            style={{
-                                borderColor: appColors.info,
-                                color: appColors.info,
-                            }}
-                            onClick={() =>
-                                navigate(record.key === 'academic-calendar'
-                                    ? '/central-data/academic-calendar'
-                                    : `/central-data/${record.key}`)
+                    <Button
+                        icon={<EyeOutlined />}
+                        aria-label={record.key === 'study-plan'
+                            ? 'ดูประวัติการ Sync แผนการเรียน'
+                            : 'ดูข้อมูล ' + record.label}
+                        loading={
+                            record.key === 'study-plan' &&
+                            !studyPlanHistoryOpen &&
+                            studyPlanHistory.loading
+                        }
+                        style={{
+                            borderColor: appColors.info,
+                            color: appColors.info,
+                        }}
+                        onClick={() => {
+                            if (record.key === 'study-plan') {
+                                void openStudyPlanHistory()
+                                return
                             }
-                        />
-                    )}
+
+                            navigate(record.key === 'academic-calendar'
+                                ? '/central-data/academic-calendar'
+                                : `/central-data/${record.key}`)
+                        }}
+                    />
                 </Space>
             ),
         },
@@ -380,8 +383,8 @@ export default function SyncData() {
                     <p>อัปเดตข้อมูลส่วนกลางจากระบบต้นทาง</p>
                 </div>
                 <RefreshButton
-                    loading={historyLoading}
-                    onClick={loadSyncHistory}
+                    loading={recordsLoading}
+                    onClick={reloadRecords}
                 />
             </div>
 
@@ -389,27 +392,22 @@ export default function SyncData() {
                 <CustomTable<SyncTableRecord>
                     columns={columns}
                     dataSource={records}
-                    loading={historyLoading}
+                    loading={recordsLoading}
                     searchPlaceholder="ค้นหาประเภทข้อมูล..."
                     pagination={false}
                     locale={{ emptyText: 'ไม่พบข้อมูลสถานะ Sync' }}
                 />
             </div>
 
-            <Modal
-                open={resultRecord !== null}
-                title="รายละเอียดผลการ Sync"
-                footer={null}
-                destroyOnHidden
-                onCancel={() => setResultRecord(null)}
-            >
-                <Typography.Paragraph
-                    style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
-                >
-                    {resultRecord?.resultMessage ||
-                        'ไม่มีรายละเอียดผลการ Sync'}
-                </Typography.Paragraph>
-            </Modal>
+            <SyncResultModal
+                run={resultRecord}
+                onClose={() => setResultRecord(null)}
+            />
+            <StudyPlanSyncHistoryModal
+                open={studyPlanHistoryOpen}
+                history={studyPlanHistory}
+                onClose={() => setStudyPlanHistoryOpen(false)}
+            />
         </div>
     )
 }
