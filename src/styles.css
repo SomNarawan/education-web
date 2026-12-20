@@ -37,6 +37,12 @@ body {
     font-weight: 700;
 }
 
+.sidebar-version {
+    padding: 16px 24px;
+    color: rgba(255, 255, 255, 0.65);
+    font-size: 12px;
+}
+
 .header {
     height: 90px;
     background: #ffffff;

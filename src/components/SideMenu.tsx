@@ -16,12 +16,13 @@ import {
     UserOutlined,
     UserSwitchOutlined,
 } from '@ant-design/icons'
-import { Menu } from 'antd'
+import { Menu, Tooltip } from 'antd'
 import type { MenuProps } from 'antd'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import type { AppRole } from '../types/Auth'
 import { appMode } from '../config/appMode'
+import { appCommit, appVersion } from '../config/appVersion'
 
 interface SideMenuProps {
     collapsed: boolean
@@ -257,6 +258,14 @@ export default function SideMenu({ collapsed }: SideMenuProps) {
                 onClick={({ key }) => navigate(key)}
                 items={items}
             />
+
+            {!collapsed && (
+                <div className="sidebar-version">
+                    <Tooltip title={appCommit && `commit ${appCommit}`}>
+                        <span>v{appVersion}</span>
+                    </Tooltip>
+                </div>
+            )}
         </>
     )
 }
