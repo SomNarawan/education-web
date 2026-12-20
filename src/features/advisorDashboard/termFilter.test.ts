@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { curriculumLabel, dataNote, historyUpTo, latestResultTerm, parseTermKey, shortDate, timelineSteps, timelineTerms } from './termFilter'
+import { curriculumLabel, dataNote, defaultTermForYear, historyUpTo, latestResultTerm, parseTermKey, selectableYears, shortDate, timelineSteps, timelineTerms } from './termFilter'
 
 const term = (academic_year: number, semester_order: number) => ({ academic_year, semester_order })
 const at = (academicYear: number, semester: number) => ({ academicYear, semester })
@@ -14,9 +14,9 @@ describe('term filter', () => {
         expect(parseTermKey(null)).toBeNull()
     })
 
-    it('lists the regular terms with results and the current term, oldest first', () => {
-        expect(timelineTerms(history, at(2025, 2))).toEqual([at(2024, 1), at(2024, 2), at(2025, 1), at(2025, 2)])
-        expect(timelineTerms(history, at(2025, 1))).toEqual([at(2024, 1), at(2024, 2), at(2025, 1)])
+    it('lists terms with results, including summer when present, and the current term, oldest first', () => {
+        expect(timelineTerms(history, at(2025, 2))).toEqual([at(2024, 1), at(2024, 2), at(2024, 3), at(2025, 1), at(2025, 2)])
+        expect(timelineTerms(history, at(2025, 1))).toEqual([at(2024, 1), at(2024, 2), at(2024, 3), at(2025, 1)])
         expect(timelineTerms([], null)).toEqual([])
     })
 
@@ -24,8 +24,8 @@ describe('term filter', () => {
         expect(timelineTerms(history, at(2025, 3)).at(-1)).toEqual(at(2025, 3))
     })
 
-    it('takes the latest regular term with results', () => {
-        expect(latestResultTerm([term(2025, 1), term(2024, 2), term(2025, 3)])).toEqual(at(2025, 1))
+    it('takes the latest supported term with results, including summer', () => {
+        expect(latestResultTerm([term(2025, 1), term(2024, 2), term(2025, 3)])).toEqual(at(2025, 3))
         expect(latestResultTerm([])).toBeNull()
     })
 
@@ -36,7 +36,7 @@ describe('term filter', () => {
         expect(dataNote(at(2025, 1), at(2026, 2), at(2026, 1))).toBeNull()
     })
 
-    it('cuts the history at the chosen term and keeps three years of trends', () => {
+    it('cuts the history at the chosen term and keeps earlier years available for the trend filter', () => {
         const cohort = (entry_year: number) => ({ entry_year, ranges: {}, students: [] })
         const cut = historyUpTo({
             academic_terms: [term(2022, 1), term(2025, 1), term(2025, 2)],
@@ -45,7 +45,7 @@ describe('term filter', () => {
         }, at(2025, 1))
 
         expect(cut.academic_terms).toEqual([term(2022, 1), term(2025, 1)])
-        expect(cut.advisor_trends).toEqual([term(2023, 1), term(2025, 1)])
+        expect(cut.advisor_trends).toEqual([term(2022, 1), term(2023, 1), term(2025, 1)])
         // Study year 2 of the 2025 cohort is academic year 2026: after the chosen term.
         expect(cut.gpa_by_study_year[0].cohorts.map((item) => item.entry_year)).toEqual([2023])
     })
@@ -84,6 +84,19 @@ describe('timeline steps with dates', () => {
         // The old terms the calendar does not cover keep only their names.
         expect(steps[0].dates).toBeNull()
         expect(steps[2].dates).toBe('22 มิ.ย. 69 – 2 พ.ย. 69')
+    })
+
+    it('uses years with selectable terms and defaults to the current or latest available term of the year', () => {
+        const steps = timelineSteps([...history, term(2025, 3)], at(2026, 2), calendar, '2026-12-16')
+        expect(selectableYears(steps)).toEqual([2026, 2025])
+        expect(defaultTermForYear(steps, 2026)).toEqual(at(2026, 2))
+        expect(defaultTermForYear(steps, 2025)).toEqual(at(2025, 3))
+        expect(defaultTermForYear(steps, 2027)).toBeNull()
+    })
+
+    it('keeps a selected past term when the changed curriculum has no results for it', () => {
+        const steps = timelineSteps(history, at(2026, 2), calendar, '2026-12-16', at(2024, 3))
+        expect(steps[0]).toMatchObject({ term: at(2024, 3), selectable: true, current: false })
     })
 
     it('says the term is on a break when its end has passed and names when the next one opens', () => {

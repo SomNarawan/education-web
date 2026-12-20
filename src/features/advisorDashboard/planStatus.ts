@@ -26,7 +26,7 @@ interface FollowUp {
 // "GPAX 1.78 · เกินระยะเวลาหลักสูตร"; empty when there is no reason to hurry.
 export function followUpReasonText({ current_gpax, follow_up_reasons = [] }: FollowUp): string {
     return follow_up_reasons
-        .map((reason) => reason === 'low_gpax' ? `GPAX ${current_gpax?.toFixed(2) ?? 'ต่ำกว่า 2.00'}` : 'เกินระยะเวลาหลักสูตร')
+        .map((reason) => reason === 'at_risk' ? 'กลุ่มเสี่ยงตามข้อมูลทะเบียน' : reason === 'low_gpax' ? `GPAX ${current_gpax?.toFixed(2) ?? 'ต่ำกว่า 2.00'}` : 'เกินระยะเวลาหลักสูตร')
         .join(' · ')
 }
 

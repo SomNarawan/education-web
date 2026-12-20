@@ -43,10 +43,8 @@ function collectCourses(summary: AdvisorSummary) {
                 course.subjects.set(item.subject_id, item.subject_version ?? course.subjects.get(item.subject_id) ?? null)
             }
             const member = course.members.get(student.id) ?? { student, year: years.get(student.id), reasons: new Set<Reason>() }
-            // A due course with no failed or withdrawn grade has never been registered: the API lists only failing letters.
-            const letters = (item.grade_letter ?? '').toUpperCase().split(',').map(grade => grade.trim())
-            const reasons = letters.filter((value): value is Reason => value === 'F' || value === 'W' || value === 'N')
-            for (const reason of letters.some(Boolean) ? reasons : ['N' as const]) member.reasons.add(reason)
+            const labels: Record<NonNullable<typeof item.backlog_reasons>[number], Reason> = { failed: 'F', withdrawn: 'W', not_registered: 'N' }
+            for (const reason of item.backlog_reasons ?? []) member.reasons.add(labels[reason])
             course.members.set(student.id, member)
             courses.set(key, course)
         }
@@ -132,7 +130,8 @@ export default function CourseBacklog({ summary, history, cmisStatus }: { summar
     const prereqsById = useMemo(() => new Map(lookup?.subjects.map(subject => [subject.subject_id, subject])), [lookup])
     const latestYear = Math.max(0, ...(history?.academic_terms ?? []).map(term => term.academic_year),
         ...summary.off_plan_students.map(student => student.latest_grade_term?.academic_year ?? 0))
-    const hasUnplaced = courses.some(course => [...course.members.values()].some(member => !member.year || member.year > latestYear))
+    const cohortYears = [...new Set(courses.flatMap(course => [...course.members.values()].flatMap(member => member.year ? [member.year] : [])))].sort((a, b) => b - a)
+    const hasUnplaced = courses.some(course => [...course.members.values()].some(member => !member.year))
     const cohortColumn = (title: string, contains: (year?: number) => boolean, width = 96): ColumnsType<Course>[number] => ({
         title, key: title, width, align: 'center', render: (_, course) => breakdown([...course.members.values()].filter(member => contains(member.year))),
     })
@@ -140,12 +139,8 @@ export default function CourseBacklog({ summary, history, cmisStatus }: { summar
         { title: 'รายวิชา / กลุ่มวิชา', key: 'course', width: 320, render: (_, course) => course.code
             ? courseLabel(course.code, course.name) : <strong>{course.name}</strong> },
         { title: 'วิชาที่ต้องเรียนก่อน', key: 'prerequisites', width: 260, render: (_, course) => prerequisiteCell(course, prereqsById, cmisStatus, loadingPrerequisites) },
-        ...(latestYear > 0 ? Array.from({ length: 4 }, (_, offset) => {
-            const year = latestYear - offset
-            return cohortColumn(`ปี ${offset + 1} (รุ่น ${String(year + 543).slice(-2)})`, value => value === year)
-        }) : []),
-        ...(latestYear > 0 ? [cohortColumn('ปี 4+', value => !!value && value < latestYear - 3)] : []),
-        ...(hasUnplaced ? [cohortColumn('ยังจัดรุ่นไม่ได้', value => !value || value > latestYear, 128)] : []),
+        ...cohortYears.map(year => cohortColumn(`รุ่น ${year + 543}`, value => value === year)),
+        ...(hasUnplaced ? [cohortColumn('ยังจัดรุ่นไม่ได้', value => !value, 128)] : []),
         { title: 'รวม F / W / N', key: 'reasons', width: 148, align: 'center', render: (_, course) => breakdown([...course.members.values()]) },
         { title: 'รวม (คน)', key: 'people', align: 'right', width: 88, render: (_, course) =>
             <Button type="link" aria-label={`ดูรายชื่อนิสิตตกค้าง ${course.code || course.name}`} onClick={() => setSelected(course.key)}>{course.members.size} คน</Button> },
@@ -153,7 +148,7 @@ export default function CourseBacklog({ summary, history, cmisStatus }: { summar
     const tableWidth = columns.reduce((total, column) => total + Number(column.width ?? 0), 0)
     const detail = courses.find(course => course.key === selected)
     return <>
-        {latestYear > 0 && <p>ข้อมูลถึงปีการศึกษา {latestYear + 543} · 4+ คือรุ่น {latestYear + 539} และก่อนหน้า</p>}
+        {latestYear > 0 && <p>ข้อมูลถึงปีการศึกษา {latestYear + 543}</p>}
         <Table<Course> className="advisor-backlog-table" rowKey="key" columns={columns} dataSource={courses}
             size="small" tableLayout="fixed" scroll={{ x: tableWidth }}
             pagination={{ pageSize: 10, hideOnSinglePage: true, showSizeChanger: false }}
@@ -161,7 +156,7 @@ export default function CourseBacklog({ summary, history, cmisStatus }: { summar
         {cmisStatus === 'ready' && lookup?.requested === subjectIds && lookup.failed && <p className="advisor-footnote">
             โหลดวิชาที่ต้องเรียนก่อนบางรายการไม่สำเร็จ <Button type="link" size="small" onClick={() => { setLookup(null); setRetryLookup(value => value + 1) }}>ลองใหม่</Button>
         </p>}
-        <p className="advisor-footnote">F = สอบไม่ผ่าน · W = ถอนรายวิชา · N = ยังไม่เคยลงทะเบียน · ไม่ระบุ = ข้อมูลยังแยก F, W หรือ N ไม่ได้<br />
+        <p className="advisor-footnote">F = ผลการเรียนไม่ผ่าน · W = ถอนรายวิชา · N = ยังไม่เคยลงทะเบียนที่นับในแผน · ไม่ระบุ = ข้อมูลยังแยก F, W หรือ N ไม่ได้<br />
             ในแต่ละวิชา นิสิตหนึ่งคนอาจมีทั้ง F และ W แต่ยอดรวมจะนับคนละครั้ง กดจำนวนคนเพื่อดูรายชื่อ</p>
         {missingLists > 0 && <p className="advisor-footnote">ยังไม่มีรายละเอียดวิชาค้างของนิสิต {missingLists} คน</p>}
         {!!summary.unit_review_students?.length && <details className="advisor-course-history">

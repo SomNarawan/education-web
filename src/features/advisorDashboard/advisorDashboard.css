@@ -221,16 +221,31 @@
 .advisor-follow-up-total small { flex-basis: 100%; font-weight: 400; font-size: 13px; color: #58697b; }
 
 .advisor-term-filter { margin-bottom: 20px; }
-.advisor-term-selects { display: flex; flex-wrap: wrap; gap: 10px 24px; margin-bottom: 14px; }
-.advisor-term-selects label { display: flex; align-items: center; gap: 8px; font-weight: 600; color: #233b55; }
-.advisor-term-selects .ant-select { min-width: 180px; font-weight: 400; }
+.advisor-term-filter-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+.advisor-term-filter-heading h2 { margin: 0; color: #243e5c; font-size: 20px; font-weight: 700; }
+.advisor-term-selects { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); gap: 14px; margin-bottom: 20px; }
+.advisor-term-selects label { display: flex; flex-direction: column; align-items: stretch; gap: 10px; min-width: 0; padding: 14px 16px; border: 1px solid #dfe8f3; border-radius: 12px; background: #f5f8fc; font-size: 15px; font-weight: 600; color: #233b55; }
+.advisor-term-selects .ant-select { width: 100%; min-width: 0; height: 48px; font-size: 16px; font-weight: 500; }
+.advisor-term-period-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding-top: 18px; border-top: 1px solid #e7edf5; }
+.advisor-term-period-heading h3 { margin: 0; color: #233b55; font-size: 15px; font-weight: 600; }
+.advisor-term-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.advisor-all-terms { margin: 0 0 12px; color: #506378; font-size: 13px; }
+.advisor-registry-counts { display: grid; gap: 3px; white-space: nowrap; font-size: 12px; }
+.advisor-registry-counts > span { display: flex; justify-content: space-between; gap: 10px; }
+@media (max-width: 900px) {
+    .advisor-term-selects { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+    .advisor-term-selects { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .advisor-term-selects label { padding: 12px; }
+}
 /* Steps along one line: a dot per term, the chosen one filled. */
 .advisor-timeline { display: flex; overflow-x: auto; padding-bottom: 6px; }
 .advisor-timeline button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 1 0 150px; padding: 4px 6px; border: 0; background: none; color: #506378; font: inherit; cursor: pointer; }
 .advisor-timeline button::before { content: ''; position: absolute; top: 12px; left: 0; right: 0; height: 2px; background: #dce5ef; }
 .advisor-timeline button:first-child::before { left: 50%; }
 .advisor-timeline button:last-child::before { right: 50%; }
-.advisor-step-label { white-space: nowrap; }
+.advisor-step-label { white-space: nowrap; font-size: 15px; }
 .advisor-step-dot { position: relative; box-sizing: border-box; width: 18px; height: 18px; border: 2px solid #b8c7da; border-radius: 50%; background: #fff; }
 .advisor-timeline button:hover .advisor-step-dot { border-color: #245c9e; }
 .advisor-timeline button[aria-pressed="true"] { color: #1d3a5c; font-weight: 700; }

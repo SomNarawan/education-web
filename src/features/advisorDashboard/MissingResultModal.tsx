@@ -21,11 +21,11 @@ function PendingCourses({ student }: { student: AdvisorHistoryStudent }) {
 interface MissingResultModalProps {
     termLabel: string | null
     students: AdvisorHistoryStudent[] | null
+    registryAtTerm?: boolean
     onClose: () => void
 }
 
-// The students studying now who have no result in the chosen term.
-export default function MissingResultModal({ termLabel, students, onClose }: MissingResultModalProps) {
+export default function MissingResultModal({ termLabel, students, registryAtTerm = false, onClose }: MissingResultModalProps) {
     const studentLink = useAdvisorStudentLink()
     const columns: ColumnsType<AdvisorHistoryStudent> = [
         { title: 'รหัสนิสิต', dataIndex: 'student_code', width: 140, render: (code: string, row) => <Link {...studentLink(row.id)}>{code}</Link> },
@@ -34,10 +34,10 @@ export default function MissingResultModal({ termLabel, students, onClose }: Mis
             {row.over_duration && <div><OverDurationTag /></div>}
             {row.advisor_name !== undefined && <div className="advisor-course-meta">อาจารย์ที่ปรึกษา · {row.advisor_name ?? 'ยังไม่ได้กำหนด'}</div>}
         </> },
-        { title: 'ชั้นปี', dataIndex: 'study_year', width: 80, align: 'center', render: (year: number | null) => year == null ? '—' : `ปี ${year}` },
-        { title: 'ภาคล่าสุดที่มีผล', key: 'latest', width: 160, render: (_, row) => row.latest_grade_term ? termName(row.latest_grade_term) : 'ยังไม่เคยมีผลการเรียน' },
+        { title: registryAtTerm ? 'ชั้นปีในภาคนั้น' : 'ชั้นปี', dataIndex: 'study_year', width: 100, align: 'center', render: (year: number | null) => year == null ? '—' : `ปี ${year}` },
+        { title: registryAtTerm ? 'ภาคล่าสุดที่มีผลถึงภาคที่เลือก' : 'ภาคล่าสุดที่มีผล', key: 'latest', width: 160, render: (_, row) => row.latest_grade_term ? termName(row.latest_grade_term) : 'ยังไม่เคยมีผลการเรียน' },
         { title: 'สถานะตามแผน', key: 'status', width: 130, render: (_, row) => statusLabels[row.plan_status ?? 'unknown'] ?? row.plan_status },
-        { title: 'วิชาค้างจากการประเมินครั้งล่าสุด', key: 'courses', width: 320, render: (_, row) => <PendingCourses student={row} /> },
+        { title: registryAtTerm ? 'วิชาค้าง ณ ภาคที่เลือก' : 'วิชาค้างจากการประเมินครั้งล่าสุด', key: 'courses', width: 320, render: (_, row) => <PendingCourses student={row} /> },
     ]
 
     return <Modal title={termLabel ? `ไม่พบผลการเรียนในภาคนี้ · ปีการศึกษา ${termLabel}` : ''} open={termLabel !== null} onCancel={onClose} footer={null}

@@ -1,5 +1,5 @@
 import api from '../config/axios'
-import type { AdvisorHistory, AdvisorHistoryStudent, AdvisorPrerequisiteSubject, AdvisorSourceStatus, AdvisorSummary, DepartmentDashboardOptions, DepartmentDashboardScope, GpaxRanges } from '../types/AdvisorSummary'
+import type { AdvisorHistory, AdvisorHistoryStudent, AdvisorPrerequisiteSubject, AdvisorSourceStatus, AdvisorSummary, DepartmentDashboardOptions, DepartmentDashboardScope, DashboardGpaxKey } from '../types/AdvisorSummary'
 import type { ApiResponse } from '../types/ApiResponse'
 
 async function getDashboardData<T>(path: string, scope?: DepartmentDashboardScope): Promise<T> {
@@ -31,7 +31,7 @@ export function getAdvisorHistory(scope?: DepartmentDashboardScope): Promise<Adv
     return getDashboardData('/history', scope)
 }
 
-export async function getAdvisorGpaxStudents(range: keyof GpaxRanges, scope?: DepartmentDashboardScope): Promise<AdvisorHistoryStudent[]> {
+export async function getAdvisorGpaxStudents(range: DashboardGpaxKey, scope?: DepartmentDashboardScope): Promise<AdvisorHistoryStudent[]> {
     const data = await getDashboardData<{ students: AdvisorHistoryStudent[] }>(`/gpax/${range}`, scope)
     return data.students
 }

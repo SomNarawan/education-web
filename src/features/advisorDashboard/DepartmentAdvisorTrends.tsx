@@ -1,10 +1,12 @@
-import { useState } from 'react'
-import { Alert, Button, Empty, Segmented, Skeleton, Table, Tooltip } from 'antd'
+import { Alert, Button, Empty, Skeleton, Table, Tooltip } from 'antd'
 import type { AdvisorSummary, DepartmentAdvisorTrendTerm } from '../../types/AdvisorSummary'
+import { semesterName } from './termFilter'
 
 interface DepartmentAdvisorTrendsProps {
     advisors: NonNullable<AdvisorSummary['advisors']>
     terms: DepartmentAdvisorTrendTerm[]
+    academicYear?: number
+    semester?: number
     loading: boolean
     error: string | null
     onRetry: () => void
@@ -58,32 +60,34 @@ function AdvisorTrendLine({ years, countsByYear }: { years: number[]; countsByYe
     </div>
 }
 
-export default function DepartmentAdvisorTrends({ advisors, terms, loading, error, onRetry }: DepartmentAdvisorTrendsProps) {
-    const [selectedSemester, setSelectedSemester] = useState<number>()
-    const latest = terms.at(-1)
-    const semesters = new Map(terms.map(term => [term.semester_order, term.semester_name]))
-    const semester = selectedSemester !== undefined && semesters.has(selectedSemester) ? selectedSemester : latest?.semester_order
+export default function DepartmentAdvisorTrends({ advisors, terms, academicYear, semester: selectedSemester, loading, error, onRetry }: DepartmentAdvisorTrendsProps) {
+    const trendTerms = academicYear === undefined ? terms : terms.filter(term =>
+        term.academic_year >= academicYear - 2 && term.academic_year <= academicYear)
+    const latest = trendTerms.at(-1)
+    const semester = selectedSemester ?? latest?.semester_order
+    const semesterLabel = semester === undefined ? '' : trendTerms.find(term => term.semester_order === semester)?.semester_name ?? semesterName(semester)
 
     if (error) return <Alert type="error" showIcon title="โหลดแนวโน้มไม่สำเร็จ"
         action={<Button size="small" onClick={onRetry}>ลองใหม่</Button>} />
     if (loading && !latest) return <Skeleton active paragraph={{ rows: 3 }} />
-    if (!latest || !terms.some(term => term.advisors.length > 0)) {
+    if (!latest || !trendTerms.some(term => term.advisors.length > 0)) {
         return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="ยังไม่มีข้อมูลย้อนหลังสำหรับแสดงแนวโน้ม" />
     }
 
-    const years = [latest.academic_year - 2, latest.academic_year - 1, latest.academic_year]
-    const periods = new Map(terms.filter(term => term.semester_order === semester).map(term => [
+    const lastYear = academicYear ?? latest.academic_year
+    const years = [lastYear - 2, lastYear - 1, lastYear]
+    const periods = new Map(trendTerms.filter(term => term.semester_order === semester && years.includes(term.academic_year)).map(term => [
         term.academic_year, new Map(term.advisors.map(item => [item.teacher_id, item])),
     ]))
+    const advisorIds = new Set([...periods.values()].flatMap(advisorCounts => [...advisorCounts.keys()]))
+    const comparisonAdvisors = advisors.filter(advisor => advisorIds.has(advisor.teacher_id))
 
     return <>
         <div className="advisor-chart-toolbar">
-            {semesters.size > 1 ? <Segmented<number> aria-label="ภาคเรียนที่ใช้เทียบแนวโน้ม" value={semester} onChange={setSelectedSemester}
-                options={[...semesters].sort(([first], [second]) => first - second).map(([value, label]) => ({ value, label }))} />
-                : <span>{semester === undefined ? '' : semesters.get(semester)}</span>}
+            <span>{semesterLabel}</span>
             <span className="advisor-course-meta">สัดส่วน 0–100%</span>
         </div>
-        <Table className="advisor-cohort-table advisor-trend-table" rowKey="teacher_id" size="small" dataSource={advisors}
+        <Table className="advisor-cohort-table advisor-trend-table" rowKey="teacher_id" size="small" dataSource={comparisonAdvisors}
             scroll={{ x: 620 }}
             columns={[
                 { title: 'อาจารย์ที่ปรึกษา', key: 'advisor', width: 230, render: (_, row) => row.teacher_full_name || row.teacher_id },
@@ -94,7 +98,7 @@ export default function DepartmentAdvisorTrends({ advisors, terms, loading, erro
                 },
             ]}
             pagination={{ pageSize: 8, hideOnSinglePage: true, showSizeChanger: false }}
-            locale={{ emptyText: 'ไม่พบอาจารย์ที่ปรึกษา' }} />
-        <p className="advisor-footnote">จัดกลุ่มตามอาจารย์ที่ปรึกษาปัจจุบัน · - หมายถึงไม่มีข้อมูลหรือยังประเมินไม่ได้</p>
+            locale={{ emptyText: 'ยังไม่มีข้อมูลแนวโน้มในภาคเรียนที่เลือก' }} />
+        <p className="advisor-footnote">จัดกลุ่มตามอาจารย์ที่ปรึกษาของภาคเรียนแต่ละปี · - หมายถึงไม่มีข้อมูลหรือยังประเมินไม่ได้</p>
     </>
 }

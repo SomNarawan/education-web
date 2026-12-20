@@ -8,8 +8,11 @@ type GpaxRangeKey =
     | 'no_gpax'
 
 export type GpaxRanges = Record<GpaxRangeKey, number>
+export type GradeTier = 'honors' | 'normal' | 'warning' | 'critical' | 'unknown'
+export type DashboardGpaxKey = GpaxRangeKey | GradeTier
+export type SummaryGpaxRanges = Partial<Record<DashboardGpaxKey, number>>
 
-export type AcademicCalendarKey = 'thai' | 'international'
+export type AcademicCalendarKey = 'thai' | 'international' | 'unknown'
 
 export interface DashboardTerm {
     // CE year, as the API sends it.
@@ -56,7 +59,9 @@ export interface DepartmentAdvisorSummary {
     plan: PlanStatusCounts
 }
 
-export type AdvisorFollowUpReason = 'low_gpax' | 'over_duration'
+export type AdvisorFollowUpReason = 'low_gpax' | 'at_risk' | 'over_duration'
+
+export type RegistryStatus = 'enrolled' | 'graduated' | 'terminated' | 'resigned' | 'leave' | 'unknown'
 
 export interface AdvisorHistoryStudent {
     id: number
@@ -69,8 +74,12 @@ export interface AdvisorHistoryStudent {
     gpa?: number
     gpax?: number | null
     range?: GpaxRangeKey
-    plan_status?: 'on_plan' | 'off_plan' | 'retired' | 'unknown' | 'curriculum_unavailable'
+    plan_status?: 'on_plan' | 'off_plan' | 'retired' | 'unknown' | 'curriculum_unavailable' | null
     status?: 'studying' | 'graduated' | 'retired' | 'other'
+    registry_status?: RegistryStatus | null
+    grade_tier?: GradeTier
+    is_at_risk?: boolean
+    has_result?: boolean
     status_source?: string
     pending_count?: number | null
     pending_credits?: number | null
@@ -122,6 +131,7 @@ export interface AdvisorPendingCourse {
     study_period: string | null
     semester_year_be: number | null
     grade_letter: string | null
+    backlog_reasons?: ('failed' | 'withdrawn' | 'not_registered')[]
     enrollment_type: string | null
     credit: number | null
     credit_unit?: CreditUnit
@@ -147,6 +157,8 @@ export interface AdvisorAcademicTerm {
     unknown: number
     incomplete_curriculum?: boolean
     curriculum_unavailable?: number
+    registry_counts?: Record<RegistryStatus, number>
+    result_count?: number
     // Students studying now with no result in this term; null outside the first and second semester.
     no_result_count?: number | null
 }
@@ -177,8 +189,8 @@ export interface AdvisorSummaryEntryYear {
     retired: number
     other: number
     // GPAX ranges of the students of this entry year who are studying / have graduated.
-    gpax: GpaxRanges
-    graduated_gpax: GpaxRanges
+    gpax: SummaryGpaxRanges
+    graduated_gpax: SummaryGpaxRanges
     plan: PlanStatusCounts
     students: (AdvisorHistoryStudent & { teacher_id?: string | null })[]
 }
@@ -235,8 +247,14 @@ export interface AdvisorSummary {
     teacher_id: string | null
     teacher_full_name: string | null
     totals: AdvisorSummaryTotals
-    studying_gpax: GpaxRanges
-    graduated_gpax: GpaxRanges
+    registry_at_term?: boolean
+    snapshot_grade_tiers?: boolean
+    studying_gpax: SummaryGpaxRanges
+    graduated_gpax: SummaryGpaxRanges
+    graduated_gpax_through_term?: {
+        total: number
+        by_entry_year: Pick<AdvisorSummaryEntryYear, 'entry_year' | 'graduated_gpax'>[]
+    }
     studying_by_study_year: AdvisorSummaryStudyYear[]
     plan_status: PlanStatusCounts
     off_plan_students: AdvisorHistoryStudent[]

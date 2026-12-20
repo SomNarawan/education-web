@@ -10,6 +10,7 @@ import { reviewRows, studyYears, type ReasonFilter } from './reviewList'
 const unitLabels: Record<string, string> = { credit: 'หน่วยกิต', course: 'วิชา', hour: 'ชั่วโมง', day: 'วัน', week: 'สัปดาห์' }
 const reasonOptions: { label: string; value: ReasonFilter }[] = [
     { label: 'GPAX ต่ำกว่า 2.00', value: 'low_gpax' },
+    { label: 'กลุ่มเสี่ยงตามข้อมูลทะเบียน', value: 'at_risk' },
     { label: 'เกินระยะเวลาหลักสูตร', value: 'over_duration' },
     { label: 'ยังไม่ตามแผนอย่างเดียว', value: 'none' },
 ]
@@ -107,7 +108,7 @@ export default function PendingStudentReview({ students, termLabel }: PendingRev
     const activeButton = useRef<HTMLButtonElement>(null)
     const backButton = useRef<HTMLButtonElement>(null)
     const historical = Boolean(termLabel)
-    const advisorLabel = historical ? 'อาจารย์ที่ปรึกษาปัจจุบัน' : 'อาจารย์ที่ปรึกษา'
+    const advisorLabel = historical ? 'อาจารย์ที่ปรึกษาในภาคนั้น' : 'อาจารย์ที่ปรึกษา'
     const filtered = search.trim() !== '' || year !== 'all' || reason !== 'all'
     const rows = reviewRows(students, {
         search,
@@ -115,7 +116,8 @@ export default function PendingStudentReview({ students, termLabel }: PendingRev
         reason: reason === 'all' ? undefined : reason,
     }, historical)
     // Current lists are split into who to contact first and the others; each keeps the same order.
-    const groups = historical ? null : splitByFollowUp(rows)
+    const hasFollowUp = students.some(student => student.follow_up_reasons !== undefined)
+    const groups = hasFollowUp ? splitByFollowUp(rows) : null
     const ordered = groups ? [...groups.first, ...groups.rest] : rows
     const selected = ordered.find((student) => student.id === selectedId) ?? ordered[0]
     const amounts = outstandingAmounts(rows)
@@ -137,7 +139,7 @@ export default function PendingStudentReview({ students, termLabel }: PendingRev
     const nameItem = (student: AdvisorHistoryStudent) => {
         const year = yearOf(student, historical)
         const studentAmounts = historical ? '' : outstandingAmounts([student])
-        const reasons = historical ? '' : followUpReasonText(student)
+        const reasons = followUpReasonText(student)
         return <li key={student.id}><button type="button" aria-pressed={selected?.id === student.id}
             ref={selected?.id === student.id ? activeButton : undefined} onClick={() => showStudent(student)}>
             <strong>{student.full_name_th || student.student_code}</strong>
@@ -165,7 +167,7 @@ export default function PendingStudentReview({ students, termLabel }: PendingRev
                     <Select<number | 'all'> aria-label="กรองตามชั้นปี" value={year} onChange={setYear}
                         options={[{ label: 'ทุกชั้นปี', value: 'all' }, ...studyYears(students, historical).map((value) => ({ label: `ชั้นปีที่ ${value}`, value }))]} />
                     {/* Reasons are only known for the current lists. */}
-                    {!historical && <Select<ReasonFilter | 'all'> aria-label="กรองตามเหตุผลที่ต้องติดตาม" value={reason} onChange={setReason}
+                    {hasFollowUp && <Select<ReasonFilter | 'all'> aria-label="กรองตามเหตุผลที่ต้องติดตาม" value={reason} onChange={setReason}
                         popupMatchSelectWidth={false} options={[{ label: 'ทุกเหตุผล', value: 'all' }, ...reasonOptions.filter((option) => reviewRows(students, { reason: option.value }).length > 0)]} />}
                 </div>
                 <ul className="advisor-review-names">
@@ -183,7 +185,7 @@ export default function PendingStudentReview({ students, termLabel }: PendingRev
             {selected && <section key={selected.id} className="advisor-review-detail" aria-label="รายละเอียดวิชาค้าง">
                 <Button className="advisor-review-back" ref={backButton} icon={<ArrowLeftOutlined />} onClick={backToList}>กลับไปรายชื่อ</Button>
                 <header><h3>{selected.full_name_th || selected.student_code}</h3>
-                    {!historical && followUpReasonText(selected) && <div className="advisor-follow-up">{followUpReasonText(selected)}</div>}
+                    {followUpReasonText(selected) && <div className="advisor-follow-up">{followUpReasonText(selected)}</div>}
                     <div className="advisor-course-meta">{selected.student_code}
                         {/* A low GPAX is already named as a reason above. */}
                         {(historical || !selected.follow_up_reasons?.includes('low_gpax')) && ` · ${historical ? 'GPAX ณ สิ้นภาค' : 'GPAX'} ${gpaxOf(selected, historical)?.toFixed(2) ?? 'รอข้อมูล'}`}</div>

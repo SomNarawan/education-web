@@ -20,10 +20,12 @@ export function useDepartmentFilters(enabled: boolean) {
 
     const curricula = data?.curricula ?? []
     const requested = search.get('calendar')
+    const allYears = enabled && search.get('year') === 'all'
     // Thai unless the department only follows the international calendar.
-    const fallback: AcademicCalendarKey = curricula.length > 0 && curricula.every((item) => item.calendar === 'international') ? 'international' : 'thai'
+    const fallback: AcademicCalendarKey = curricula.some(item => item.calendar === 'thai') ? 'thai'
+        : curricula.some(item => item.calendar === 'international') ? 'international' : curricula.length ? 'unknown' : 'thai'
     const calendar: AcademicCalendarKey | undefined = !enabled || !data ? undefined
-        : requested === 'thai' || requested === 'international' ? requested : fallback
+        : requested === 'thai' || requested === 'international' || (requested === 'unknown' && curricula.some(item => item.calendar === 'unknown')) ? requested : fallback
     const inCalendar = curricula.filter((item) => item.calendar === calendar)
     const curriculumId = inCalendar.find((item) => String(item.id) === search.get('curriculum'))?.id
     const current = data?.calendars.find((item) => item.key === calendar)?.current_term
@@ -43,12 +45,14 @@ export function useDepartmentFilters(enabled: boolean) {
         // Also true when the options failed to load: the page then shows everything.
         ready: enabled && !loading,
         calendar,
+        hasUnknownCalendar: curricula.some(item => item.calendar === 'unknown'),
         curricula: inCalendar,
         curriculumId,
         currentTerm,
         calendarTerms,
         today: data?.today ?? null,
-        term: enabled ? parseTermKey(search.get('term')) : null,
+        allYears,
+        term: enabled && !allYears ? parseTermKey(search.get('term')) : null,
         setFilters,
         reload,
     }

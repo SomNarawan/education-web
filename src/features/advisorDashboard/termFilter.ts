@@ -4,11 +4,12 @@ import type { CalendarTerm, DashboardTerm } from '../../types/AdvisorSummary'
 interface TermRow { academic_year: number; semester_order: number }
 
 const names: Record<number, string> = { 1: 'ภาคต้น', 2: 'ภาคปลาย', 3: 'ภาคฤดูร้อน' }
-const isRegular = (semester: number) => semester === 1 || semester === 2
+const isDashboardSemester = (semester: number) => semester in names
 const toTerm = (row: TermRow): DashboardTerm => ({ academicYear: row.academic_year, semester: row.semester_order })
 
 export const termKey = (term: DashboardTerm) => `${term.academicYear}-${term.semester}`
-export const termText = (term: DashboardTerm) => `${names[term.semester]} ${term.academicYear + 543}`
+export const semesterName = (semester: number) => names[semester]
+export const termText = (term: DashboardTerm) => `${semesterName(term.semester)} ${term.academicYear + 543}`
 export const compareTerms = (a: DashboardTerm, b: DashboardTerm) => a.academicYear - b.academicYear || a.semester - b.semester
 
 export function parseTermKey(key: string | null): DashboardTerm | null {
@@ -17,12 +18,12 @@ export function parseTermKey(key: string | null): DashboardTerm | null {
 }
 
 export function latestResultTerm(rows: TermRow[]): DashboardTerm | null {
-    return rows.filter((row) => isRegular(row.semester_order)).map(toTerm).sort(compareTerms).at(-1) ?? null
+    return rows.filter((row) => isDashboardSemester(row.semester_order)).map(toTerm).sort(compareTerms).at(-1) ?? null
 }
 
-/** First and second semesters with results, plus the current term even before it has any. */
+/** Terms supported by the dashboard with results, plus the current term even before it has any. */
 export function timelineTerms(rows: TermRow[], current: DashboardTerm | null): DashboardTerm[] {
-    const terms = new Map(rows.filter((row) => isRegular(row.semester_order)).map(toTerm).map((term) => [termKey(term), term]))
+    const terms = new Map(rows.filter((row) => isDashboardSemester(row.semester_order)).map(toTerm).map((term) => [termKey(term), term]))
     if (current) terms.set(termKey(current), current)
     return [...terms.values()].sort(compareTerms)
 }
@@ -37,6 +38,16 @@ export interface TimelineStep {
     caption: string | null
     // How much of a running term has passed, from 0 to 1.
     progress: number | null
+}
+
+/** Years and default terms come from the available calendar and result periods. */
+export function selectableYears(steps: TimelineStep[]): number[] {
+    return [...new Set(steps.filter(step => step.selectable).map(step => step.term.academicYear))].sort((a, b) => b - a)
+}
+
+export function defaultTermForYear(steps: TimelineStep[], year: number): DashboardTerm | null {
+    const available = steps.filter(step => step.selectable && step.term.academicYear === year)
+    return available.find(step => step.current)?.term ?? available.map(step => step.term).sort(compareTerms).at(-1) ?? null
 }
 
 const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
@@ -57,11 +68,13 @@ const dayNumber = (date: string) => {
  * results, every term of the calendar (summer and coming ones too), and the
  * current term. A coming term cannot be chosen, it has no results yet.
  */
-export function timelineSteps(rows: TermRow[], current: DashboardTerm | null, calendar: CalendarTerm[], today: string | null): TimelineStep[] {
+export function timelineSteps(rows: TermRow[], current: DashboardTerm | null, calendar: CalendarTerm[], today: string | null, requested?: DashboardTerm | null): TimelineStep[] {
     const withResults = new Set(rows.map(toTerm).map(termKey))
     const dated = new Map(calendar.map((row) => [termKey(toTerm(row)), row]))
     const terms = new Map(timelineTerms(rows, current).map((term) => [termKey(term), term]))
     for (const row of calendar) terms.set(termKey(toTerm(row)), toTerm(row))
+    // Keep the chosen past term while comparing curricula, even if this scope has no results in it.
+    if (requested && (!current || compareTerms(requested, current) <= 0)) terms.set(termKey(requested), requested)
 
     return [...terms.values()].sort(compareTerms).map((term): TimelineStep => {
         const isCurrent = !!current && compareTerms(term, current) === 0
@@ -102,16 +115,14 @@ interface TermHistory {
     gpa_by_study_year: { study_year: number; cohorts: { entry_year: number }[] }[]
 }
 
-/** The history as it stood at the end of the term; trends keep the three years up to it. */
+/** The history as it stood at the end of the term, including all earlier trend years. */
 export function historyUpTo<T extends TermHistory>(history: T, term: DashboardTerm): T {
     const notLater = (row: TermRow) => compareTerms(toTerm(row), term) <= 0
-    const trends = history.advisor_trends?.filter(notLater)
-    const lastYear = trends?.at(-1)?.academic_year ?? term.academicYear
 
     return {
         ...history,
         academic_terms: history.academic_terms.filter(notLater),
-        advisor_trends: trends?.filter((row) => row.academic_year >= lastYear - 2),
+        advisor_trends: history.advisor_trends?.filter(notLater),
         gpa_by_study_year: history.gpa_by_study_year.map((group) => ({
             ...group,
             cohorts: group.cohorts.filter((cohort) => cohort.entry_year + group.study_year - 1 <= term.academicYear),
