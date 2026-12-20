@@ -18,6 +18,7 @@ import type { DescriptionsProps } from 'antd'
 import type { ReactNode } from 'react'
 import type { StudentDetailResponse } from '../../../types/StudentDetailResponse'
 import GuardianPhoneHistory from '../GuardianPhoneHistory'
+import { formatStudentStatus } from '../../../utils/studentSubStatus'
 
 const { Text } = Typography
 
@@ -170,7 +171,7 @@ export default function StudentProfileDetails({
                                 {displayValue(student.student_code)}
                             </Tag>
                             <Tag color="green">
-                                {displayValue(student.student_status_name)}
+                                {displayValue(formatStudentStatus(student))}
                             </Tag>
                         </Space>
                     </div>

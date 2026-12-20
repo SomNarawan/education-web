@@ -40,6 +40,9 @@ const AdvisorAssignment = lazy(
 const MasterDataManagement = lazy(
     () => import('./features/masterData/MasterDataManagementPage'),
 )
+const StudentSubStatuses = lazy(
+    () => import('./features/masterData/StudentSubStatusPage'),
+)
 const HighSchoolManagement = lazy(
     () => import('./features/masterData/HighSchoolManagementPage'),
 )
@@ -334,6 +337,15 @@ export default function App() {
                             element={
                                 <ProtectedRoute allowedRoles={['admin']}>
                                     <HighSchoolManagement />
+                                </ProtectedRoute>
+                            }
+                        />
+
+                        <Route
+                            path="master-data/student-statuses/:statusId/sub-statuses"
+                            element={
+                                <ProtectedRoute allowedRoles={['admin']}>
+                                    <StudentSubStatuses />
                                 </ProtectedRoute>
                             }
                         />

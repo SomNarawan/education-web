@@ -12,6 +12,7 @@ export interface CreateStudentRequest {
     teacher_id?: string | null
     teacher_full_name?: string | null
     student_status_id: number
+    student_sub_status_id?: number | null
     admission_channel_id: number
     high_school_id?: number | null
     curriculum_id: number

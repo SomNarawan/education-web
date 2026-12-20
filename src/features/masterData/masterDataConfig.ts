@@ -7,6 +7,12 @@ interface MasterDataFieldDefinition {
     maxLength: number
 }
 
+/** A page inside each record, opened from its actions. */
+interface MasterDataChildPage {
+    label: string
+    path: (id: number) => string
+}
+
 export interface MasterDataDefinition {
     title: string
     description: string
@@ -14,6 +20,9 @@ export interface MasterDataDefinition {
     searchPlaceholder: string
     displayField: string
     fields: MasterDataFieldDefinition[]
+    childPage?: MasterDataChildPage
+    /** Names only: nothing can be added, edited or disabled. */
+    readOnly?: boolean
     listFieldKeys?: string[]
     supportsDetail?: boolean
     refreshAfterMutation?: boolean
@@ -90,15 +99,36 @@ export const masterDataDefinitions: Record<
     },
     'student-statuses': {
         title: 'จัดการสถานภาพนิสิต',
-        description: 'จัดการสถานภาพที่ใช้ระบุสถานะปัจจุบันของนิสิต',
+        description:
+            'สถานภาพหลักเป็นค่าของระบบ จัดการได้เฉพาะสถานะย่อยภายใต้แต่ละสถานภาพ',
         itemLabel: 'สถานภาพนิสิต',
         searchPlaceholder: 'ค้นหาสถานภาพนิสิต...',
+        readOnly: true,
+        childPage: {
+            label: 'จัดการสถานะย่อย',
+            path: (id) => `/master-data/student-statuses/${id}/sub-statuses`,
+        },
         displayField: 'status_name',
         fields: [
             {
                 key: 'status_name',
                 label: 'ชื่อสถานภาพ',
                 placeholder: 'กรอกชื่อสถานภาพนิสิต',
+                maxLength: 50,
+            },
+        ],
+    },
+    'student-sub-statuses': {
+        title: 'สถานะย่อย',
+        description: 'ตัวเลือกที่แสดงในฟอร์มนิสิตเมื่อเลือกสถานภาพนี้',
+        itemLabel: 'สถานะย่อย',
+        searchPlaceholder: 'ค้นหาสถานะย่อย...',
+        displayField: 'sub_status_name',
+        fields: [
+            {
+                key: 'sub_status_name',
+                label: 'ชื่อสถานะย่อย',
+                placeholder: 'กรอกชื่อสถานะย่อย',
                 maxLength: 50,
             },
         ],

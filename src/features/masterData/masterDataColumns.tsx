@@ -1,5 +1,9 @@
-import { EditOutlined, EyeOutlined } from '@ant-design/icons'
-import { Button, Space, Switch } from 'antd'
+import {
+    EditOutlined,
+    EyeOutlined,
+    UnorderedListOutlined,
+} from '@ant-design/icons'
+import { Button, Space, Switch, Tooltip } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { appColors } from '../../config/appColors'
 import type {
@@ -21,6 +25,7 @@ interface MasterDataColumnOptions {
     onToggleStatus: (record: ManagedMasterDataRecord) => void
     onView: (record: ManagedMasterDataRecord) => void
     onEdit: (record: ManagedMasterDataRecord) => void
+    onOpenChildPage: (record: ManagedMasterDataRecord) => void
 }
 
 /** The definition's fields that appear as table columns. */
@@ -41,6 +46,7 @@ export function createMasterDataColumns({
     onToggleStatus,
     onView,
     onEdit,
+    onOpenChildPage,
 }: MasterDataColumnOptions): ColumnsType<ManagedMasterDataRecord> {
     const tableFields = getTableFields(definition)
     const labelOf = (record: ManagedMasterDataRecord) =>
@@ -125,7 +131,10 @@ export function createMasterDataColumns({
     const actionColumn: Column = {
         title: 'การจัดการ',
         key: 'actions',
-        width: 80 + (definition.supportsDetail ? 40 : 0),
+        width:
+            (definition.readOnly ? 60 : 80) +
+            (definition.supportsDetail ? 40 : 0) +
+            (definition.childPage ? 40 : 0),
         align: 'center',
         fixed: 'right',
         render: (_, record) => {
@@ -137,6 +146,19 @@ export function createMasterDataColumns({
 
             return (
                 <Space size="small">
+                    {definition.childPage && (
+                        <Tooltip title={definition.childPage.label}>
+                            <Button
+                                icon={<UnorderedListOutlined />}
+                                aria-label={`${definition.childPage.label}ของ${recordLabel}`}
+                                style={{
+                                    borderColor: appColors.info,
+                                    color: appColors.info,
+                                }}
+                                onClick={() => onOpenChildPage(record)}
+                            />
+                        </Tooltip>
+                    )}
                     {definition.supportsDetail && (
                         <Button
                             icon={<EyeOutlined />}
@@ -152,23 +174,28 @@ export function createMasterDataColumns({
                             onClick={() => onView(record)}
                         />
                     )}
-                    <Button
-                        icon={<EditOutlined />}
-                        aria-label={`แก้ไข${recordLabel}`}
-                        loading={loadingEditId === record.id}
-                        disabled={
-                            actionInProgress && loadingEditId !== record.id
-                        }
-                        style={{
-                            borderColor: appColors.warning,
-                            color: appColors.warning,
-                        }}
-                        onClick={() => onEdit(record)}
-                    />
+                    {!definition.readOnly && (
+                        <Button
+                            icon={<EditOutlined />}
+                            aria-label={`แก้ไข${recordLabel}`}
+                            loading={loadingEditId === record.id}
+                            disabled={
+                                actionInProgress && loadingEditId !== record.id
+                            }
+                            style={{
+                                borderColor: appColors.warning,
+                                color: appColors.warning,
+                            }}
+                            onClick={() => onEdit(record)}
+                        />
+                    )}
                 </Space>
             )
         },
     }
 
-    return [...fieldColumns, ...auditColumns, statusColumn, actionColumn]
+    // A read-only list has no status or audit fields.
+    return definition.readOnly
+        ? [...fieldColumns, actionColumn]
+        : [...fieldColumns, ...auditColumns, statusColumn, actionColumn]
 }

@@ -17,6 +17,7 @@ import type { StudentDetailResponse } from '../../../types/StudentDetailResponse
 import { useStudentFormOptions } from './useStudentFormOptions'
 import type { StudentCreateFormOptionsState } from './useStudentCreateFormOptions'
 import { toBuddhistYear } from '../../../utils/academicYear'
+import { getSubStatusOptions } from '../../../utils/studentSubStatus'
 import OptionListSelect from './OptionListSelect'
 import {
     editPhoneRules,
@@ -60,6 +61,7 @@ export default function StudentFormModal({
 }: StudentFormModalProps) {
     const [form] = Form.useForm<StudentFormFieldValues>()
     const selectedCurriculumId = Form.useWatch('curriculum_id', form)
+    const selectedStatusId = Form.useWatch('student_status_id', form)
     const dropdownData = useStudentFormOptions(
         createFormOptions.options,
         open ? selectedCurriculumId : undefined,
@@ -75,6 +77,11 @@ export default function StudentFormModal({
     // Lists that start from the shared create-form options.
     const base = { loading: baseOptionsLoading, error: baseOptionsError }
     const isEditing = Boolean(editingStudent)
+    const subStatusOptions = getSubStatusOptions(
+        createFormOptions.options?.student_sub_statuses,
+        selectedStatusId,
+        editingStudent,
+    )
     const failedDropdownLabels = useMemo(() => {
         const labels = baseOptionsError ? [...baseDropdownLabels] : []
         const dropdownErrors = [
@@ -149,6 +156,10 @@ export default function StudentFormModal({
             study_plan_id: undefined,
             teacher_id: undefined,
         })
+    }
+
+    const handleStatusChange = () => {
+        form.setFieldValue('student_sub_status_id', undefined)
     }
 
     const handleOk = async () => {
@@ -464,8 +475,25 @@ export default function StudentFormModal({
                             list={dropdownData.studentStatuses}
                             base={base}
                             placeholder="เลือกสถานะ"
+                            onChange={handleStatusChange}
                         />
                     </Form.Item>
+                    {subStatusOptions.length > 0 && (
+                        <Form.Item
+                            label="สถานะย่อย"
+                            name="student_sub_status_id"
+                            rules={[{ required: true, message: 'กรุณาเลือกสถานะย่อย' }]}
+                        >
+                            <OptionListSelect
+                                list={{
+                                    options: subStatusOptions,
+                                    loading: false,
+                                    error: null,
+                                }}
+                                placeholder="เลือกสถานะย่อย"
+                            />
+                        </Form.Item>
+                    )}
                 </Card>
             </Form>
         </Modal>

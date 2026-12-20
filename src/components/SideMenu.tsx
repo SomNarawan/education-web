@@ -51,7 +51,8 @@ export default function SideMenu({ collapsed }: SideMenuProps) {
 
     const selectedKey = location.pathname.includes('/detail/')
         ? state?.from ?? '/students/advisor'
-        : location.pathname
+        : // A page inside a main status keeps that menu item selected.
+          location.pathname.replace(/\/\d+\/sub-statuses$/, '')
     const activeParentKey = location.pathname.startsWith('/master-data')
         ? '/master-data'
         : location.pathname.startsWith('/central-data')

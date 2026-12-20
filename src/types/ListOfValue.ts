@@ -3,6 +3,7 @@ export type ListOfValueType =
     | 'admission-channels'
     | 'relationships'
     | 'student-statuses'
+    | 'student-sub-statuses'
     | 'study-semesters'
     | 'note-types'
     | 'import-types'

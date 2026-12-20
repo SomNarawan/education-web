@@ -31,6 +31,7 @@ import DetailItem from '../../../components/custom/DetailItem'
 import RefreshButton from '../../../components/custom/RefreshButton'
 import ListOfValueSelect from '../../../components/custom/ListOfValueSelect'
 import { toListOfValueOptions } from '../../../utils/listOfValue'
+import { formatStudentStatus } from '../../../utils/studentSubStatus'
 import { useAuth } from '../../../hooks/useAuth'
 import { useAsyncData } from '../../../hooks/useAsyncData'
 import ResetStudentGradesModal from './ResetStudentGradesModal'
@@ -325,9 +326,9 @@ export default function StudentDetailPage() {
                                             />
                                             <DetailItem
                                                 label="สถานะนิสิต"
-                                                value={
-                                                    student.student_status_name
-                                                }
+                                                value={formatStudentStatus(
+                                                    student,
+                                                )}
                                             />
                                             <DetailItem
                                                 label="ช่องทางการรับเข้า"

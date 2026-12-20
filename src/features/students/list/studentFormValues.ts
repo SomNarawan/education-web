@@ -54,6 +54,7 @@ export function toStudentFormFields(
         guardian_relationship_id: student.guardian_relationship_id,
         guardian_phone: student.guardian_phone,
         student_status_id: student.student_status_id,
+        student_sub_status_id: student.student_sub_status_id,
     }
 }
 
@@ -81,6 +82,8 @@ export function toStudentPayload(
         guardian_last_name_th: values.guardian_last_name_th?.trim() || null,
         guardian_relationship_id: values.guardian_relationship_id ?? null,
         guardian_phone: values.guardian_phone?.trim() || null,
+        // The field only exists when the status has sub statuses.
+        student_sub_status_id: values.student_sub_status_id ?? null,
         curriculum_code: curriculum.name_th,
         is_international: curriculum.is_international,
         system_department_id: values.system_department_id,
