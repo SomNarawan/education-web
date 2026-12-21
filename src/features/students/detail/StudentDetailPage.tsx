@@ -35,6 +35,7 @@ import ResetStudentGradesModal from './ResetStudentGradesModal'
 import { useResetStudentGrades } from './useResetStudentGrades'
 import { OTHER_NOTE_NAME } from '../notes/noteConstants'
 import GuardianPhoneHistory from '../GuardianPhoneHistory'
+import { applyApiFieldErrors } from '../../../utils/apiError'
 import { logError } from '../../../utils/logger'
 
 interface NoteFormValues {
@@ -164,6 +165,7 @@ export default function StudentDetailPage() {
             }
         } catch (error) {
             logError(error)
+            applyApiFieldErrors(noteForm, error)
             toastApiError(error, 'บันทึก Note ไม่สำเร็จ')
         } finally {
             setSavingNote(false)

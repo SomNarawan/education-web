@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
-import { Button, Card, Input, List, Tag, Typography } from 'antd'
+import { Button, Card, Input, Tag, Typography } from 'antd'
+import MockLoginResultList from '../components/MockLoginResultList'
 import { toastApiError } from '../config/toast'
 import {
     mockLoginRedirectUrl,
@@ -59,50 +60,38 @@ export default function MockLoginPage() {
                     allowClear
                 />
 
-                <List
-                    style={{ marginTop: 16 }}
-                    dataSource={results}
-                    locale={{ emptyText: 'ไม่พบผู้ใช้' }}
-                    renderItem={(user) => (
-                        <List.Item
-                            actions={[
+                <MockLoginResultList
+                    emptyText="ไม่พบผู้ใช้"
+                    results={results.map((user) => ({
+                        key: user.nontri_id,
+                        title: (
+                            <>
+                                {user.full_name_th}{' '}
+                                {user.is_admin && <Tag color="gold">admin</Tag>}
+                            </>
+                        ),
+                        description: `รหัสนนทรี: ${user.nontri_id} · ภาควิชา: ${
+                            user.department_id ?? '-'
+                        }`,
+                        actions: (
+                            <>
                                 <Button
-                                    key="login"
                                     type="link"
                                     onClick={() => loginAs(user, false)}
                                 >
                                     เข้าสู่ระบบ
-                                </Button>,
-                                ...(!user.is_admin
-                                    ? [
-                                          <Button
-                                              key="login-admin"
-                                              type="link"
-                                              onClick={() =>
-                                                  loginAs(user, true)
-                                              }
-                                          >
-                                              เข้าสู่ระบบ (+admin)
-                                          </Button>,
-                                      ]
-                                    : []),
-                            ]}
-                        >
-                            <List.Item.Meta
-                                title={
-                                    <>
-                                        {user.full_name_th}{' '}
-                                        {user.is_admin && (
-                                            <Tag color="gold">admin</Tag>
-                                        )}
-                                    </>
-                                }
-                                description={`รหัสนนทรี: ${user.nontri_id} · ภาควิชา: ${
-                                    user.department_id ?? '-'
-                                }`}
-                            />
-                        </List.Item>
-                    )}
+                                </Button>
+                                {!user.is_admin && (
+                                    <Button
+                                        type="link"
+                                        onClick={() => loginAs(user, true)}
+                                    >
+                                        เข้าสู่ระบบ (+admin)
+                                    </Button>
+                                )}
+                            </>
+                        ),
+                    }))}
                 />
             </Card>
         </div>

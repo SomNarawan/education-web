@@ -121,9 +121,10 @@ changes made inside it, such as paging or a dependent select.
   replacements.
 - Existing forms use Ant Design `Form`, `Form.Item` rules, and
   `form.validateFields()`.
-- Use `message.success`, `message.warning`, and `message.error` for short user
-  feedback. Log the underlying error for diagnostics without exposing tokens or
-  sensitive student data.
+- Use `toast.success`, `toast.warning`, and `toast.error` from
+  `src/config/toast.ts` for short user feedback, and `toastApiError` for a
+  failed request. Log the underlying error for diagnostics without exposing
+  tokens or sensitive student data.
 - User-facing copy is primarily Thai. Preserve Thai text as UTF-8 and match the
   language of the surrounding screen.
 - Use Day.js objects for Ant Design date controls, and convert them to the API's

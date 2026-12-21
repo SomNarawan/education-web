@@ -117,9 +117,9 @@ export default function StudentFormModal({
     useEffect(() => {
         if (!open || failedDropdownLabels.length === 0) return
 
-        toast.error('เชื่อมต่อระบบ Education API ไม่สำเร็จ', {
+        toast.error('โหลดข้อมูลตัวเลือกไม่สำเร็จ', {
             key: dropdownErrorToastKey,
-            description: `จึงไม่สามารถดึงข้อมูล Dropdown ได้: ${failedDropdownLabels.join(', ')}`,
+            description: `ตัวเลือกที่ยังใช้ไม่ได้: ${failedDropdownLabels.join(', ')}`,
             actions: baseOptionsError ? (
                 <Button
                     size="small"

@@ -1,4 +1,3 @@
-import axios from 'axios'
 import api from '../config/axios'
 import type { ApiResponse } from '../types/ApiResponse'
 import type {
@@ -6,6 +5,7 @@ import type {
     StudentEnrollmentStatusesData,
     StudentGraphData,
 } from '../types/StudentJsonData'
+import { getApiErrorStatus } from '../utils/apiError'
 
 function getStudentDataPath(studentId: number, resource: string) {
     if (!Number.isInteger(studentId) || studentId < 1) {
@@ -16,7 +16,7 @@ function getStudentDataPath(studentId: number, resource: string) {
 }
 
 export function isStudentGradeDataMissingError(error: unknown): boolean {
-    return axios.isAxiosError(error) && error.response?.status === 404
+    return getApiErrorStatus(error) === 404
 }
 
 export async function getStudentEnrollment(
