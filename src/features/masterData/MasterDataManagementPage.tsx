@@ -18,6 +18,7 @@ import type {
 } from '../../types/MasterData'
 import { applyApiFieldErrors } from '../../utils/apiError'
 import { logError } from '../../utils/logger'
+import { thaiPhrase } from '../../utils/thaiText'
 import { createMasterDataColumns, getTableFields } from './masterDataColumns'
 import { isMasterDataType, masterDataDefinitions } from './masterDataConfig'
 import { MasterDataDetailModal, MasterDataFormModal } from './MasterDataModals'
@@ -97,7 +98,10 @@ export function MasterDataManagementContent({
             openEditForm(detail)
         } catch (error) {
             logError(`Unable to load ${resource} for editing`, error)
-            toastApiError(error, `โหลดข้อมูล${definition.itemLabel}ไม่สำเร็จ`)
+            toastApiError(
+                error,
+                thaiPhrase('โหลดข้อมูล', definition.itemLabel, 'ไม่สำเร็จ'),
+            )
         } finally {
             setLoadingEditId(null)
         }
@@ -112,7 +116,10 @@ export function MasterDataManagementContent({
             setViewingRecord(detail)
         } catch (error) {
             logError(`Unable to load ${resource} detail`, error)
-            toastApiError(error, `โหลดรายละเอียด${definition.itemLabel}ไม่สำเร็จ`)
+            toastApiError(
+                error,
+                thaiPhrase('โหลดรายละเอียด', definition.itemLabel, 'ไม่สำเร็จ'),
+            )
         } finally {
             setLoadingViewId(null)
         }
@@ -142,13 +149,17 @@ export function MasterDataManagementContent({
                     ),
                     false,
                 )
-                toast.success(`แก้ไข${definition.itemLabel}เรียบร้อยแล้ว`)
+                toast.success(
+                    thaiPhrase('แก้ไข', definition.itemLabel, 'เรียบร้อยแล้ว'),
+                )
             } else {
                 applySavedRecord(
                     await createManagedMasterData(resource, payload),
                     true,
                 )
-                toast.success(`เพิ่ม${definition.itemLabel}เรียบร้อยแล้ว`)
+                toast.success(
+                    thaiPhrase('เพิ่ม', definition.itemLabel, 'เรียบร้อยแล้ว'),
+                )
             }
 
             setEditState(null)
@@ -156,7 +167,10 @@ export function MasterDataManagementContent({
         } catch (error) {
             logError(`Unable to save ${resource}`, error)
             applyApiFieldErrors(form, error)
-            toastApiError(error, `บันทึก${definition.itemLabel}ไม่สำเร็จ`)
+            toastApiError(
+                error,
+                thaiPhrase('บันทึก', definition.itemLabel, 'ไม่สำเร็จ'),
+            )
         } finally {
             setSaving(false)
         }

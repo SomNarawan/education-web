@@ -46,7 +46,7 @@ function PlanProgress({ available, value }: { available: boolean; value: number 
             size={expanded ? 200 : 112}
             percent={value}
             strokeColor="#64b396"
-            trailColor="#edf2f7"
+            railColor="#edf2f7"
             format={() => <span className="advisor-plan-indicator">
                 <strong>{available ? `${value}%` : '—'}</strong>
                 <small>{available ? 'ตามแผน' : 'รอข้อมูล'}</small>

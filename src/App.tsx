@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Spin } from 'antd'
 import MainLayout from './layouts/MainLayout'
+import CloseDialogsOnNavigate from './components/CloseDialogsOnNavigate'
 import RoleRedirect from './components/RoleRedirect'
 import StudentAuthenticatedRoute from './components/StudentAuthenticatedRoute'
 import StudentRouteGuard from './features/students/StudentRouteGuard'
@@ -106,6 +107,7 @@ function MockAuthRoute({ children }: MockAuthRouteProps) {
 export default function App() {
     return (
         <BrowserRouter basename={basename}>
+            <CloseDialogsOnNavigate />
             <Suspense fallback={<PageLoading />}>
                 <Routes>
                     {/* Outside MainLayout/ProtectedRoute: their redirect to /

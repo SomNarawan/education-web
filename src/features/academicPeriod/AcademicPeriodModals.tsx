@@ -46,7 +46,7 @@ export function AcademicPeriodConfirmModal({
                 icon: <SyncOutlined />,
             }}
             closable={!syncing}
-            maskClosable={!syncing}
+            mask={{ closable: !syncing }}
             onOk={onConfirm}
             onCancel={onCancel}
         >
@@ -109,7 +109,7 @@ export function AcademicPeriodHistoryModal({
             )}
             {history && (
                 <Space
-                    direction="vertical"
+                    orientation="vertical"
                     size={16}
                     className="academic-period-history-detail"
                 >
