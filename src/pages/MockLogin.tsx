@@ -69,6 +69,9 @@ export default function MockLoginPage() {
                             <>
                                 {user.full_name_th}{' '}
                                 {user.is_admin && <Tag color="gold">admin</Tag>}
+                                {user.is_department_head && (
+                                    <Tag color="blue">department_head</Tag>
+                                )}
                             </>
                         ),
                         description: `รหัสนนทรี: ${user.nontri_id} · ภาควิชา: ${
@@ -90,15 +93,17 @@ export default function MockLoginPage() {
                                         เข้าสู่ระบบ (+admin)
                                     </Button>
                                 )}
-                                <Button
-                                    type="link"
-                                    onClick={() => loginAs(user, {
-                                        admin: user.is_admin,
-                                        departmentHead: true,
-                                    })}
-                                >
-                                    เข้าสู่ระบบ (+หัวหน้าภาค)
-                                </Button>
+                                {!user.is_department_head && (
+                                    <Button
+                                        type="link"
+                                        onClick={() => loginAs(user, {
+                                            admin: user.is_admin,
+                                            departmentHead: true,
+                                        })}
+                                    >
+                                        เข้าสู่ระบบ (+department_head)
+                                    </Button>
+                                )}
                             </>
                         ),
                     }))}
