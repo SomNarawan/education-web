@@ -9,6 +9,7 @@ import {
 } from 'antd'
 import type { ManagedMasterDataRecord } from '../../types/MasterData'
 import { formatThaiDateTime } from '../../utils/dateFormat'
+import { thaiPhrase } from '../../utils/thaiText'
 import type { MasterDataDefinition } from './masterDataConfig'
 import type { MasterDataFormValues } from './masterDataRecord'
 
@@ -114,12 +115,14 @@ export function MasterDataFormModal({
             okText="บันทึก"
             cancelText="ยกเลิก"
             confirmLoading={saving}
-            maskClosable={!saving}
+            mask={{ closable: !saving }}
             closable={!saving}
             onOk={() => form.submit()}
             onCancel={onCancel}
             afterClose={() => form.resetFields()}
-            destroyOnHidden
+            // Kept mounted so the page can fill and reset the form before
+            // it opens.
+            forceRender
         >
             <Form<MasterDataFormValues>
                 form={form}
@@ -139,7 +142,10 @@ export function MasterDataFormModal({
                             },
                             {
                                 max: field.maxLength,
-                                message: `${field.label}ต้องไม่เกิน ${field.maxLength} ตัวอักษร`,
+                                message: thaiPhrase(
+                                    field.label,
+                                    `ต้องไม่เกิน ${field.maxLength} ตัวอักษร`,
+                                ),
                             },
                         ]}
                     >

@@ -5,6 +5,7 @@ export type ManagedMasterDataResource =
     | 'note-types'
     | 'relationships'
     | 'student-statuses'
+    | 'student-sub-statuses'
     | 'admission-channels'
 
 export interface ManagedMasterDataRecord {
@@ -17,7 +18,7 @@ export interface ManagedMasterDataRecord {
     [key: string]: string | number | null
 }
 
-export type ManagedMasterDataPayload = Record<string, string>
+export type ManagedMasterDataPayload = Record<string, string | number>
 
 export interface HighSchoolListItem {
     id: number

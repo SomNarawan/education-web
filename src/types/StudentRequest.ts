@@ -12,6 +12,7 @@ export interface CreateStudentRequest {
     teacher_id?: string | null
     teacher_full_name?: string | null
     student_status_id: number
+    student_sub_status_id?: number | null
     admission_channel_id: number
     high_school_id?: number | null
     curriculum_id: number
@@ -48,11 +49,20 @@ export type ResetStudentGradesRequest =
           study_year: number
           semester: number
       }
+    | {
+          scope: 'course'
+          course_code: string
+          /** C.E. */
+          academic_year: number
+          semester: number
+      }
 
 export interface ResetStudentGradesResponse {
     student_code: string
-    scope: 'all' | 'semester'
+    scope: 'all' | 'semester' | 'course'
     study_year: number | null
     semester: number | null
+    course_code: string | null
+    academic_year: number | null
     reset_count: number
 }

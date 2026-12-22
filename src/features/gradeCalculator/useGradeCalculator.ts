@@ -1,8 +1,9 @@
 import { Form } from 'antd'
 import { toast, toastApiError } from '../../config/toast'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { appMode } from '../../config/appMode'
+import { useAsyncData } from '../../hooks/useAsyncData'
 import { useCurrentStudent } from '../../hooks/useCurrentStudent'
 import {
     createGradeCalculation,
@@ -45,6 +46,16 @@ interface GradeCalculatorData {
     courses: PredictionCourse[]
     missingSections: string[]
 }
+
+/** What the user chose and calculated from one loaded set of courses. */
+interface PredictionState {
+    data: GradeCalculatorData | null
+    courseIds: string[]
+    result: GradeCalculationResult | null
+    saved: boolean
+}
+
+const noStudents: StudentOption[] = []
 
 async function loadStudentOptions(
     isStudent: boolean,
@@ -96,98 +107,76 @@ async function loadCalculatorData(
 export function useGradeCalculator() {
     const { currentRole, studentCode, studentId } = useCurrentStudent()
     const isStudent = appMode === 'student' || currentRole === 'student'
-    const [studentOptions, setStudentOptions] = useState<StudentOption[]>([])
-    const [selectedStudentId, setSelectedStudentId] = useState<number | null>(null)
-    const [data, setData] = useState<GradeCalculatorData | null>(null)
-    const [loadingStudents, setLoadingStudents] = useState(true)
-    const [loadingOverview, setLoadingOverview] = useState(false)
-    const [selectedCourseIds, setSelectedCourseIds] = useState<string[]>([])
-    const [calculationResult, setCalculationResult] =
-        useState<GradeCalculationResult | null>(null)
+    const [chosenStudentId, setChosenStudentId] = useState<number | null>(null)
+    const [prediction, setPrediction] = useState<PredictionState | null>(null)
     const [savingCalculation, setSavingCalculation] = useState(false)
     const [loadingLatestCalculation, setLoadingLatestCalculation] = useState(false)
-    const [calculationSaved, setCalculationSaved] = useState(false)
     const [resultOpen, setResultOpen] = useState(false)
-    // Bumped by the refresh button: both loads below run again.
-    const [reloadKey, setReloadKey] = useState(0)
     const [gradeForm] = Form.useForm<GradeCalculationFormValues>()
-    const selectedStudent = studentOptions.find(({ id }) => id === selectedStudentId)
-    const selectedStudentCode = selectedStudent?.studentCode ?? ''
 
+    const fetchStudents = useCallback(
+        () => loadStudentOptions(isStudent, studentId, studentCode),
+        [isStudent, studentId, studentCode],
+    )
+    const {
+        data: studentOptions,
+        loading: loadingStudents,
+        reload: reloadStudents,
+    } = useAsyncData(fetchStudents, {
+        initialData: noStudents,
+        onError: (error) => {
+            logError('Unable to load grade calculator students', error)
+            toastApiError(error, 'โหลดรายชื่อนิสิตไม่สำเร็จ')
+        },
+    })
+    // The first student until one is chosen, or when the chosen one is gone.
+    const selectedStudent =
+        studentOptions.find(({ id }) => id === chosenStudentId) ??
+        studentOptions[0]
+    const selectedStudentId = selectedStudent?.id ?? null
+
+    const fetchCalculatorData = useCallback(
+        async () =>
+            selectedStudentId ? loadCalculatorData(selectedStudentId) : null,
+        [selectedStudentId],
+    )
+    const {
+        data,
+        loading: loadingOverview,
+        reload: reloadOverview,
+    } = useAsyncData<GradeCalculatorData | null>(fetchCalculatorData, {
+        initialData: null,
+        enabled: selectedStudentId !== null,
+        onError: (error) => {
+            logError('Unable to load grade calculator data', error)
+            toastApiError(error, 'โหลดข้อมูลผลการเรียนไม่สำเร็จ')
+        },
+    })
+
+    // Newly loaded courses start from an empty grade form.
     useEffect(() => {
-        let cancelled = false
-
-        const loadStudents = async () => {
-            try {
-                setLoadingStudents(true)
-                const options = await loadStudentOptions(isStudent, studentId, studentCode)
-
-                if (cancelled) return
-
-                setStudentOptions(options)
-                setSelectedStudentId((currentId) =>
-                    !isStudent && options.some(({ id }) => id === currentId)
-                        ? currentId
-                        : (options[0]?.id ?? null),
-                )
-            } catch (error) {
-                if (cancelled) return
-
-                logError('Unable to load grade calculator students', error)
-                setStudentOptions([])
-                setSelectedStudentId(null)
-                setData(null)
-                setSelectedCourseIds([])
-                setCalculationResult(null)
-                toastApiError(error, 'โหลดรายชื่อนิสิตไม่สำเร็จ')
-            } finally {
-                if (!cancelled) setLoadingStudents(false)
-            }
-        }
-
-        void loadStudents()
-
-        return () => {
-            cancelled = true
-        }
-    }, [isStudent, studentCode, studentId, reloadKey])
-
-    useEffect(() => {
-        if (!selectedStudentId || !selectedStudentCode) return
-
-        let cancelled = false
-
-        const loadOverview = async () => {
-            try {
-                setLoadingOverview(true)
-                const calculatorData = await loadCalculatorData(selectedStudentId)
-
-                if (cancelled) return
-
-                setData(calculatorData)
-                setSelectedCourseIds(getDefaultCourseIds(calculatorData.courses))
-                gradeForm.resetFields()
-                setCalculationResult(null)
-            } catch (error) {
-                if (cancelled) return
-
-                logError('Unable to load grade calculator data', error)
-                setData(null)
-                setSelectedCourseIds([])
-                toastApiError(error, 'โหลดข้อมูลผลการเรียนไม่สำเร็จ')
-            } finally {
-                if (!cancelled) setLoadingOverview(false)
-            }
-        }
-
-        void loadOverview()
-
-        return () => {
-            cancelled = true
-        }
-    }, [gradeForm, selectedStudentCode, selectedStudentId, reloadKey])
+        if (data) gradeForm.resetFields()
+    }, [data, gradeForm])
 
     const predictionCourses = data?.courses ?? []
+    const defaultPrediction = useMemo<PredictionState>(
+        () => ({
+            data,
+            courseIds: getDefaultCourseIds(data?.courses ?? []),
+            result: null,
+            saved: false,
+        }),
+        [data],
+    )
+    // A prediction made from other data (another student, before a refresh)
+    // no longer applies.
+    const currentPrediction =
+        prediction?.data === data ? prediction : defaultPrediction
+    const {
+        courseIds: selectedCourseIds,
+        result: calculationResult,
+        saved: calculationSaved,
+    } = currentPrediction
     const selectedCourses = useMemo(
         () => getSelectedCourses(data?.courses ?? [], selectedCourseIds),
         [data, selectedCourseIds],
@@ -203,30 +192,25 @@ export function useGradeCalculator() {
         .map(({ id }) => id)
 
     const clearCalculation = () => {
-        setCalculationResult(null)
-        setCalculationSaved(false)
+        setPrediction({ ...currentPrediction, result: null, saved: false })
     }
 
-    const selectStudent = (studentId: number) => {
-        setSelectedStudentId(studentId)
-        setData(null)
-        setSelectedCourseIds([])
-        clearCalculation()
+    // A result only holds for the courses it was calculated from.
+    const selectCourses = (courseIds: string[]) => {
+        setPrediction({ data, courseIds, result: null, saved: false })
     }
 
     const resetPrediction = () => {
-        setSelectedCourseIds(getDefaultCourseIds(predictionCourses))
+        setPrediction(null)
         gradeForm.resetFields()
-        clearCalculation()
     }
 
     const toggleCourse = (courseId: string, checked: boolean) => {
-        setSelectedCourseIds((ids) =>
+        selectCourses(
             checked
-                ? [...new Set([...ids, courseId])]
-                : ids.filter((id) => id !== courseId),
+                ? [...new Set([...selectedCourseIds, courseId])]
+                : selectedCourseIds.filter((id) => id !== courseId),
         )
-        clearCalculation()
     }
 
     const changeOtherCourses = (courseIds: string[]) => {
@@ -235,10 +219,13 @@ export function useGradeCalculator() {
                 .filter(({ source }) => source === 'other')
                 .map(({ id }) => id),
         )
-        setSelectedCourseIds((ids) =>
-            updateOtherCourseSelection(ids, courseIds, availableOtherIds),
+        selectCourses(
+            updateOtherCourseSelection(
+                selectedCourseIds,
+                courseIds,
+                availableOtherIds,
+            ),
         )
-        clearCalculation()
     }
 
     const loadLatestCalculation = async () => {
@@ -264,9 +251,8 @@ export function useGradeCalculator() {
 
             gradeForm.resetFields()
             // Mount new Form.Item fields before assigning grades (preserve=false).
-            flushSync(() => setSelectedCourseIds(restored.courseIds))
+            flushSync(() => selectCourses(restored.courseIds))
             gradeForm.setFieldsValue({ grades: restored.grades })
-            clearCalculation()
 
             if (restored.unavailableCourseCount > 0) {
                 toast.warning(
@@ -311,8 +297,7 @@ export function useGradeCalculator() {
             return
         }
 
-        setCalculationResult(result)
-        setCalculationSaved(false)
+        setPrediction({ ...currentPrediction, result, saved: false })
 
         if (!isStudent || !predictionTerm) {
             setResultOpen(true)
@@ -326,7 +311,9 @@ export function useGradeCalculator() {
                 predictionTerm,
             )
             await createGradeCalculation(request)
-            setCalculationSaved(true)
+            setPrediction((current) =>
+                current?.result === result ? { ...current, saved: true } : current,
+            )
         } catch (error) {
             logError('Unable to save grade calculation', error)
             toastApiError(error, 'คำนวณสำเร็จ แต่บันทึกประวัติไม่สำเร็จ')
@@ -336,7 +323,10 @@ export function useGradeCalculator() {
         }
     }
 
-    const reload = () => setReloadKey((key) => key + 1)
+    const reload = () => {
+        reloadStudents()
+        reloadOverview()
+    }
 
     return {
         isStudent,
@@ -354,9 +344,7 @@ export function useGradeCalculator() {
         hasMissingSections: (data?.missingSections.length ?? 0) > 0,
         loadingStudents,
         reload,
-        // A cancelled load cannot reset loadingOverview once no student is selected.
-        loadingOverview:
-            loadingOverview && Boolean(selectedStudentId && selectedStudentCode),
+        loadingOverview,
         loadingLatestCalculation,
         savingCalculation,
         gradeForm,
@@ -365,7 +353,7 @@ export function useGradeCalculator() {
         resultOpen,
         canLoadLatest:
             Boolean(selectedStudentId) && !loadingOverview && predictionCourses.length > 0,
-        selectStudent,
+        selectStudent: setChosenStudentId,
         resetPrediction,
         toggleCourse,
         changeOtherCourses,

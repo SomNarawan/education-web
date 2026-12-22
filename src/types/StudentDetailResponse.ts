@@ -38,6 +38,8 @@ export interface StudentDetailResponse {
 
     student_status_id: number
     student_status_name: string | null
+    student_sub_status_id: number | null
+    student_sub_status_name: string | null
 
     admission_channel_id: number
     admission_channel_name: string | null

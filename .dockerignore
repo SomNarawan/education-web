@@ -1,6 +1,10 @@
 node_modules
 dist
+# From .git only what scripts/gitCommit.ts needs to tell the commit.
 .git
+!.git/HEAD
+!.git/packed-refs
+!.git/refs/heads
 .vscode
 .idea
 .claude

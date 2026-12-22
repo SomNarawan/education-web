@@ -65,7 +65,7 @@ export default function StudentContactModal({
             confirmLoading={saving}
             cancelButtonProps={{ disabled: saving }}
             closable={!saving}
-            maskClosable={!saving}
+            mask={{ closable: !saving }}
             onOk={submitForm}
             onCancel={() => {
                 if (!saving) onCancel()

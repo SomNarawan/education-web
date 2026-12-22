@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Spin } from 'antd'
 import MainLayout from './layouts/MainLayout'
+import CloseDialogsOnNavigate from './components/CloseDialogsOnNavigate'
 import RoleRedirect from './components/RoleRedirect'
 import StudentAuthenticatedRoute from './components/StudentAuthenticatedRoute'
 import StudentRouteGuard from './features/students/StudentRouteGuard'
@@ -42,6 +43,9 @@ const AdvisorAssignment = lazy(
 )
 const MasterDataManagement = lazy(
     () => import('./features/masterData/MasterDataManagementPage'),
+)
+const StudentSubStatuses = lazy(
+    () => import('./features/masterData/StudentSubStatusPage'),
 )
 const HighSchoolManagement = lazy(
     () => import('./features/masterData/HighSchoolManagementPage'),
@@ -106,6 +110,7 @@ function MockAuthRoute({ children }: MockAuthRouteProps) {
 export default function App() {
     return (
         <BrowserRouter basename={basename}>
+            <CloseDialogsOnNavigate />
             <Suspense fallback={<PageLoading />}>
                 <Routes>
                     {/* Outside MainLayout/ProtectedRoute: their redirect to /
@@ -346,6 +351,15 @@ export default function App() {
                             element={
                                 <ProtectedRoute allowedRoles={['admin']}>
                                     <HighSchoolManagement />
+                                </ProtectedRoute>
+                            }
+                        />
+
+                        <Route
+                            path="master-data/student-statuses/:statusId/sub-statuses"
+                            element={
+                                <ProtectedRoute allowedRoles={['admin']}>
+                                    <StudentSubStatuses />
                                 </ProtectedRoute>
                             }
                         />

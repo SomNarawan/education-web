@@ -62,7 +62,7 @@ export default function AcademicPeriodPreview({ preview }: Props) {
     }
 
     return (
-        <Space direction="vertical" size={16} className="academic-period-stack">
+        <Space orientation="vertical" size={16} className="academic-period-stack">
             {groups.map((group) => (
                 <GroupTable key={group.calendar_key} group={group} />
             ))}

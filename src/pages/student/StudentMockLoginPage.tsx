@@ -1,4 +1,5 @@
-import { Button, Card, Input, List, Tag, Typography } from 'antd'
+import { Button, Card, Input, Tag, Typography } from 'antd'
+import MockLoginResultList from '../../components/MockLoginResultList'
 import { toastApiError } from '../../config/toast'
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
@@ -62,35 +63,28 @@ export default function StudentMockLoginPage() {
                     allowClear
                 />
 
-                <List
-                    style={{ marginTop: 16 }}
-                    dataSource={results}
-                    locale={{ emptyText: 'ไม่พบนิสิต' }}
-                    renderItem={(student) => (
-                        <List.Item
-                            actions={[
-                                <Button
-                                    key="login"
-                                    type="link"
-                                    onClick={() => handleLogin(student)}
-                                >
-                                    เข้าสู่ระบบ
-                                </Button>,
-                            ]}
-                        >
-                            <List.Item.Meta
-                                title={
-                                    <>
-                                        {student.full_name_th}{' '}
-                                        <Tag color="blue">student</Tag>
-                                    </>
-                                }
-                                description={`รหัสนิสิต: ${student.student_code} · ภาควิชา: ${
-                                    student.department_name ?? '-'
-                                }`}
-                            />
-                        </List.Item>
-                    )}
+                <MockLoginResultList
+                    emptyText="ไม่พบนิสิต"
+                    results={results.map((student) => ({
+                        key: student.student_code,
+                        title: (
+                            <>
+                                {student.full_name_th}{' '}
+                                <Tag color="blue">student</Tag>
+                            </>
+                        ),
+                        description: `รหัสนิสิต: ${student.student_code} · ภาควิชา: ${
+                            student.department_name ?? '-'
+                        }`,
+                        actions: (
+                            <Button
+                                type="link"
+                                onClick={() => handleLogin(student)}
+                            >
+                                เข้าสู่ระบบ
+                            </Button>
+                        ),
+                    }))}
                 />
             </Card>
         </div>

@@ -1,8 +1,8 @@
-import { PlusOutlined } from '@ant-design/icons'
+import { ArrowLeftOutlined, PlusOutlined } from '@ant-design/icons'
 import { Button, Empty, Form, Space } from 'antd'
 import { toast, toastApiError } from '../../config/toast'
 import { useState } from 'react'
-import { Navigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import CustomTable from '../../components/custom/CustomTable'
 import RefreshButton from '../../components/custom/RefreshButton'
 import { showConfirmModal } from '../../components/custom/confirmModalHelpers'
@@ -18,6 +18,7 @@ import type {
 } from '../../types/MasterData'
 import { applyApiFieldErrors } from '../../utils/apiError'
 import { logError } from '../../utils/logger'
+import { thaiPhrase } from '../../utils/thaiText'
 import { createMasterDataColumns, getTableFields } from './masterDataColumns'
 import { isMasterDataType, masterDataDefinitions } from './masterDataConfig'
 import { MasterDataDetailModal, MasterDataFormModal } from './MasterDataModals'
@@ -29,17 +30,31 @@ interface EditState {
     record?: ManagedMasterDataRecord
 }
 
-interface MasterDataManagementContentProps {
-    resource: ManagedMasterDataResource
+/** The record whose children a page inside it manages. */
+interface MasterDataParent {
+    /** The child's field with the parent's id. */
+    key: string
+    id: number
+    /** Null until it has loaded. */
+    name: string | null
+    listPath: string
+    reload: () => void
 }
 
-function MasterDataManagementContent({
+interface MasterDataManagementContentProps {
+    resource: ManagedMasterDataResource
+    parent?: MasterDataParent
+}
+
+export function MasterDataManagementContent({
     resource,
+    parent,
 }: MasterDataManagementContentProps) {
     const definition = masterDataDefinitions[resource]
+    const navigate = useNavigate()
     const [form] = Form.useForm<MasterDataFormValues>()
     const {
-        records,
+        records: allRecords,
         loading,
         reload,
         updatingStatusId,
@@ -47,6 +62,9 @@ function MasterDataManagementContent({
         applySavedRecord,
         toggleStatus,
     } = useManagedMasterData(resource)
+    const records = parent
+        ? allRecords.filter((record) => record[parent.key] === parent.id)
+        : allRecords
     const [saving, setSaving] = useState(false)
     const [loadingViewId, setLoadingViewId] = useState<number | null>(null)
     const [loadingEditId, setLoadingEditId] = useState<number | null>(null)
@@ -80,7 +98,10 @@ function MasterDataManagementContent({
             openEditForm(detail)
         } catch (error) {
             logError(`Unable to load ${resource} for editing`, error)
-            toastApiError(error, `โหลดข้อมูล${definition.itemLabel}ไม่สำเร็จ`)
+            toastApiError(
+                error,
+                thaiPhrase('โหลดข้อมูล', definition.itemLabel, 'ไม่สำเร็จ'),
+            )
         } finally {
             setLoadingEditId(null)
         }
@@ -95,7 +116,10 @@ function MasterDataManagementContent({
             setViewingRecord(detail)
         } catch (error) {
             logError(`Unable to load ${resource} detail`, error)
-            toastApiError(error, `โหลดรายละเอียด${definition.itemLabel}ไม่สำเร็จ`)
+            toastApiError(
+                error,
+                thaiPhrase('โหลดรายละเอียด', definition.itemLabel, 'ไม่สำเร็จ'),
+            )
         } finally {
             setLoadingViewId(null)
         }
@@ -109,6 +133,10 @@ function MasterDataManagementContent({
             ]),
         )
 
+        if (parent && editState?.mode === 'create') {
+            payload[parent.key] = parent.id
+        }
+
         setSaving(true)
 
         try {
@@ -121,13 +149,17 @@ function MasterDataManagementContent({
                     ),
                     false,
                 )
-                toast.success(`แก้ไข${definition.itemLabel}เรียบร้อยแล้ว`)
+                toast.success(
+                    thaiPhrase('แก้ไข', definition.itemLabel, 'เรียบร้อยแล้ว'),
+                )
             } else {
                 applySavedRecord(
                     await createManagedMasterData(resource, payload),
                     true,
                 )
-                toast.success(`เพิ่ม${definition.itemLabel}เรียบร้อยแล้ว`)
+                toast.success(
+                    thaiPhrase('เพิ่ม', definition.itemLabel, 'เรียบร้อยแล้ว'),
+                )
             }
 
             setEditState(null)
@@ -135,7 +167,10 @@ function MasterDataManagementContent({
         } catch (error) {
             logError(`Unable to save ${resource}`, error)
             applyApiFieldErrors(form, error)
-            toastApiError(error, `บันทึก${definition.itemLabel}ไม่สำเร็จ`)
+            toastApiError(
+                error,
+                thaiPhrase('บันทึก', definition.itemLabel, 'ไม่สำเร็จ'),
+            )
         } finally {
             setSaving(false)
         }
@@ -169,31 +204,55 @@ function MasterDataManagementContent({
         onToggleStatus: showStatusChangeConfirm,
         onView: (record) => void handleOpenDetail(record),
         onEdit: (record) => void handleOpenEdit(record),
+        onOpenChildPage: (record) => {
+            if (definition.childPage) {
+                void navigate(definition.childPage.path(record.id))
+            }
+        },
     })
-    const tableScrollWidth = getTableFields(definition).length > 1 ? 1250 : 1050
+    const fullTableWidth = getTableFields(definition).length > 1 ? 1250 : 1050
+    const tableScrollWidth = definition.readOnly ? undefined : fullTableWidth
 
     return (
         <div className="student-page master-data-page">
             <div className="page-title-section">
                 <div>
-                    <h1>{definition.title}</h1>
+                    {parent && (
+                        <Button
+                            type="link"
+                            icon={<ArrowLeftOutlined />}
+                            style={{ padding: 0 }}
+                            onClick={() => void navigate(parent.listPath)}
+                        >
+                            กลับ
+                        </Button>
+                    )}
+                    <h1>
+                        {definition.title}
+                        {parent?.name && `ของ${parent.name}`}
+                    </h1>
                     <p>{definition.description}</p>
                 </div>
                 <Space>
                     <RefreshButton
                         size="large"
                         loading={loading}
-                        onClick={reload}
+                        onClick={() => {
+                            reload()
+                            parent?.reload()
+                        }}
                     />
-                    <Button
-                        type="primary"
-                        size="large"
-                        icon={<PlusOutlined />}
-                        disabled={loading}
-                        onClick={handleOpenCreate}
-                    >
-                        เพิ่ม{definition.itemLabel}
-                    </Button>
+                    {!definition.readOnly && (
+                        <Button
+                            type="primary"
+                            size="large"
+                            icon={<PlusOutlined />}
+                            disabled={loading}
+                            onClick={handleOpenCreate}
+                        >
+                            เพิ่ม{definition.itemLabel}
+                        </Button>
+                    )}
                 </Space>
             </div>
 
@@ -248,6 +307,11 @@ export default function MasterDataManagementPage() {
 
     if (!isMasterDataType(masterDataType)) {
         return <Navigate to="/master-data/high-schools" replace />
+    }
+
+    // Managed inside their main status.
+    if (masterDataType === 'student-sub-statuses') {
+        return <Navigate to="/master-data/student-statuses" replace />
     }
 
     return (

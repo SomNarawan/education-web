@@ -1,7 +1,7 @@
 import { PlusOutlined } from '@ant-design/icons'
 import { Button, Form, Space } from 'antd'
 import { toast, toastApiError } from '../../config/toast'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import CustomTable from '../../components/custom/CustomTable'
 import RefreshButton from '../../components/custom/RefreshButton'
 import { showConfirmModal } from '../../components/custom/confirmModalHelpers'
@@ -16,6 +16,7 @@ import type {
     HighSchoolPayload,
 } from '../../types/MasterData'
 import { useAddressMasterData } from '../../hooks/useAddressMasterData'
+import { useAsyncData } from '../../hooks/useAsyncData'
 import { applyApiFieldErrors } from '../../utils/apiError'
 import { logError } from '../../utils/logger'
 import type {
@@ -26,6 +27,11 @@ import { createHighSchoolColumns } from './highSchoolColumns'
 import HighSchoolDetailModal from './HighSchoolDetailModal'
 import HighSchoolFormModal from './HighSchoolFormModal'
 import { useHighSchools } from './useHighSchools'
+
+function reportProvincesError(error: unknown) {
+    logError('Unable to load provinces', error)
+    toastApiError(error, 'โหลดข้อมูลจังหวัดไม่สำเร็จ')
+}
 
 export default function HighSchoolManagementPage() {
     const [form] = Form.useForm<HighSchoolFormValues>()
@@ -50,37 +56,33 @@ export default function HighSchoolManagementPage() {
         useAddressMasterData()
 
     // Load the provinces with the page so the form is ready when opened.
-    useEffect(() => {
-        loadProvinces().catch((error: unknown) => {
-            logError('Unable to load provinces', error)
-        })
-    }, [loadProvinces])
+    useAsyncData(loadProvinces, {
+        initialData: [],
+        onError: reportProvincesError,
+    })
 
     async function handleOpenCreate() {
         setOpeningCreate(true)
 
-        // Already loaded with the page; this waits only if still in flight.
-        // A failure shows in the province select.
-        await loadProvinces().catch(() => undefined)
-
-        setOpeningCreate(false)
-        form.resetFields()
-        setEditState({ mode: 'create' })
+        try {
+            // Already loaded with the page, unless that load failed.
+            await loadProvinces()
+            form.resetFields()
+            setEditState({ mode: 'create' })
+        } catch (error) {
+            reportProvincesError(error)
+        } finally {
+            setOpeningCreate(false)
+        }
     }
 
     /** Loads the school's district and subdistrict options for the form. */
     async function loadSchoolAddressOptions(school: HighSchool) {
-        const results = await Promise.allSettled([
+        await Promise.all([
             loadProvinces(),
             school.province_id ? loadDistricts(school.province_id) : null,
             school.district_id ? loadSubdistricts(school.district_id) : null,
         ])
-
-        for (const result of results) {
-            if (result.status === 'rejected') {
-                logError('Unable to load high school address options', result.reason)
-            }
-        }
     }
 
     function openEditForm(school: HighSchool) {

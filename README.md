@@ -179,12 +179,17 @@ npm run docker:up    # build และเปิด staff/student containers
 npm run docker:down  # หยุดและนำ containers ของ compose project ลง
 ```
 
-โปรเจกต์ยังไม่มี automated test framework ก่อนส่งงานจึงต้องรันอย่างน้อย:
+ก่อนส่งงานต้องรันอย่างน้อย:
 
 ```sh
 npm run lint
+npm test
 npm run build
 ```
+
+## Version
+
+ท้ายเมนูด้านซ้ายแสดง version ที่ deploy อยู่ เช่น `v1.0.0` และแสดง git commit เช่น `fa82648` เมื่อชี้เมาส์ที่เลขนั้น เลข version มาจาก `version` ใน `package.json` (เพิ่มด้วย `npm version <เลข> --no-git-tag-version` ทุกครั้งที่ออกรุ่นใหม่) ส่วน commit อ่านจาก `.git` เองตอน build
 
 ## Docker
 

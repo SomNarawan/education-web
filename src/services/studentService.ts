@@ -10,6 +10,7 @@ import type {
     ResetStudentGradesResponse,
     UpdateStudentRequest,
 } from '../types/StudentRequest'
+import type { StudentGrade } from '../types/StudentGrade'
 import { getStudentStatuses } from './listOfValueService'
 
 export async function getStudents(
@@ -94,6 +95,17 @@ export async function restoreStudent(
     const response = await api.post<ApiResponse<StudentDetailResponse>>(
         '/students/restore',
         { student_code: studentCode },
+    )
+
+    return response.data.data
+}
+
+/** The student's stored grades, one per course and term, in study order. */
+export async function getStudentGrades(
+    studentId: number,
+): Promise<StudentGrade[]> {
+    const response = await api.get<ApiResponse<StudentGrade[]>>(
+        `/students/${studentId}/grades`,
     )
 
     return response.data.data

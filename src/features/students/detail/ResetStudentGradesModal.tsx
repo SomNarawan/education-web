@@ -11,6 +11,9 @@ import {
 import { ExclamationCircleOutlined } from '@ant-design/icons'
 import { useMemo, useState } from 'react'
 import ConfirmModal from '../../../components/custom/ConfirmModal'
+import type { StudentGrade } from '../../../types/StudentGrade'
+import { describeGrade, getGradeKey } from './studentGradeUtils'
+import type { ResetStudentGradesSelection } from './studentGradeUtils'
 
 const { Paragraph, Text } = Typography
 
@@ -20,16 +23,13 @@ const semesterLabels: Record<number, string> = {
     3: 'ภาคฤดูร้อน',
 }
 
-type ResetScope = 'all' | 'semester'
-
-interface ResetPeriodFormValues {
+interface ResetTargetFormValues {
     studyYear: number
     semester: number
+    gradeKey: string
 }
 
-export type ResetStudentGradesSelection =
-    | { scope: 'all' }
-    | { scope: 'semester'; studyYear: number; semester: number }
+type ResetScope = ResetStudentGradesSelection['scope']
 
 interface ResetStudentGradesModalProps {
     open: boolean
@@ -37,9 +37,28 @@ interface ResetStudentGradesModalProps {
     studentName: string
     currentStudyYear: number
     currentStudySemester: number
+    grades: StudentGrade[]
     loading?: boolean
     onCancel: () => void
     onConfirm: (selection: ResetStudentGradesSelection) => Promise<boolean>
+}
+
+function describeTarget(
+    scope: ResetScope,
+    studyYear: number | undefined,
+    semester: number | undefined,
+    grade: StudentGrade | undefined,
+): string {
+    switch (scope) {
+        case 'all':
+            return 'ผลการเรียนทั้งหมดของนิสิตรายนี้'
+        case 'semester':
+            return studyYear !== undefined && semester !== undefined
+                ? `ปีที่ ${studyYear} ${semesterLabels[semester]}`
+                : 'ปีและภาคเรียนที่เลือก'
+        case 'course':
+            return grade ? describeGrade(grade) : 'รายวิชาที่เลือก'
+    }
 }
 
 export default function ResetStudentGradesModal({
@@ -48,14 +67,19 @@ export default function ResetStudentGradesModal({
     studentName,
     currentStudyYear,
     currentStudySemester,
+    grades,
     loading = false,
     onCancel,
     onConfirm,
 }: ResetStudentGradesModalProps) {
     const [scope, setScope] = useState<ResetScope>('all')
-    const [periodForm] = Form.useForm<ResetPeriodFormValues>()
-    const [studyYear, setStudyYear] = useState<number>()
-    const [semester, setSemester] = useState<number>()
+    const [targetForm] = Form.useForm<ResetTargetFormValues>()
+    const studyYear = Form.useWatch('studyYear', targetForm)
+    const semester = Form.useWatch('semester', targetForm)
+    const gradeKey = Form.useWatch('gradeKey', targetForm)
+    const selectedGrade = grades.find(
+        (grade) => getGradeKey(grade) === gradeKey,
+    )
 
     const hasValidCurrentStudyPeriod =
         currentStudyYear >= 1 &&
@@ -102,49 +126,47 @@ export default function ResetStudentGradesModal({
         })
     }, [currentStudySemester, currentStudyYear, studyYear])
 
-    const resetSelection = () => {
-        setScope('all')
-        setStudyYear(undefined)
-        setSemester(undefined)
-        periodForm.resetFields()
+    const changeScope = (nextScope: ResetScope) => {
+        setScope(nextScope)
+        targetForm.resetFields()
     }
+
+    const resetSelection = () => changeScope('all')
 
     const handleCancel = () => {
         resetSelection()
         onCancel()
     }
 
-    const handleConfirm = async () => {
-        if (scope === 'semester') {
-            let values: ResetPeriodFormValues
+    /** The validated choice, or null while a field is missing. */
+    const getSelection =
+        async (): Promise<ResetStudentGradesSelection | null> => {
+            if (scope === 'all') return { scope }
+
+            let values: ResetTargetFormValues
 
             try {
-                values = await periodForm.validateFields()
+                values = await targetForm.validateFields()
             } catch {
-                return
+                return null
             }
 
-            const confirmed = await onConfirm({
-                scope,
-                studyYear: values.studyYear,
-                semester: values.semester,
-            })
+            if (scope === 'semester') {
+                return {
+                    scope,
+                    studyYear: values.studyYear,
+                    semester: values.semester,
+                }
+            }
 
-            if (confirmed) resetSelection()
-            return
+            return selectedGrade ? { scope, grade: selectedGrade } : null
         }
 
-        const confirmed = await onConfirm({ scope })
+    const handleConfirm = async () => {
+        const selection = await getSelection()
 
-        if (confirmed) resetSelection()
+        if (selection && (await onConfirm(selection))) resetSelection()
     }
-
-    const targetDescription =
-        scope === 'all'
-            ? 'ผลการเรียนทั้งหมดของนิสิตรายนี้'
-            : studyYear !== undefined && semester !== undefined
-              ? `ปีที่ ${studyYear} ${semesterLabels[semester]}`
-              : 'ปีและภาคเรียนที่เลือก'
 
     return (
         <ConfirmModal
@@ -159,7 +181,7 @@ export default function ResetStudentGradesModal({
             cancelText="ยกเลิก"
             okButtonProps={{ danger: true }}
             confirmLoading={loading}
-            maskClosable={!loading}
+            mask={{ closable: !loading }}
             closable={!loading}
             onOk={handleConfirm}
             onCancel={handleCancel}
@@ -169,7 +191,7 @@ export default function ResetStudentGradesModal({
                 type="warning"
                 showIcon
                 title="ข้อมูลที่รีเซ็ตจะไม่แสดงในผลการเรียนและกราฟวิเคราะห์"
-                description="เมื่อเชื่อมต่อระบบหลังบ้านแล้ว การดำเนินการนี้จะลบข้อมูลผลการเรียนตามขอบเขตที่เลือก และต้องนำเข้าข้อมูลใหม่หากต้องการกู้คืน"
+                description="การดำเนินการนี้จะลบข้อมูลผลการเรียนตามขอบเขตที่เลือก และต้องนำเข้าข้อมูลใหม่หากต้องการกู้คืน"
                 style={{ marginBottom: 20 }}
             />
 
@@ -180,21 +202,17 @@ export default function ResetStudentGradesModal({
                 {studentCode} {studentName}
             </Paragraph>
 
-            <Form form={periodForm} layout="vertical">
+            <Form form={targetForm} layout="vertical">
                 <Form.Item label="ขอบเขตที่ต้องการรีเซ็ต" required>
                     <Radio.Group
                         value={scope}
-                        onChange={(event) => {
-                            const nextScope = event.target.value as ResetScope
-                            setScope(nextScope)
-                            setStudyYear(undefined)
-                            setSemester(undefined)
-                            periodForm.resetFields()
-                        }}
+                        onChange={(event) =>
+                            changeScope(event.target.value as ResetScope)
+                        }
                     >
-                        <Space direction="vertical" size={12}>
+                        <Space orientation="vertical" size={12}>
                             <Radio value="all">
-                                <Space direction="vertical" size={0}>
+                                <Space orientation="vertical" size={0}>
                                     <Text strong>ผลการเรียนทั้งหมด</Text>
                                     <Text type="secondary">
                                         ล้างผลการเรียนทุกชั้นปีและทุกภาคเรียน
@@ -205,12 +223,24 @@ export default function ResetStudentGradesModal({
                                 value="semester"
                                 disabled={studyYearOptions.length === 0}
                             >
-                                <Space direction="vertical" size={0}>
+                                <Space orientation="vertical" size={0}>
                                     <Text strong>
                                         ระบุปีและภาคเรียน
                                     </Text>
                                     <Text type="secondary">
                                         ล้างเฉพาะผลการเรียนในช่วงเวลาที่เลือก
+                                    </Text>
+                                </Space>
+                            </Radio>
+                            <Radio
+                                value="course"
+                                disabled={grades.length === 0}
+                            >
+                                <Space orientation="vertical" size={0}>
+                                    <Text strong>ระบุรายวิชา</Text>
+                                    <Text type="secondary">
+                                        ล้างเฉพาะเกรดของวิชาที่นำเข้าผิด
+                                        วิชาอื่นในเทอมเดียวกันยังอยู่
                                     </Text>
                                 </Space>
                             </Radio>
@@ -234,14 +264,9 @@ export default function ResetStudentGradesModal({
                                 <Select
                                     placeholder="เลือกปี"
                                     options={studyYearOptions}
-                                    onChange={(value) => {
-                                        setStudyYear(value)
-                                        setSemester(undefined)
-                                        periodForm.setFieldValue(
-                                            'semester',
-                                            undefined,
-                                        )
-                                    }}
+                                    onChange={() =>
+                                        targetForm.resetFields(['semester'])
+                                    }
                                 />
                             </Form.Item>
                         </Col>
@@ -260,18 +285,41 @@ export default function ResetStudentGradesModal({
                                     placeholder="เลือกเทอม"
                                     options={semesterOptions}
                                     disabled={studyYear === undefined}
-                                    onChange={(value) => {
-                                        setSemester(value)
-                                    }}
                                 />
                             </Form.Item>
                         </Col>
                     </Row>
                 )}
+
+                {scope === 'course' && (
+                    <Form.Item
+                        label="รายวิชา"
+                        name="gradeKey"
+                        rules={[
+                            {
+                                required: true,
+                                message: 'กรุณาเลือกรายวิชา',
+                            },
+                        ]}
+                    >
+                        <Select
+                            showSearch
+                            optionFilterProp="label"
+                            placeholder="ค้นหาด้วยรหัสหรือชื่อวิชา"
+                            options={grades.map((grade) => ({
+                                label: describeGrade(grade),
+                                value: getGradeKey(grade),
+                            }))}
+                        />
+                    </Form.Item>
+                )}
             </Form>
 
             <Paragraph style={{ marginBottom: 0 }}>
-                ระบบจะรีเซ็ต <Text strong>{targetDescription}</Text>
+                ระบบจะรีเซ็ต{' '}
+                <Text strong>
+                    {describeTarget(scope, studyYear, semester, selectedGrade)}
+                </Text>
             </Paragraph>
         </ConfirmModal>
     )

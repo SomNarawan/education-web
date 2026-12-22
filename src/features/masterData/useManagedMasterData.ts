@@ -10,6 +10,7 @@ import type {
     ManagedMasterDataResource,
 } from '../../types/MasterData'
 import { logError } from '../../utils/logger'
+import { thaiPhrase } from '../../utils/thaiText'
 import { masterDataDefinitions } from './masterDataConfig'
 
 /**
@@ -32,7 +33,10 @@ export function useManagedMasterData(resource: ManagedMasterDataResource) {
         initialData: [],
         onError: (error) => {
             logError(`Unable to load ${resource}`, error)
-            toastApiError(error, `โหลดรายการ${definition.itemLabel}ไม่สำเร็จ`)
+            toastApiError(
+                error,
+                thaiPhrase('โหลดรายการ', definition.itemLabel, 'ไม่สำเร็จ'),
+            )
         },
     })
     const [updatingStatusId, setUpdatingStatusId] = useState<number | null>(
@@ -80,11 +84,18 @@ export function useManagedMasterData(resource: ManagedMasterDataResource) {
                     false,
                 )
                 toast.success(
-                    `${nextStatus === 'active' ? 'เปิด' : 'ปิด'}ใช้งาน${definition.itemLabel}เรียบร้อยแล้ว`,
+                    thaiPhrase(
+                        nextStatus === 'active' ? 'เปิดใช้งาน' : 'ปิดใช้งาน',
+                        definition.itemLabel,
+                        'เรียบร้อยแล้ว',
+                    ),
                 )
             } catch (error) {
                 logError(`Unable to update ${resource} status`, error)
-                toastApiError(error, `เปลี่ยนสถานะ${definition.itemLabel}ไม่สำเร็จ`)
+                toastApiError(
+                    error,
+                    thaiPhrase('เปลี่ยนสถานะ', definition.itemLabel, 'ไม่สำเร็จ'),
+                )
             } finally {
                 setUpdatingStatusId(null)
             }
