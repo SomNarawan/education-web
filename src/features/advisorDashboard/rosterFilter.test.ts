@@ -6,15 +6,18 @@ describe('plan filter of an advisor roster', () => {
         { id: 1, plan_status: 'on_plan' as const },
         { id: 2, plan_status: 'off_plan' as const },
         { id: 3, plan_status: 'unknown' as const },
+        { id: 4, plan_status: 'curriculum_unavailable' as const },
     ]
 
     it('keeps everyone for all', () => {
-        expect(filterByPlan(students, 'all').map((student) => student.id)).toEqual([1, 2, 3])
+        expect(filterByPlan(students, 'all').map((student) => student.id)).toEqual([1, 2, 3, 4])
     })
 
     it('keeps only the chosen plan status', () => {
         expect(filterByPlan(students, 'on_plan').map((student) => student.id)).toEqual([1])
         expect(filterByPlan(students, 'off_plan').map((student) => student.id)).toEqual([2])
+        expect(filterByPlan(students, 'unknown').map((student) => student.id)).toEqual([3])
+        expect(filterByPlan(students, 'curriculum_unavailable').map((student) => student.id)).toEqual([4])
     })
 })
 

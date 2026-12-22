@@ -56,14 +56,15 @@ const planSeries = [
     { key: 'off_plan', label: 'ไม่ตามแผน', color: '#f18484' },
     { key: 'retired', label: 'พ้นสภาพ', color: '#a65d68' },
     { key: 'unknown', label: 'รอประเมิน', color: '#94a3b8' },
-]
-const unavailableSeries = { key: 'curriculum_unavailable', label: 'โหลดข้อมูลหลักสูตรไม่ได้', color: '#cc9449' }
+] as const
+const unavailableSeries = { key: 'curriculum_unavailable', label: 'โหลดข้อมูลหลักสูตรไม่ได้', color: '#cc9449' } as const
 const curriculumMessage = 'ติดต่อ CMIS ไม่ได้ และยังไม่มีข้อมูลหลักสูตรที่บันทึกไว้ครบ ลองรีเฟรชอีกครั้งเมื่อเชื่อมต่อได้'
 const PLAN_RULE = 'ตามแผน: ผ่านหรือกำลังเรียนวิชาที่ถึงกำหนดตามแผน • ไม่ตามแผน: มีวิชาที่ถึงกำหนดและยังไม่ผ่านหรือยังไม่ได้ลงทะเบียน อ้างอิงสถานะของภาคเรียนใน Data Warehouse'
 const number = (value: number) => value.toLocaleString('th-TH')
 const assessedKeys = ['on_plan', 'off_plan']
 const cohortLabel = (year: number) => `เข้าศึกษาปี ${year + 543}`
 const percent = (value: number, total: number) => total > 0 ? Math.round(value / total * 100) : 0
+const planShare = new Intl.NumberFormat('th-TH', { style: 'percent', maximumFractionDigits: 1 })
 
 function ChartModal({ title, open, onClose, children }: { title: string; open: boolean; onClose: () => void; children: ReactNode }) {
     return (
@@ -433,42 +434,56 @@ function DepartmentAdvisorBreakdown({ rows, cohorts, offPlanStudents, pastTerm, 
     const [planFilter, setPlanFilter] = useState<RosterPlanFilter>('all')
     const [page, setPage] = useState(1)
     const offPlanIds = useMemo(() => new Set(offPlanStudents.map(student => student.id)), [offPlanStudents])
-    const [followUp, setFollowUp] = useState<DepartmentAdvisorSummary | null>(null)
-    const followUpIds = new Set(followUp === null ? [] : cohorts.flatMap(cohort => cohort.students)
-        .filter(student => student.teacher_id === followUp.teacher_id).map(student => student.id))
-    const followUpStudents = followUp === null ? null
-        : splitByFollowUp(offPlanStudents).first.filter(student => followUpIds.has(student.id))
     const advisorName = (row: DepartmentAdvisorSummary) => row.teacher_full_name || row.teacher_id || 'ยังไม่ได้กำหนดอาจารย์ที่ปรึกษา'
     const query = search.trim().toLocaleLowerCase('th-TH')
     const advisees = selected === null ? [] : cohorts.flatMap(cohort => cohort.students.filter(student =>
         student.teacher_id === selected.teacher_id && student.status === 'studying'))
     const roster = filterByPlan(advisees, planFilter).filter(student =>
         student.student_code.includes(query) || student.full_name_th.toLocaleLowerCase('th-TH').includes(query))
-    const openRoster = (row: DepartmentAdvisorSummary) => {
+    const openRoster = (row: DepartmentAdvisorSummary, filter: RosterPlanFilter = 'all') => {
         setSearch('')
-        setPlanFilter('all')
+        setPlanFilter(filter)
         setPage(1)
         setSelected(row)
     }
+    const breakdownSeries = [
+        ...planSeries.filter(item => item.key !== 'retired'),
+        ...(rows.some(row => row.plan.curriculum_unavailable) ? [unavailableSeries] : []),
+    ]
 
     const columns: ColumnsType<DepartmentAdvisorSummary> = [
         { title: 'อาจารย์ที่ปรึกษา', key: 'advisor', render: (_, row) =>
             <Button type="link" className="advisor-off-plan-count" onClick={() => openRoster(row)}>{advisorName(row)}</Button> },
-        { title: 'ควรติดตามก่อน', dataIndex: 'follow_up', align: 'right', defaultSortOrder: 'descend',
-            sorter: (a, b) => a.follow_up - b.follow_up || a.plan.off_plan - b.plan.off_plan,
-            render: (count: number, row) => count === 0 ? 0 : <Button type="link" danger className="advisor-off-plan-count"
-                aria-label={`ดูนิสิตที่ควรติดตามก่อนของ ${advisorName(row)} ${number(count)} คน`} onClick={() => setFollowUp(row)}>{number(count)}</Button> },
-        { title: pastTerm && !registryAtTerm ? 'มีผลการเรียน' : 'กำลังศึกษา', dataIndex: 'studying', align: 'right', render: number },
-        { title: 'ตามแผน', dataIndex: ['plan', 'on_plan'], align: 'right', render: number },
-        { title: 'ยังไม่ตามแผน', dataIndex: ['plan', 'off_plan'], align: 'right', render: number,
-            sorter: (a, b) => a.plan.off_plan - b.plan.off_plan },
-        { title: 'รอประเมิน', dataIndex: ['plan', 'unknown'], align: 'right', render: number },
+        { title: pastTerm ? (registryAtTerm ? 'นิสิตที่กำลังศึกษา' : 'มีผลการเรียน') : 'นิสิตปัจจุบัน',
+            dataIndex: 'studying', align: 'right', render: (total: number) => <strong>{number(total)}</strong> },
+        { title: 'สัดส่วนสถานะตามแผนการเรียน', key: 'plan', width: '38%',
+            sorter: (a, b) => a.plan.off_plan - b.plan.off_plan,
+            showSorterTooltip: { title: 'เรียงตามจำนวนที่ยังไม่ตามแผน' },
+            render: (_, row) => {
+                const segments = breakdownSeries.filter(item => (row.plan[item.key] ?? 0) > 0)
+                if (row.studying === 0 || segments.length === 0) return '—'
+                return <div className="advisor-breakdown-bar">
+                    {segments.map(item => {
+                        const count = row.plan[item.key] ?? 0
+                        const share = planShare.format(count / row.studying)
+                        const label = `${item.label} ${number(count)} คน (${share})`
+                        return <Tooltip key={item.key} title={label} trigger={['hover', 'focus']}>
+                            <button type="button" className="advisor-breakdown-segment"
+                                style={{ flexGrow: count, background: item.color }}
+                                aria-label={`${advisorName(row)}: ${label} ดูรายชื่อ`}
+                                onClick={() => openRoster(row, item.key)}>
+                                <span>{count === row.studying ? `${item.label}ทั้งหมด` : share}</span>
+                            </button>
+                        </Tooltip>
+                    })}
+                </div>
+            } },
     ]
-    if (rows.some(row => row.plan.curriculum_unavailable)) {
-        columns.push({ title: unavailableSeries.label, key: 'unavailable', align: 'right', render: (_, row) => number(row.plan.curriculum_unavailable ?? 0) })
-    }
 
-    return <SectionCard title="นิสิตแยกตามอาจารย์ที่ปรึกษา" description={`${pastTerm ? `${registryAtTerm ? 'นิสิตที่กำลังศึกษา ณ สิ้น' : 'นิสิตที่มีผลการเรียนใน'}${termText(pastTerm)} จัดกลุ่มตามอาจารย์ที่ปรึกษาในภาคนั้น` : 'นับเฉพาะนิสิตที่กำลังศึกษา'} กดชื่ออาจารย์หรือชื่อกลุ่มเพื่อดูรายชื่อนิสิต`}>
+    return <SectionCard title="นิสิตแยกตามอาจารย์ที่ปรึกษา" description={`${pastTerm ? `${registryAtTerm ? 'นิสิตที่กำลังศึกษา ณ สิ้น' : 'นิสิตที่มีผลการเรียนใน'}${termText(pastTerm)} จัดกลุ่มตามอาจารย์ที่ปรึกษาในภาคนั้น` : 'นับเฉพาะนิสิตที่กำลังศึกษา'} กดชื่ออาจารย์เพื่อดูนิสิตทั้งหมด หรือกดช่วงสีเพื่อดูรายชื่อตามสถานะ`}>
+        <div className="advisor-legend advisor-breakdown-legend">
+            {breakdownSeries.map(item => <span key={item.key}><i style={{ background: item.color }} />{item.label}</span>)}
+        </div>
         <Table className="advisor-cohort-table" rowKey={row => row.teacher_id ?? ''}
             size="small" dataSource={rows} columns={columns} scroll={{ x: 680 }}
             pagination={{ pageSize: 8, hideOnSinglePage: true, showSizeChanger: false }}
@@ -478,7 +493,7 @@ function DepartmentAdvisorBreakdown({ rows, cohorts, offPlanStudents, pastTerm, 
             width={760} destroyOnHidden>
             <Segmented<RosterPlanFilter> aria-label="กรองตามแผนการเรียน" style={{ marginBottom: 12 }} value={planFilter}
                 onChange={value => { setPlanFilter(value); setPage(1) }}
-                options={([['all', 'ทั้งหมด'], ['on_plan', 'ตามแผน'], ['off_plan', 'ไม่ตามแผน']] as const).map(([value, label]) =>
+                options={[{ key: 'all' as const, label: 'ทั้งหมด' }, ...breakdownSeries].map(({ key: value, label }) =>
                     ({ value, label: `${label} (${number(filterByPlan(advisees, value).length)})` }))} />
             <Input aria-label="ค้นหารายชื่อนิสิต" placeholder="ค้นหาชื่อหรือรหัสนิสิต" prefix={<SearchOutlined />}
                 value={search} allowClear style={{ marginBottom: 12 }} onChange={event => { setSearch(event.target.value); setPage(1) }} />
@@ -489,7 +504,7 @@ function DepartmentAdvisorBreakdown({ rows, cohorts, offPlanStudents, pastTerm, 
                     { title: 'รหัสนิสิต', dataIndex: 'student_code', width: 140 },
                     { title: 'ชื่อ–นามสกุล', key: 'name', render: (_, student) => <>{student.full_name_th}{student.over_duration && <div><OverDurationTag /></div>}</> },
                     { title: 'สถานะ', key: 'status', width: 230, render: (_, student) => <>
-                        {planSeries.find(item => item.key === student.plan_status)?.label ?? 'รอประเมิน'}
+                        {breakdownSeries.find(item => item.key === student.plan_status)?.label ?? 'รอประเมิน'}
                         <div className="advisor-course-meta">{assessedTermLabel(student.latest_grade_term)}</div>
                     </> },
                 ]}
@@ -497,8 +512,6 @@ function DepartmentAdvisorBreakdown({ rows, cohorts, offPlanStudents, pastTerm, 
                 locale={{ emptyText: query ? 'ไม่พบนิสิตที่ตรงกับคำค้นหา' : 'ไม่มีนิสิตในกลุ่มนี้' }} />
             {roster.some(student => offPlanIds.has(student.id)) && <p className="advisor-footnote">แถวพื้นแดงอ่อนคือนิสิตที่ยังเรียนไม่ตามแผน</p>}
         </Modal>
-        <AdvisorStudentModal key={`follow-up-${followUp?.teacher_id ?? 'closed'}`} title={followUp ? `ควรติดตามก่อน · ${advisorName(followUp)}` : ''}
-            students={followUpStudents} showPending pendingTermLabel={pastTerm ? termText(pastTerm) : undefined} onClose={() => setFollowUp(null)} />
     </SectionCard>
 }
 
