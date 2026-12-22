@@ -25,13 +25,19 @@ describe('review list', () => {
     })
 
     it('filters by follow-up reason, including students with both reasons', () => {
-        expect(ids(reviewRows(students, { reason: 'low_gpax' }))).toEqual([4, 1])
-        expect(ids(reviewRows(students, { reason: 'over_duration' }))).toEqual([4, 3])
-        expect(ids(reviewRows(students, { reason: 'none' }))).toEqual([2])
+        expect(ids(reviewRows(students, { reasons: ['low_gpax'] }))).toEqual([4, 1])
+        expect(ids(reviewRows(students, { reasons: ['over_duration'] }))).toEqual([4, 3])
+        expect(ids(reviewRows(students, { reasons: ['none'] }))).toEqual([2])
+    })
+
+    it('includes students matching any selected reason once', () => {
+        expect(ids(reviewRows(students, { reasons: ['low_gpax', 'over_duration'] }))).toEqual([4, 1, 3])
+        expect(ids(reviewRows(students, { reasons: ['none', 'over_duration'] }))).toEqual([2, 4, 3])
+        expect(ids(reviewRows(students, { reasons: [] }))).toEqual([2, 4, 1, 3])
     })
 
     it('combines the filters', () => {
-        expect(ids(reviewRows(students, { year: 4, reason: 'low_gpax' }))).toEqual([1])
+        expect(ids(reviewRows(students, { year: 4, reasons: ['low_gpax'] }))).toEqual([1])
     })
 
     it('offers only the study years that are in the list', () => {

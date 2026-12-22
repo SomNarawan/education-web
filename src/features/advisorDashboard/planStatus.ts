@@ -14,6 +14,14 @@ export function termName(term: AdvisorLatestGradeTerm): string {
     return [...semester, year].join(' ')
 }
 
+export function gpaxFreshness(latest?: AdvisorLatestGradeTerm | null, reference?: AdvisorLatestGradeTerm | null) {
+    const source = latest ? `อ้างอิงผลการเรียนล่าสุดถึง${termName(latest)}` : 'ยังไม่พบภาคเรียนที่มีข้อมูลผลการเรียน'
+    const notice = reference && (!latest || latest.academic_year < reference.academic_year
+        || (latest.academic_year === reference.academic_year && latest.semester_order < reference.semester_order))
+        ? `${termName(reference)} ยังไม่มีผลการเรียนใหม่` : null
+    return { source, notice }
+}
+
 export function assessedTermLabel(term: AdvisorLatestGradeTerm | null | undefined): string {
     return term ? `ประเมินถึง${termName(term)}` : 'ยังไม่มีผลการเรียน'
 }
@@ -28,13 +36,6 @@ export function followUpReasonText({ current_gpax, follow_up_reasons = [] }: Fol
     return follow_up_reasons
         .map((reason) => reason === 'at_risk' ? 'กลุ่มเสี่ยงตามข้อมูลทะเบียน' : reason === 'low_gpax' ? `GPAX ${current_gpax?.toFixed(2) ?? 'ต่ำกว่า 2.00'}` : 'เกินระยะเวลาหลักสูตร')
         .join(' · ')
-}
-
-export function splitByFollowUp<T extends Pick<FollowUp, 'follow_up_reasons'>>(students: T[]) {
-    return {
-        first: students.filter((student) => !!student.follow_up_reasons?.length),
-        rest: students.filter((student) => !student.follow_up_reasons?.length),
-    }
 }
 
 export interface StackSeries { key: string; label: string; color: string }

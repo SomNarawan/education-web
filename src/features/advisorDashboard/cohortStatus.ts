@@ -1,5 +1,7 @@
-interface CohortStudent {
-    status?: 'studying' | 'graduated' | 'retired' | 'other'
+import type { AdvisorHistoryStudent } from '../../types/AdvisorSummary'
+import { registryStatusCounts } from './registryStatus'
+
+interface CohortStudent extends Pick<AdvisorHistoryStudent, 'status' | 'registry_status'> {
     admission_channel?: string | null
 }
 
@@ -18,8 +20,6 @@ export function cohortStatusRows(cohorts: Cohort[], channel?: string) {
     return cohorts.flatMap((cohort) => {
         const students = channel ? cohort.students.filter((student) => student.admission_channel === channel) : cohort.students
         if (!students.length) return []
-        const counts = { studying: 0, graduated: 0, retired: 0, other: 0 }
-        for (const student of students) counts[student.status ?? 'other']++
-        return [{ category: String(cohort.entry_year + 543), counts }]
+        return [{ category: String(cohort.entry_year + 543), counts: registryStatusCounts(students) }]
     })
 }

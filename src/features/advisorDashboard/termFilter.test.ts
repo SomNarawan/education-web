@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { curriculumLabel, dataNote, defaultTermForYear, historyUpTo, latestResultTerm, parseTermKey, selectableYears, shortDate, timelineSteps, timelineTerms } from './termFilter'
+import { curriculumLabel, dataNote, defaultTermForYear, historyUpTo, latestResultTerm, parseTermKey, selectableYears, shortDate, termResultCoverage, timelineSteps, timelineTerms } from './termFilter'
 
 const term = (academic_year: number, semester_order: number) => ({ academic_year, semester_order })
 const at = (academicYear: number, semester: number) => ({ academicYear, semester })
@@ -27,6 +27,19 @@ describe('term filter', () => {
     it('takes the latest supported term with results, including summer', () => {
         expect(latestResultTerm([term(2025, 1), term(2024, 2), term(2025, 3)])).toEqual(at(2025, 3))
         expect(latestResultTerm([])).toBeNull()
+    })
+
+    it('calculates new-result coverage using the enrolled students of the term', () => {
+        const registry = { enrolled: 365, graduated: 0, terminated: 2, resigned: 0, leave: 0, unknown: 0 }
+        expect(termResultCoverage({ registry_counts: registry, no_result_count: 129 }))
+            .toEqual({ enrolled: 365, withResult: 236, missing: 129 })
+        expect(termResultCoverage({ registry_counts: registry, no_result_count: 365 }))
+            .toEqual({ enrolled: 365, withResult: 0, missing: 365 })
+        expect(termResultCoverage({ registry_counts: registry, no_result_count: 0 }))
+            .toEqual({ enrolled: 365, withResult: 365, missing: 0 })
+        expect(termResultCoverage({ no_result_count: 129 })).toBeNull()
+        expect(termResultCoverage({ registry_counts: registry, no_result_count: null })).toBeNull()
+        expect(termResultCoverage({ registry_counts: registry, no_result_count: 366 })).toBeNull()
     })
 
     it('says how far the results go when the current term has none yet', () => {

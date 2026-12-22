@@ -87,7 +87,7 @@ export default function DepartmentAdvisorTrends({ advisors, terms, academicYear,
             <span>{semesterLabel}</span>
             <span className="advisor-course-meta">สัดส่วน 0–100%</span>
         </div>
-        <Table className="advisor-cohort-table advisor-trend-table" rowKey="teacher_id" size="small" dataSource={comparisonAdvisors}
+        <Table className="advisor-cohort-table advisor-cohort-dimensions advisor-trend-table" rowKey="teacher_id" size="middle" dataSource={comparisonAdvisors}
             scroll={{ x: 620 }}
             columns={[
                 { title: 'อาจารย์ที่ปรึกษา', key: 'advisor', width: 230, render: (_, row) => row.teacher_full_name || row.teacher_id },

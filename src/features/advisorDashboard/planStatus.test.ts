@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assessedTermLabel, buildStackData, followUpReasonText, formatOffPlanShare, splitByFollowUp, termName } from './planStatus'
+import { assessedTermLabel, buildStackData, followUpReasonText, formatOffPlanShare, gpaxFreshness, termName } from './planStatus'
 
 describe('off plan share', () => {
     it('counts only the students that could be assessed', () => {
@@ -25,16 +25,26 @@ describe('the term a student was assessed up to', () => {
     })
 })
 
-describe('who to follow up first', () => {
+describe('freshness of cumulative GPAX', () => {
+    const first = { academic_year: 2026, semester_order: 1, term_label: '2569 ภาคต้น' }
+    const second = { academic_year: 2026, semester_order: 2, term_label: '2569 ภาคปลาย' }
+
+    it('shows an earlier result term when the selected term has no new results', () => {
+        expect(gpaxFreshness(first, second)).toEqual({
+            source: 'อ้างอิงผลการเรียนล่าสุดถึงภาคต้น 2569',
+            notice: 'ภาคปลาย 2569 ยังไม่มีผลการเรียนใหม่',
+        })
+        expect(gpaxFreshness(second, second).notice).toBeNull()
+        expect(gpaxFreshness(null, second)).toEqual({
+            source: 'ยังไม่พบภาคเรียนที่มีข้อมูลผลการเรียน',
+            notice: 'ภาคปลาย 2569 ยังไม่มีผลการเรียนใหม่',
+        })
+    })
+})
+
+describe('student characteristics', () => {
     const student = (id: number, follow_up_reasons: ('low_gpax' | 'over_duration')[], current_gpax: number | null = 1.78) =>
         ({ id, current_gpax, follow_up_reasons })
-
-    it('puts students with a reason first and keeps the order inside each group', () => {
-        const groups = splitByFollowUp([student(1, []), student(2, ['over_duration']), student(3, []), student(4, ['low_gpax'])])
-
-        expect(groups.first.map((item) => item.id)).toEqual([2, 4])
-        expect(groups.rest.map((item) => item.id)).toEqual([1, 3])
-    })
 
     it('names every reason of one student', () => {
         expect(followUpReasonText(student(1, ['low_gpax', 'over_duration']))).toBe('GPAX 1.78 · เกินระยะเวลาหลักสูตร')

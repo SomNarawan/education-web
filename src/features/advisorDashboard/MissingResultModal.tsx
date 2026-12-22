@@ -40,11 +40,11 @@ export default function MissingResultModal({ termLabel, students, registryAtTerm
         { title: registryAtTerm ? 'วิชาค้าง ณ ภาคที่เลือก' : 'วิชาค้างจากการประเมินครั้งล่าสุด', key: 'courses', width: 320, render: (_, row) => <PendingCourses student={row} /> },
     ]
 
-    return <Modal title={termLabel ? `ไม่พบผลการเรียนในภาคนี้ · ปีการศึกษา ${termLabel}` : ''} open={termLabel !== null} onCancel={onClose} footer={null}
+    return <Modal title={termLabel ? `นิสิตที่ยังไม่มีผลการเรียนใหม่ · ปีการศึกษา ${termLabel}` : ''} open={termLabel !== null} onCancel={onClose} footer={null}
         width="min(1240px, calc(100vw - 32px))" destroyOnHidden>
-        <Table<AdvisorHistoryStudent> rowKey="id" size="middle" columns={columns} dataSource={students ?? []} loading={students === null}
+        <Table<AdvisorHistoryStudent> className="advisor-cohort-table advisor-cohort-dimensions" rowKey="id" size="middle" columns={columns} dataSource={students ?? []} loading={students === null}
             locale={{ emptyText: 'ไม่มีนิสิตในกลุ่มนี้' }} scroll={{ x: 1090 }}
             pagination={{ pageSize: 8, hideOnSinglePage: true, showSizeChanger: false }} />
-        <p className="advisor-footnote">แสดงตามข้อมูลที่ระบบมี ณ เวลาที่เปิดดู ไม่ได้ยืนยันว่าผลการเรียนของภาคนี้นำเข้าครบแล้ว</p>
+        <p className="advisor-footnote">รายชื่อนี้ยังไม่มีผลการเรียนใหม่ในภาคที่เลือก และอาจมีผลการเรียนสะสมจากภาคก่อนหน้า</p>
     </Modal>
 }

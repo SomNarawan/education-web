@@ -1,4 +1,4 @@
-import type { CalendarTerm, DashboardTerm } from '../../types/AdvisorSummary'
+import type { AdvisorAcademicTerm, CalendarTerm, DashboardTerm } from '../../types/AdvisorSummary'
 
 // The department dashboard filters by academic term. Years are CE, as stored.
 interface TermRow { academic_year: number; semester_order: number }
@@ -19,6 +19,16 @@ export function parseTermKey(key: string | null): DashboardTerm | null {
 
 export function latestResultTerm(rows: TermRow[]): DashboardTerm | null {
     return rows.filter((row) => isDashboardSemester(row.semester_order)).map(toTerm).sort(compareTerms).at(-1) ?? null
+}
+
+/** Coverage among students enrolled in the term, rather than results of all registry statuses. */
+export function termResultCoverage(term: Pick<AdvisorAcademicTerm, 'registry_counts' | 'no_result_count'>) {
+    const registry = term.registry_counts
+    const missing = term.no_result_count
+    if (!registry || Object.values(registry).every(count => count === 0) || missing == null) return null
+    const enrolled = registry.enrolled
+    if (!Number.isInteger(enrolled) || !Number.isInteger(missing) || enrolled < 0 || missing < 0 || missing > enrolled) return null
+    return { enrolled, withResult: enrolled - missing, missing }
 }
 
 /** Terms supported by the dashboard with results, plus the current term even before it has any. */

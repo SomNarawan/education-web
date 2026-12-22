@@ -1,10 +1,10 @@
 import { useAdvisorStudentLink } from './useAdvisorStudentLink'
 import { useRef, useState } from 'react'
-import { ArrowLeftOutlined, ArrowRightOutlined, SearchOutlined } from '@ant-design/icons'
-import { Button, Empty, Input, Select } from 'antd'
+import { ArrowLeftOutlined, ArrowRightOutlined, FilterOutlined, SearchOutlined } from '@ant-design/icons'
+import { Button, Checkbox, Empty, Input, Popover, Select } from 'antd'
 import { Link } from 'react-router-dom'
 import type { AdvisorHistoryStudent, AdvisorPendingCourse } from '../../types/AdvisorSummary'
-import { assessedTermLabel, followUpReasonText, splitByFollowUp } from './planStatus'
+import { assessedTermLabel, followUpReasonText } from './planStatus'
 import { reviewRows, studyYears, type ReasonFilter } from './reviewList'
 
 const unitLabels: Record<string, string> = { credit: 'หน่วยกิต', course: 'วิชา', hour: 'ชั่วโมง', day: 'วัน', week: 'สัปดาห์' }
@@ -102,24 +102,24 @@ export default function PendingStudentReview({ students, termLabel }: PendingRev
     const studentLink = useAdvisorStudentLink()
     const [search, setSearch] = useState('')
     const [year, setYear] = useState<number | 'all'>('all')
-    const [reason, setReason] = useState<ReasonFilter | 'all'>('all')
+    const [reasons, setReasons] = useState<ReasonFilter[]>([])
     const [selectedId, setSelectedId] = useState<number | null>(null)
     const [showMobileDetail, setShowMobileDetail] = useState(false)
     const activeButton = useRef<HTMLButtonElement>(null)
     const backButton = useRef<HTMLButtonElement>(null)
     const historical = Boolean(termLabel)
     const advisorLabel = historical ? 'อาจารย์ที่ปรึกษาในภาคนั้น' : 'อาจารย์ที่ปรึกษา'
-    const filtered = search.trim() !== '' || year !== 'all' || reason !== 'all'
+    const filtered = search.trim() !== '' || year !== 'all' || reasons.length > 0
     const rows = reviewRows(students, {
         search,
         year: year === 'all' ? undefined : year,
-        reason: reason === 'all' ? undefined : reason,
+        reasons,
     }, historical)
-    // Current lists are split into who to contact first and the others; each keeps the same order.
-    const hasFollowUp = students.some(student => student.follow_up_reasons !== undefined)
-    const groups = hasFollowUp ? splitByFollowUp(rows) : null
-    const ordered = groups ? [...groups.first, ...groups.rest] : rows
-    const selected = ordered.find((student) => student.id === selectedId) ?? ordered[0]
+    const hasReasonData = students.some(student => student.follow_up_reasons !== undefined)
+    const availableReasons = hasReasonData ? reasonOptions.map(option => ({
+        ...option, count: reviewRows(students, { reasons: [option.value] }).length,
+    })).filter(option => option.count > 0) : []
+    const selected = rows.find((student) => student.id === selectedId) ?? rows[0]
     const amounts = outstandingAmounts(rows)
     const totalCount = () => {
         const known = rows.filter((student) => student.pending_count != null)
@@ -166,19 +166,20 @@ export default function PendingStudentReview({ students, termLabel }: PendingRev
                 <div className="advisor-review-filters">
                     <Select<number | 'all'> aria-label="กรองตามชั้นปี" value={year} onChange={setYear}
                         options={[{ label: 'ทุกชั้นปี', value: 'all' }, ...studyYears(students, historical).map((value) => ({ label: `ชั้นปีที่ ${value}`, value }))]} />
-                    {/* Reasons are only known for the current lists. */}
-                    {hasFollowUp && <Select<ReasonFilter | 'all'> aria-label="กรองตามเหตุผลที่ต้องติดตาม" value={reason} onChange={setReason}
-                        popupMatchSelectWidth={false} options={[{ label: 'ทุกเหตุผล', value: 'all' }, ...reasonOptions.filter((option) => reviewRows(students, { reason: option.value }).length > 0)]} />}
+                    {availableReasons.length > 0 && <Popover trigger="click" placement="bottomRight" title="กรองตามลักษณะนิสิต"
+                        content={<div className="advisor-review-reason-filter">
+                            <p>เลือกได้หลายข้อ แสดงนิสิตที่ตรงอย่างน้อยหนึ่งข้อ</p>
+                            <Checkbox.Group<ReasonFilter> aria-label="ลักษณะนิสิต" value={reasons} onChange={setReasons}
+                                options={availableReasons.map(({ value, label, count }) => ({ value, label: `${label} (${number(count)})` }))} />
+                            <Button type="link" size="small" disabled={reasons.length === 0} onClick={() => setReasons([])}>ล้างตัวกรอง</Button>
+                        </div>}>
+                        <Button icon={<FilterOutlined />} type={reasons.length > 0 ? 'primary' : 'default'}>
+                            ลักษณะนิสิต{reasons.length > 0 && ` (${number(reasons.length)})`}
+                        </Button>
+                    </Popover>}
                 </div>
                 <ul className="advisor-review-names">
-                    {!groups ? rows.map(nameItem) : <>
-                        {groups.first.length > 0 && <li className="advisor-review-group">ควรติดตามก่อน {number(groups.first.length)} คน
-                            <small>GPAX ต่ำกว่า 2.00 หรือเรียนเกินระยะเวลาหลักสูตร</small></li>}
-                        {groups.first.map(nameItem)}
-                        {groups.rest.length > 0 && <li className="advisor-review-group">ควรติดตาม {number(groups.rest.length)} คน
-                            <small>ยังไม่ตามแผน</small></li>}
-                        {groups.rest.map(nameItem)}
-                    </>}
+                    {rows.map(nameItem)}
                 </ul>
                 {!rows.length && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="ไม่พบนิสิตที่ตรงกับเงื่อนไข" />}
             </section>

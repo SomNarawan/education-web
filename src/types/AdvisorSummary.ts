@@ -87,6 +87,7 @@ export interface AdvisorHistoryStudent {
     unassessed_courses?: AdvisorPendingCourse[]
     // Current lists: the latest term with grades of this student.
     latest_grade_term?: AdvisorLatestGradeTerm | null
+    latest_result_term?: AdvisorLatestGradeTerm | null
     // Studying students only: past the last study year of their study plan.
     over_duration?: boolean
     // Off plan lists only: why this student should be contacted before the others.
@@ -159,7 +160,8 @@ export interface AdvisorAcademicTerm {
     curriculum_unavailable?: number
     registry_counts?: Record<RegistryStatus, number>
     result_count?: number
-    // Students studying now with no result in this term; null outside the first and second semester.
+    // Enrolled students in the selected registry snapshot with no new result in that term.
+    // Legacy terms without registry snapshots instead use the current studying population.
     no_result_count?: number | null
 }
 
@@ -249,6 +251,8 @@ export interface AdvisorSummary {
     totals: AdvisorSummaryTotals
     registry_at_term?: boolean
     snapshot_grade_tiers?: boolean
+    gpax_latest_result_term?: AdvisorLatestGradeTerm | null
+    gpax_reference_term?: AdvisorLatestGradeTerm | null
     studying_gpax: SummaryGpaxRanges
     graduated_gpax: SummaryGpaxRanges
     graduated_gpax_through_term?: {

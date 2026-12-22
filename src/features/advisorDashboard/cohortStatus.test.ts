@@ -9,6 +9,8 @@ const cohorts = [
     ] },
     { entry_year: 2023, students: [
         { status: 'studying' as const, admission_channel: 'โควตา' },
+        { status: 'other' as const, registry_status: 'leave' as const, admission_channel: null },
+        { status: 'other' as const, registry_status: 'unknown' as const, admission_channel: null },
         { status: 'other' as const, admission_channel: null },
     ] },
 ]
@@ -16,14 +18,14 @@ const cohorts = [
 describe('results by cohort', () => {
     it('counts each cohort by registration status', () => {
         expect(cohortStatusRows(cohorts)).toEqual([
-            { category: '2565', counts: { studying: 1, graduated: 1, retired: 1, other: 0 } },
-            { category: '2566', counts: { studying: 1, graduated: 0, retired: 0, other: 1 } },
+            { category: '2565', counts: { studying: 1, graduated: 1, retired: 1, leave: 0, registry_unknown: 0 } },
+            { category: '2566', counts: { studying: 1, graduated: 0, retired: 0, leave: 1, registry_unknown: 2 } },
         ])
     })
 
     it('counts one admission channel and drops cohorts without any student of it', () => {
         expect(cohortStatusRows(cohorts, 'Portfolio')).toEqual([
-            { category: '2565', counts: { studying: 1, graduated: 1, retired: 0, other: 0 } },
+            { category: '2565', counts: { studying: 1, graduated: 1, retired: 0, leave: 0, registry_unknown: 0 } },
         ])
     })
 

@@ -143,14 +143,14 @@ export default function CourseBacklog({ summary, history, cmisStatus }: { summar
         ...(hasUnplaced ? [cohortColumn('ยังจัดรุ่นไม่ได้', value => !value, 128)] : []),
         { title: 'รวม F / W / N', key: 'reasons', width: 148, align: 'center', render: (_, course) => breakdown([...course.members.values()]) },
         { title: 'รวม (คน)', key: 'people', align: 'right', width: 88, render: (_, course) =>
-            <Button type="link" aria-label={`ดูรายชื่อนิสิตตกค้าง ${course.code || course.name}`} onClick={() => setSelected(course.key)}>{course.members.size} คน</Button> },
+            <Button type="link" size="small" className="advisor-off-plan-count" aria-label={`ดูรายชื่อนิสิตตกค้าง ${course.code || course.name}`} onClick={() => setSelected(course.key)}>{course.members.size.toLocaleString('th-TH')}</Button> },
     ]
     const tableWidth = columns.reduce((total, column) => total + Number(column.width ?? 0), 0)
     const detail = courses.find(course => course.key === selected)
     return <>
         {latestYear > 0 && <p>ข้อมูลถึงปีการศึกษา {latestYear + 543}</p>}
-        <Table<Course> className="advisor-backlog-table" rowKey="key" columns={columns} dataSource={courses}
-            size="small" tableLayout="fixed" scroll={{ x: tableWidth }}
+        <Table<Course> className="advisor-backlog-table advisor-cohort-table advisor-cohort-dimensions" rowKey="key" columns={columns} dataSource={courses}
+            size="middle" tableLayout="fixed" scroll={{ x: tableWidth }}
             pagination={{ pageSize: 10, hideOnSinglePage: true, showSizeChanger: false }}
             locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={summary.blocks.plan_status.available ? 'ไม่พบรายวิชาหรือกลุ่มวิชาที่ยังค้าง' : 'ยังไม่มีข้อมูลเพียงพอสำหรับตรวจวิชาค้าง'} /> }} />
         {cmisStatus === 'ready' && lookup?.requested === subjectIds && lookup.failed && <p className="advisor-footnote">
@@ -168,7 +168,7 @@ export default function CourseBacklog({ summary, history, cmisStatus }: { summar
             </li>)}</ul>
         </details>}
         <Modal open={!!detail} title={detail ? `นิสิตตกค้าง · ${[detail.code, detail.name].filter(Boolean).join(' ')}` : ''} onCancel={() => setSelected(null)} footer={null} width={720}>
-            <Table<Member> rowKey={member => member.student.id} size="small" dataSource={detail ? [...detail.members.values()] : []}
+            <Table<Member> className="advisor-cohort-table advisor-cohort-dimensions" rowKey={member => member.student.id} size="middle" dataSource={detail ? [...detail.members.values()] : []}
                 pagination={{ pageSize: 8, hideOnSinglePage: true }} columns={[
                     { title: 'นิสิต', render: (_, member) => <Link {...studentLink(member.student.id)}>{member.student.full_name_th} ({member.student.student_code})</Link> },
                     { title: 'ปีที่เข้าศึกษา', render: (_, member) => member.year ? member.year + 543 : '-' },

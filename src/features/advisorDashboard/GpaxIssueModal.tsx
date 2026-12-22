@@ -28,7 +28,7 @@ export default function GpaxIssueModal({ open, students, onClose }: GpaxIssueMod
 
     return <Modal title="นิสิตที่ GPAX เป็น 0.00 หรือไม่มีค่า" open={open} onCancel={onClose} footer={null}
         width="min(900px, calc(100vw - 32px))" destroyOnHidden>
-        <Table<AdvisorGpaxIssueStudent> rowKey="id" size="middle" columns={columns} dataSource={students} scroll={{ x: 700 }}
+        <Table<AdvisorGpaxIssueStudent> className="advisor-cohort-table advisor-cohort-dimensions" rowKey="id" size="middle" columns={columns} dataSource={students} scroll={{ x: 700 }}
             pagination={{ pageSize: 10, hideOnSinglePage: true, showSizeChanger: false }} />
     </Modal>
 }

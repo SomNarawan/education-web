@@ -1,8 +1,8 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
-import { ArrowRightOutlined, CheckCircleOutlined, ClockCircleOutlined, ExpandOutlined, InfoCircleOutlined, RightOutlined, SearchOutlined, TeamOutlined } from '@ant-design/icons'
-import { Alert, Button, message, Card, Col, Empty, Input, Modal, Progress, Row, Segmented, Select, Skeleton, Space, Table, Tag, Tooltip } from 'antd'
+import { ArrowRightOutlined, CheckCircleOutlined, ClockCircleOutlined, ExpandOutlined, InfoCircleOutlined, SearchOutlined, TeamOutlined } from '@ant-design/icons'
+import { Alert, Button, message, Card, Empty, Input, Modal, Progress, Segmented, Select, Skeleton, Space, Table, Tag, Tooltip } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import type { ColumnConfig } from '@ant-design/plots'
 import { chartColors } from '../../config/appColors'
@@ -17,8 +17,8 @@ import { getAdvisorGpaxStudents, getAdvisorTermMissingStudents, getAdvisorTermSt
 import MissingResultModal from './MissingResultModal'
 import OverDurationTag from './OverDurationTag'
 import { admissionChannels, cohortStatusRows } from './cohortStatus'
-import { assessedTermLabel, buildStackData, formatOffPlanShare, splitByFollowUp } from './planStatus'
-import { latestResultTerm, termKey, termText, timelineSteps } from './termFilter'
+import { assessedTermLabel, buildStackData, formatOffPlanShare, gpaxFreshness } from './planStatus'
+import { latestResultTerm, termKey, termResultCoverage, termText, timelineSteps } from './termFilter'
 import DepartmentFilterPanel from './DepartmentFilterPanel'
 import { useDepartmentFilters } from './useDepartmentFilters'
 import type { StackDatum, StackRow, StackSeries } from './planStatus'
@@ -27,7 +27,8 @@ import { filterByPlan, overDurationStudents, type RosterPlanFilter } from './ros
 import CourseBacklog from './CourseBacklog'
 import DepartmentAdvisorTrends from './DepartmentAdvisorTrends'
 import { useAuth } from '../../hooks/useAuth'
-import { registryStatusLabels } from './registryStatus'
+import { useAdvisorStudentLink } from './useAdvisorStudentLink'
+import { registryStatusCounts, registryStatusLabels } from './registryStatus'
 import './advisorDashboard.css'
 
 const Column = lazy(() => import('@ant-design/plots').then((module) => ({ default: module.Column })))
@@ -38,23 +39,19 @@ const gpaxRanges = [
     { key: 'range_0_00_1_74', label: '0.00 – 1.74', color: chartColors.gradeLow, text: '#ba3434' },
 ] as const
 const noGpaxSeries = { key: 'no_gpax', label: 'ไม่มีค่า GPAX', color: '#94a3b8' }
-const gradeTiers = [
-    { key: 'honors', label: 'เกียรตินิยม', color: chartColors.gradeExcellent, text: '#17658d' },
-    { key: 'normal', label: 'ปกติ', color: chartColors.gradeGood, text: '#337446' },
-    { key: 'warning', label: 'เฝ้าระวัง', color: chartColors.gradeBelowStandard, text: '#a94a13' },
-    { key: 'critical', label: 'วิกฤต', color: chartColors.gradeLow, text: '#ba3434' },
-] as const
-const unknownTier = { key: 'unknown' as const, label: 'ไม่ทราบระดับ', color: '#94a3b8' }
+const otherRegistrySeries = [
+    { key: 'leave', label: registryStatusLabels.leave, color: '#b39bdb' },
+    { key: 'registry_unknown', label: registryStatusLabels.unknown, color: '#cbd5e1' },
+]
 const statusSeries = [
     { key: 'studying', label: 'กำลังศึกษา', color: '#4f91db' },
     { key: 'graduated', label: 'จบการศึกษา', color: '#64b396' },
     { key: 'retired', label: 'พ้นสภาพ', color: '#de7a80' },
-    { key: 'other', label: 'สถานะอื่น', color: '#94a3b8' },
+    ...otherRegistrySeries,
 ]
 const planSeries = [
     { key: 'on_plan', label: 'ตามแผน', color: '#64b396' },
     { key: 'off_plan', label: 'ไม่ตามแผน', color: '#f18484' },
-    { key: 'retired', label: 'พ้นสภาพ', color: '#a65d68' },
     { key: 'unknown', label: 'รอประเมิน', color: '#94a3b8' },
 ] as const
 const unavailableSeries = { key: 'curriculum_unavailable', label: 'โหลดข้อมูลหลักสูตรไม่ได้', color: '#cc9449' } as const
@@ -63,6 +60,10 @@ const PLAN_RULE = 'ตามแผน: ผ่านหรือกำลัง�
 const number = (value: number) => value.toLocaleString('th-TH')
 const assessedKeys = ['on_plan', 'off_plan']
 const cohortLabel = (year: number) => `เข้าศึกษาปี ${year + 543}`
+const cohortYearOptions = (cohorts: AdvisorSummaryEntryYear[]) => [
+    ...cohorts.toSorted((a, b) => b.entry_year - a.entry_year).map(row => ({ label: `ปีการศึกษา ${row.entry_year + 543}`, value: row.entry_year })),
+    { label: 'ทุกปีการศึกษา', value: 'all' as const },
+]
 const percent = (value: number, total: number) => total > 0 ? Math.round(value / total * 100) : 0
 const planShare = new Intl.NumberFormat('th-TH', { style: 'percent', maximumFractionDigits: 1 })
 
@@ -197,17 +198,15 @@ function StackChart({ title, rows, series, percentBase = 'category', percentKeys
     </>
 }
 
-function GpaxChart<T extends { entry_year: number }>({ title, rows, pick, snapshotTiers = false }: { title: string; rows: T[]; pick: (row: T) => SummaryGpaxRanges; snapshotTiers?: boolean }) {
+function GpaxChart<T extends { entry_year: number }>({ title, rows, pick }: { title: string; rows: T[]; pick: (row: T) => SummaryGpaxRanges }) {
     const populated = rows.filter((row) => Object.values(pick(row)).some((count) => (count ?? 0) > 0))
-    const categories = snapshotTiers ? gradeTiers : gpaxRanges
-    const missing = snapshotTiers ? unknownTier : noGpaxSeries
     return <StackChart title={title} rows={populated.map((row) => ({ category: String(row.entry_year + 543), counts: pick(row) }))}
         note="GPAX 0.00 อาจเกิดจากยังไม่ได้นำเข้าเกรด ควรตรวจสอบข้อมูลก่อนตีความช่วงผลการเรียน"
-        series={[...categories, ...(populated.some((row) => (pick(row)[snapshotTiers ? 'unknown' : 'no_gpax'] ?? 0) > 0) ? [missing] : [])]} />
+        series={[...gpaxRanges, ...(populated.some((row) => (pick(row).no_gpax ?? 0) > 0) ? [noGpaxSeries] : [])]} />
 }
 
-function GraduatedGpaxCard({ rows, throughTerm, term, snapshotTiers }: { rows: AdvisorSummaryEntryYear[]; throughTerm?: AdvisorSummary['graduated_gpax_through_term']; term?: DashboardTerm; snapshotTiers?: boolean }) {
-    const title = 'GPAX สะสมของนิสิตที่จบการศึกษา'
+function GraduatedGpaxCard({ rows, throughTerm, term }: { rows: AdvisorSummaryEntryYear[]; throughTerm?: AdvisorSummary['graduated_gpax_through_term']; term?: DashboardTerm }) {
+    const title = 'GPAX สะสม · จบการศึกษา (แยกตามรุ่น)'
     const total = throughTerm?.total ?? rows.reduce((sum, row) => sum + row.graduated, 0)
     const description = term && throughTerm
         ? `นิสิตที่จบการศึกษาสะสมถึง${termText(term)} ${number(total)} คน · แยกตามปีที่เข้าศึกษา`
@@ -215,7 +214,7 @@ function GraduatedGpaxCard({ rows, throughTerm, term, snapshotTiers }: { rows: A
 
     return <SectionCard title={title} description={description}>
         {total === 0 ? <Empty description={term ? 'ยังไม่มีนิสิตที่จบการศึกษาตามตัวกรองที่เลือก' : 'ยังไม่มีนิสิตที่จบการศึกษา'} />
-            : <GpaxChart title={title} rows={throughTerm?.by_entry_year ?? rows} pick={(row) => row.graduated_gpax} snapshotTiers={snapshotTiers} />}
+            : <GpaxChart title={title} rows={throughTerm?.by_entry_year ?? rows} pick={(row) => row.graduated_gpax} />}
     </SectionCard>
 }
 
@@ -224,8 +223,6 @@ function PendingPanel({ title, block, children }: { title: string; block: Adviso
         <div><h3>{title}</h3><Tag>{block.available ? 'รอแสดงผล' : 'ข้อมูลยังไม่พร้อม'}</Tag><p>{children}</p></div>
     </div>
 }
-
-interface AdvisorTermRow extends AdvisorAcademicTerm { total: number }
 
 interface TermView {
     term: AdvisorAcademicTerm
@@ -285,59 +282,107 @@ function TermReport({ history, scope, selectedTerm }: { history: AdvisorHistory;
             }
         }
     }
-    const termRows = terms.map((term) => ({
-        ...term,
-        total: term.result_count ?? term.on_plan + term.off_plan + term.unknown + (term.curriculum_unavailable ?? 0),
-    }))
-    const hasRegistry = terms.some(term => term.registry_counts !== undefined)
+    const termRows = terms.map(term => {
+        const counts = term.registry_counts
+        const total = counts ? Object.values(counts).reduce((sum, count) => sum + count, 0) : 0
+        const registry = counts && total > 0 ? {
+            total, enrolled: counts.enrolled, graduated: counts.graduated, retired: counts.terminated + counts.resigned,
+            leave: counts.leave, unknown: counts.unknown,
+        } : null
+        return { ...term, registry, coverage: termResultCoverage(term) }
+    })
+    type AdvisorTermRow = typeof termRows[number]
+    const hasRegistry = termRows.some(term => term.registry !== null)
+    const allHaveRegistry = termRows.every(term => term.registry !== null)
     const hasUnavailable = terms.some(term => term.curriculum_unavailable)
+    const registryColumns = [
+        { key: 'enrolled', title: registryStatusLabels.enrolled, width: 84 },
+        { key: 'graduated', title: registryStatusLabels.graduated, width: 84 },
+        { key: 'retired', title: 'พ้นสภาพ', width: 76 },
+        { key: 'leave', title: registryStatusLabels.leave, width: 94 },
+        { key: 'unknown', title: registryStatusLabels.unknown, width: 106 },
+    ] as const
     const columns: ColumnsType<AdvisorTermRow> = [
-        { title: 'ภาคเรียน', key: 'term', render: (_, term) => `${term.semester_name} ${term.academic_year + 543}` },
-        ...(hasRegistry ? [{ title: 'สภาพนิสิต', key: 'registry', width: 190, render: (_: unknown, term: AdvisorTermRow) => term.registry_counts ?
-            <div className="advisor-registry-counts">
-                <strong>ทั้งหมด {number(Object.values(term.registry_counts).reduce((sum, count) => sum + count, 0))} คน</strong>
-                {Object.entries(registryStatusLabels).map(([status, label]) => {
-                    const count = term.registry_counts?.[status as keyof typeof registryStatusLabels] ?? 0
-                    return count > 0 ? <span key={status}>{label} <strong>{number(count)}</strong></span> : null
-                })}
-            </div> : '—' }] : []),
-        { title: 'มีผลการเรียน (คน)', dataIndex: 'total', align: 'right', render: number },
-        { title: 'ตามแผน', dataIndex: 'on_plan', align: 'right' },
-        { title: 'ไม่ตามแผน', dataIndex: 'off_plan', align: 'right', render: (_, term) => term.off_plan === 0 ? (term.on_plan > 0 ? '0 (0%)' : '-') :
-            <Button type="link" danger size="small" className="advisor-off-plan-count" aria-label={`ดูนิสิตไม่ตามแผน ${term.term_label} ${number(term.off_plan)} จาก ${number(term.on_plan + term.off_plan)} คนที่ประเมินได้`}
-                onClick={() => void openTerm(term, 'off_plan')}>{number(term.off_plan)} ({formatOffPlanShare(term.on_plan, term.off_plan)})</Button> },
-        { title: 'รอประเมิน', dataIndex: 'unknown', align: 'right' },
-        ...(hasUnavailable ? [{ title: unavailableSeries.label, dataIndex: unavailableSeries.key, render: (count?: number) => number(count ?? 0) }] : []),
-        { title: 'ไม่พบผลการเรียน', key: 'no_result', align: 'right', render: (_, term) => term.no_result_count == null ? '-' : term.no_result_count === 0 ? 0 :
-            <Button type="link" size="small" className="advisor-off-plan-count" aria-label={`ดูนิสิตที่ไม่พบผลการเรียน ${term.term_label} ${number(term.no_result_count)} คน`}
-                onClick={() => void openTerm(term, 'missing')}>{number(term.no_result_count)}</Button> },
-        { title: 'รายชื่อ', key: 'detail', render: (_, term) => <Button type="link" size="small" aria-label={`ดูรายชื่อทั้งภาค ${term.term_label}`}
-            onClick={() => void openTerm(term, 'all')}>ดูรายชื่อทั้งภาค</Button> },
+        { title: 'ภาคเรียน', key: 'term', width: 116, fixed: 'left', render: (_, term) => `${term.semester_name} ${term.academic_year + 543}` },
+        { title: 'ทั้งหมด', key: 'registry-total', width: 76, align: 'right',
+            render: (_, term) => <Tooltip title={term.registry ? 'ดูรายชื่อนิสิตทั้งภาค' : 'ไม่มีข้อมูลจำนวนตามทะเบียน · ดูรายชื่อที่มีในระบบ'}>
+                <Button type="link" size="small" className="advisor-off-plan-count" aria-haspopup="dialog"
+                    aria-label={`ดูรายชื่อทั้งภาค ${term.term_label}`}
+                    onClick={() => void openTerm(term, 'all')}>{term.registry ? number(term.registry.total) : '—'}</Button>
+            </Tooltip> },
+        { title: 'สถานะทะเบียน', key: 'registry', align: 'center', className: 'advisor-cohort-registry-group',
+            children: registryColumns.map(({ key, title, width }) => ({
+                key: `registry-${key}`, title, width, align: 'right' as const,
+                className: key === 'enrolled' ? 'advisor-dimension-start' : undefined,
+                render: (_: unknown, term: AdvisorTermRow) => term.registry ? number(term.registry[key]) : '—',
+            })) },
+        { title: <div className="advisor-cohort-group-title">ผลการเรียนใหม่ในภาคนั้น
+            <small>เฉพาะนิสิตที่กำลังศึกษา</small></div>,
+            key: 'new-result', align: 'center', className: 'advisor-cohort-result-group',
+            children: [{ title: 'จำนวนที่มีผลใหม่', key: 'result-coverage', width: 224, className: 'advisor-dimension-start',
+                render: (_, term) => {
+                    const coverage = term.coverage
+                    if (!coverage) return <div className="advisor-term-result-fallback">
+                        <span>ไม่มีข้อมูลสำหรับคำนวณสัดส่วน</span>
+                        {term.result_count != null && <span>มีผลใหม่ทุกสถานะ {number(term.result_count)} คน</span>}
+                        {!term.registry_counts && (term.no_result_count ?? 0) > 0 &&
+                            <Button type="link" size="small" className="advisor-off-plan-count" onClick={() => void openTerm(term, 'missing')}>
+                                นิสิตปัจจุบันที่ยังไม่มีผล {number(term.no_result_count ?? 0)} คน
+                            </Button>}
+                    </div>
+                    if (coverage.enrolled === 0) return 'ไม่มีนิสิตที่กำลังศึกษา'
+                    const content = <>
+                        <span className="advisor-term-result-ratio"><strong>{number(coverage.withResult)} จาก {number(coverage.enrolled)}</strong> คน</span>
+                        <span className="advisor-term-result-bar" aria-hidden="true">
+                            {coverage.withResult > 0 && <span className="advisor-term-result-filled" style={{ flexGrow: coverage.withResult }} />}
+                            {coverage.missing > 0 && <span className="advisor-term-result-missing" style={{ flexGrow: coverage.missing }} />}
+                        </span>
+                        <span className="advisor-term-result-label">ยังไม่มีผลใหม่ {number(coverage.missing)} คน</span>
+                    </>
+                    return coverage.missing > 0
+                        ? <Tooltip title="ดูรายชื่อนิสิตที่ยังไม่มีผลการเรียนใหม่">
+                            <button type="button" className="advisor-term-result-cell advisor-term-result-button"
+                                aria-label={`ดูนิสิตที่ยังไม่มีผลการเรียนใหม่ ${term.term_label} ${number(coverage.missing)} คน`}
+                                onClick={() => void openTerm(term, 'missing')}>{content}</button>
+                        </Tooltip>
+                        : <div className="advisor-term-result-cell">{content}</div>
+                } }] },
+        { title: <div className="advisor-cohort-group-title">สถานะตามแผนการเรียน
+            <small>{allHaveRegistry ? 'เฉพาะนิสิตที่กำลังศึกษาในภาคนั้น' : hasRegistry ? 'ตามข้อมูลทะเบียนหรือผลการเรียนของแต่ละภาค' : 'เฉพาะนิสิตที่มีผลการเรียน'}</small></div>,
+            key: 'plan', align: 'center', className: 'advisor-cohort-plan-group', children: [
+                { title: 'ตามแผน', dataIndex: 'on_plan', align: 'right', className: 'advisor-dimension-start' },
+                { title: 'ไม่ตามแผน', dataIndex: 'off_plan', align: 'right', render: (_, term) => term.off_plan === 0 ? (term.on_plan > 0 ? '0 (0%)' : '-') :
+                    <Button type="link" danger size="small" className="advisor-off-plan-count" aria-label={`ดูนิสิตไม่ตามแผน ${term.term_label} ${number(term.off_plan)} จาก ${number(term.on_plan + term.off_plan)} คนที่ประเมินได้`}
+                        onClick={() => void openTerm(term, 'off_plan')}>{number(term.off_plan)} ({formatOffPlanShare(term.on_plan, term.off_plan)})</Button> },
+                { title: 'รอประเมิน', dataIndex: 'unknown', align: 'right' },
+                ...(hasUnavailable ? [{ title: unavailableSeries.label, dataIndex: unavailableSeries.key, render: (count?: number) => number(count ?? 0) }] : []),
+            ] },
     ]
     const students = termView?.students ?? null
     const termStudents = termView?.only === 'off_plan' ? students?.filter((student) => student.plan_status === 'off_plan') ?? null : students
-    const title = 'สถานะตามแผนเมื่อสิ้นภาคเรียน'
+    const title = 'สถานะนิสิตและความก้าวหน้ารายภาคเรียน'
     const countsByTerm = <ul className="advisor-term-counts">{termRows.map((term) =>
-        <li key={term.term_label}>{term.semester_name}{year === 'all' ? ` ${term.academic_year + 543}` : ''} <strong>{number(term.total)} คน</strong></li>)}</ul>
-    const countLabel = 'จำนวนนิสิตที่มีข้อมูลผลการเรียนในแต่ละภาค'
+        <li key={term.term_label}>{term.semester_name}{year === 'all' ? ` ${term.academic_year + 543}` : ''} <strong>{term.coverage ? `${number(term.coverage.withResult)} จาก ${number(term.coverage.enrolled)} คน` : '—'}</strong></li>)}</ul>
+    const countLabel = 'จำนวนนิสิตที่มีผลการเรียนใหม่จากนิสิตที่กำลังศึกษาในแต่ละภาค'
     const caption = year === 'all' ? <details className="advisor-term-caption"><summary>{countLabel}</summary>{countsByTerm}</details>
         : <div className="advisor-term-caption">{countLabel}{countsByTerm}</div>
-    return <SectionCard title={title} description={hasRegistry ? 'สภาพนิสิตตามทะเบียนของแต่ละภาคเรียน และสถานะตามแผนของนิสิตที่กำลังศึกษาในภาคนั้น' : 'ดูว่านิสิตเรียนตามแผนหรือไม่ โดยใช้ผลการเรียนจนถึงสิ้นภาคนั้น'} extra={
+    return <SectionCard title={title} description="สถานะทะเบียน ผลการเรียนใหม่ และความก้าวหน้าตามแผนการเรียนของแต่ละภาค" extra={
         !scope && years.length > 0 && <Select aria-label="กรองปีการศึกษาย้อนหลัง" value={year} onChange={setSelectedYear} style={{ width: '12rem' }}
             options={[...years.map((value) => ({ label: `ปีการศึกษา ${value + 543}`, value })), { label: 'ทุกปีการศึกษา', value: 'all' as const }]} />
     }>
         {terms.length === 0 ? <Empty description="ยังไม่มีผลการเรียนรายภาค" /> : <>
             <div className="advisor-report-pair advisor-report-term">
-                <Table<AdvisorTermRow> key={year} className="advisor-cohort-table" rowKey={(term) => `${term.academic_year}-${term.semester_order}`}
-                    columns={columns} dataSource={termRows.toReversed()} size="middle" scroll={{ x: hasRegistry ? 1110 : 920 }}
+                <Table<AdvisorTermRow> key={year} className="advisor-cohort-table advisor-cohort-dimensions" rowKey={(term) => `${term.academic_year}-${term.semester_order}`}
+                    columns={columns} dataSource={termRows.toReversed()} size="middle" scroll={{ x: hasUnavailable ? 1350 : 1190 }}
                     pagination={{ pageSize: 8, showSizeChanger: false, hideOnSinglePage: true }} />
-                <StackChart title={title} caption={caption} defaultMode="percent" percentKeys={assessedKeys} percentLabel="ร้อยละของนิสิตที่ประเมินได้ในภาคนั้น"
-                    axisLabel={(category) => axisLabels.get(category) ?? category} series={[...planSeries.filter((item) => item.key !== 'retired'), ...(hasUnavailable ? [unavailableSeries] : [])]}
+                <StackChart title="สถานะตามแผนการเรียนรายภาค" caption={caption} defaultMode="percent" percentKeys={assessedKeys} percentLabel="ร้อยละของนิสิตที่ประเมินได้ในภาคนั้น"
+                    axisLabel={(category) => axisLabels.get(category) ?? category} series={[...planSeries, ...(hasUnavailable ? [unavailableSeries] : [])]}
                     rows={terms.map((term) => ({ category: term.term_label, counts: { on_plan: term.on_plan, off_plan: term.off_plan, unknown: term.unknown, curriculum_unavailable: term.curriculum_unavailable ?? 0 } }))} />
             </div>
             {terms.some(term => term.incomplete_curriculum) && <p className="advisor-footnote">{curriculumMessage}</p>}
             <p className="advisor-footnote">“รอประเมิน” คือ{hasRegistry ? 'นิสิตที่กำลังศึกษาในภาคนั้น' : 'นิสิตที่มีข้อมูลผลการเรียนในภาคนั้น'} แต่ข้อมูลยังไม่พอที่จะเทียบกับแผนการเรียน</p>
-            <p className="advisor-footnote">“ไม่พบผลการเรียน” คือนิสิตที่{hasRegistry ? 'มีสถานภาพกำลังศึกษาในภาคนั้น' : 'ตอนนี้กำลังศึกษาและเข้าเรียนแล้วในปีนั้น'} แต่ยังไม่พบผลการเรียนของภาคนั้นในระบบ</p>
+            <p className="advisor-footnote">ผลการเรียนใหม่แสดงเฉพาะผลของภาคนั้น ส่วนสถานะตามแผนการเรียนอ้างอิงข้อมูลสะสมถึงภาคนั้น จึงยังแสดงได้แม้ไม่มีผลการเรียนใหม่ กดตัวเลข “ทั้งหมด” เพื่อดูรายชื่อทั้งภาค หรือกดแถบเพื่อดูนิสิตที่ยังไม่มีผลใหม่</p>
+            {!allHaveRegistry && <p className="advisor-footnote">ภาคที่ไม่มีข้อมูลทะเบียนรายภาคจะแสดงข้อมูลที่มี โดยไม่คำนวณสัดส่วนจากนิสิตปัจจุบัน</p>}
         </>}
         {termView?.only === 'missing' && <MissingResultModal termLabel={termView.term.term_label} students={termView.students} registryAtTerm={termView.term.registry_counts !== undefined} onClose={closeTerm} />}
         <AdvisorStudentModal key={`term-${termView?.only}-${termView?.term.term_label}`}
@@ -359,66 +404,101 @@ function HistoryReport({ state, scope, between, selectedTerm }: { state: ReturnT
     </>
 }
 
-function CohortSection({ summary, showStatusChart = true, allowEntryYearFilter = true, pastTerm }: { summary: AdvisorSummary; showStatusChart?: boolean; allowEntryYearFilter?: boolean; pastTerm?: DashboardTerm }) {
+function CohortSection({ summary, showStatusChart = true, entryYear = 'all', onEntryYearChange, pastTerm }: {
+    summary: AdvisorSummary
+    showStatusChart?: boolean
+    entryYear?: number | 'all'
+    onEntryYearChange?: (year: number | 'all') => void
+    pastTerm?: DashboardTerm
+}) {
     const [detail, setDetail] = useState<AdvisorSummaryEntryYear | null>(null)
     const [offPlanCohort, setOffPlanCohort] = useState<AdvisorSummaryEntryYear | null>(null)
-    const [entryYear, setEntryYear] = useState<number | 'all'>('all')
-    const rows = !allowEntryYearFilter || entryYear === 'all' ? summary.by_entry_year : summary.by_entry_year.filter((row) => row.entry_year === entryYear)
+    const rows = (entryYear === 'all' ? summary.by_entry_year : summary.by_entry_year.filter((row) => row.entry_year === entryYear))
+        .map(row => {
+            const { leave, registry_unknown } = registryStatusCounts(row.students)
+            return { ...row, leave, registry_unknown }
+        })
+    type CohortRow = typeof rows[number]
     const cohortStudentIds = new Set(offPlanCohort?.students.map((student) => student.id) ?? [])
     const offPlanStudents = offPlanCohort === null ? null : summary.off_plan_students.filter((student) => cohortStudentIds.has(student.id))
     const planAvailable = summary.blocks.plan_status.available
     const hasUnavailable = rows.some(row => row.plan.curriculum_unavailable)
     const gradeOnlyHistory = !!pastTerm && !summary.registry_at_term
-    const columns: ColumnsType<AdvisorSummaryEntryYear> = [
+    const columns: ColumnsType<CohortRow> = [
         { title: 'ปีที่เข้าศึกษา', dataIndex: 'entry_year', fixed: 'left', width: 120, render: (year: number) => <strong>{year + 543}</strong>, sorter: (a, b) => a.entry_year - b.entry_year },
-        { title: 'ทั้งหมด', dataIndex: 'total', align: 'right', sorter: (a, b) => a.total - b.total },
-        { title: gradeOnlyHistory ? 'มีผลการเรียน' : 'กำลังศึกษา', dataIndex: 'studying', align: 'right' },
-        { title: <Tooltip title={PLAN_RULE}>ตามแผน <InfoCircleOutlined /></Tooltip>, key: 'on_plan', align: 'right', render: (_, row) => planAvailable ? row.plan.on_plan : '—' },
-        { title: 'ไม่ตามแผน', key: 'off_plan', align: 'right', render: (_, row) => !planAvailable ? '—' : row.plan.off_plan === 0 ? 0 : <Tooltip title="ดูรายชื่อและวิชาที่ยังค้างของรุ่นนี้"><Button danger type="link" size="small" className="advisor-off-plan-count" aria-label={`ดูนิสิตไม่ตามแผน · ${cohortLabel(row.entry_year)} ${number(row.plan.off_plan)} คน`} onClick={() => setOffPlanCohort(row)}>{number(row.plan.off_plan)}</Button></Tooltip> },
-        { title: 'รอประเมินแผน', key: 'unknown', align: 'right', render: (_, row) => row.plan.unknown },
-        ...(!gradeOnlyHistory ? [
-            { title: 'จบการศึกษา', dataIndex: 'graduated', align: 'right' as const },
-            { title: 'พ้นสภาพ', dataIndex: 'retired', align: 'right' as const },
-            { title: 'อื่น ๆ', dataIndex: 'other', align: 'right' as const },
-        ] : []),
-        ...(hasUnavailable ? [{ title: unavailableSeries.label, key: unavailableSeries.key, render: (_: unknown, row: AdvisorSummaryEntryYear) => number(row.plan.curriculum_unavailable ?? 0) }] : []),
-        { title: 'รายชื่อในรุ่น', key: 'detail', width: 112, align: 'left', render: (_, row) =>
-            <Button type="link" className="advisor-cohort-roster" aria-haspopup="dialog"
-                aria-label={`ดูรายชื่อนิสิตที่${cohortLabel(row.entry_year)}`} onClick={() => setDetail(row)}>
-                <span>ดูรายชื่อ</span><RightOutlined aria-hidden="true" />
-            </Button> },
+        { title: 'ทั้งหมด', dataIndex: 'total', align: 'right', sorter: (a, b) => a.total - b.total,
+            render: (count: number, row) => <Button type="link" size="small" className="advisor-off-plan-count" aria-haspopup="dialog"
+                aria-label={`ดูรายชื่อนิสิตที่${cohortLabel(row.entry_year)} ${number(count)} คน`}
+                onClick={() => setDetail(row)}>{number(count)}</Button> },
+        ...(gradeOnlyHistory ? [
+            { title: 'มีผลการเรียน', dataIndex: 'studying', align: 'right' as const },
+        ] : [
+            { title: 'สถานะทะเบียน', key: 'registry', align: 'center' as const, className: 'advisor-cohort-registry-group',
+                children: [
+                    { title: 'กำลังศึกษา', dataIndex: 'studying', align: 'right' as const, className: 'advisor-dimension-start' },
+                    { title: 'จบการศึกษา', dataIndex: 'graduated', align: 'right' as const },
+                    { title: 'พ้นสภาพ', dataIndex: 'retired', align: 'right' as const },
+                    { title: registryStatusLabels.leave, dataIndex: 'leave', align: 'right' as const },
+                    { title: registryStatusLabels.unknown, dataIndex: 'registry_unknown', align: 'right' as const },
+                ] },
+        ]),
+        { title: <div className="advisor-cohort-group-title">สถานะตามแผนการเรียน
+            <small>{gradeOnlyHistory ? 'เฉพาะนิสิตที่มีผลการเรียนในภาคที่เลือก' : 'เฉพาะนิสิตที่กำลังศึกษา'}</small></div>,
+            key: 'plan', align: 'center', className: 'advisor-cohort-plan-group', children: [
+                { title: <Tooltip title={PLAN_RULE}>ตามแผน <InfoCircleOutlined /></Tooltip>, key: 'on_plan', align: 'right', className: 'advisor-dimension-start', render: (_, row) => planAvailable ? row.plan.on_plan : '—' },
+                { title: 'ไม่ตามแผน', key: 'off_plan', align: 'right', render: (_, row) => !planAvailable ? '—' : row.plan.off_plan === 0 ? 0 : <Tooltip title="ดูรายชื่อและวิชาที่ยังค้างของรุ่นนี้"><Button danger type="link" size="small" className="advisor-off-plan-count" aria-label={`ดูนิสิตไม่ตามแผน · ${cohortLabel(row.entry_year)} ${number(row.plan.off_plan)} คน`} onClick={() => setOffPlanCohort(row)}>{number(row.plan.off_plan)}</Button></Tooltip> },
+                { title: 'รอประเมิน', key: 'unknown', align: 'right', render: (_, row) => row.plan.unknown },
+                ...(hasUnavailable ? [{ title: unavailableSeries.label, key: unavailableSeries.key, align: 'right' as const, render: (_: unknown, row: CohortRow) => number(row.plan.curriculum_unavailable ?? 0) }] : []),
+            ] },
     ]
-    const totals = rows.reduce((sum, row) => sum.map((value, index) => value + [row.total, row.studying, row.plan.on_plan, row.plan.off_plan, row.plan.unknown, row.graduated, row.retired, row.other][index]), Array<number>(gradeOnlyHistory ? 5 : 8).fill(0))
+    const sumRows = (pick: (row: CohortRow) => number) => rows.reduce((sum, row) => sum + pick(row), 0)
+    const totals = [
+        sumRows(row => row.total),
+        sumRows(row => row.studying),
+        ...(!gradeOnlyHistory ? [
+            sumRows(row => row.graduated),
+            sumRows(row => row.retired),
+            sumRows(row => row.leave),
+            sumRows(row => row.registry_unknown),
+        ] : []),
+        planAvailable ? sumRows(row => row.plan.on_plan) : null,
+        planAvailable ? sumRows(row => row.plan.off_plan) : null,
+        sumRows(row => row.plan.unknown),
+        ...(hasUnavailable ? [sumRows(row => row.plan.curriculum_unavailable ?? 0)] : []),
+    ]
+    const summaryGroupStarts = gradeOnlyHistory ? [2] : [1, 6]
     const cohortTitle = gradeOnlyHistory ? 'ผลการเรียนของนิสิตแยกตามปีที่เข้าศึกษา' : 'สถานะนิสิตแยกตามปีที่เข้าศึกษา'
-    const gpaxTitle = pastTerm ? `GPAX สะสม ณ สิ้น${termText(pastTerm)}` : 'GPAX สะสมของนิสิตปัจจุบัน'
-    return <div className="advisor-content"><SectionCard title={cohortTitle} description={pastTerm ? `${gradeOnlyHistory ? 'นิสิตที่มีผลการเรียนใน' : 'สภาพนิสิต ณ สิ้น'}${termText(pastTerm)} แยกตามรุ่นที่เข้าศึกษา` : 'สถานะล่าสุดของนิสิตที่เริ่มเรียนในปีเดียวกัน'} extra={allowEntryYearFilter && <Space wrap>
-        <Select aria-label="กรองปีการศึกษาที่เข้าศึกษา" value={entryYear} onChange={setEntryYear} style={{ width: '12rem' }}
-            options={[...summary.by_entry_year.toSorted((a, b) => b.entry_year - a.entry_year).map((row) => ({ label: `ปีการศึกษา ${row.entry_year + 543}`, value: row.entry_year })), { label: 'ทุกปีการศึกษา', value: 'all' as const }]} /></Space>
+    return <SectionCard title={cohortTitle} description={pastTerm ? `${gradeOnlyHistory ? 'นิสิตที่มีผลการเรียนใน' : 'สภาพนิสิต ณ สิ้น'}${termText(pastTerm)} แยกตามรุ่นที่เข้าศึกษา` : 'สถานะล่าสุดของนิสิตที่เริ่มเรียนในปีเดียวกัน'} extra={onEntryYearChange && <Space wrap>
+        <Select aria-label="กรองปีการศึกษาที่เข้าศึกษา" value={entryYear} onChange={onEntryYearChange} style={{ width: '12rem' }}
+            options={cohortYearOptions(summary.by_entry_year)} /></Space>
     }>
         <div className={showStatusChart ? 'advisor-report-pair advisor-report-cohort' : 'advisor-report-pair'}>
-            {showStatusChart && <StackChart title={entryYear === 'all' ? 'นิสิตแยกตามปีที่เข้าศึกษา' : `นิสิต${cohortLabel(entryYear)}`} rows={rows.map((row) => ({ category: String(row.entry_year + 543), counts: { ...row.plan, graduated: row.graduated, retired: row.retired, other: row.other } }))} percentKeys={assessedKeys} percentLabel="ร้อยละของนิสิตที่ประเมินได้ในแต่ละปีที่เข้าศึกษา" series={[...planSeries, ...(hasUnavailable ? [unavailableSeries] : []), { key: 'graduated', label: 'จบการศึกษา', color: '#4f91db' }, { key: 'other', label: 'สถานะอื่น', color: '#cbd5e1' }]} />}
-            <Table<AdvisorSummaryEntryYear> className="advisor-cohort-table" rowKey="entry_year" size="middle" columns={columns} dataSource={rows} pagination={false} scroll={{ x: 950 }}
-                summary={() => <Table.Summary.Row><Table.Summary.Cell index={0}><strong>รวม</strong></Table.Summary.Cell>{totals.map((value, index) => <Table.Summary.Cell key={index} index={index + 1} align="right"><strong>{!planAvailable && (index === 2 || index === 3) ? '—' : number(value)}</strong></Table.Summary.Cell>)}{hasUnavailable && <Table.Summary.Cell index={totals.length + 1}><strong>{number(rows.reduce((sum, row) => sum + (row.plan.curriculum_unavailable ?? 0), 0))}</strong></Table.Summary.Cell>}</Table.Summary.Row>} />
+            {showStatusChart && <StackChart title={entryYear === 'all' ? 'สถานะทะเบียนแยกตามปีที่เข้าศึกษา' : `สถานะทะเบียน · ${cohortLabel(entryYear)}`}
+                rows={cohortStatusRows(rows)} series={statusSeries} />}
+            <Table<CohortRow> className="advisor-cohort-table advisor-cohort-dimensions" rowKey="entry_year" size="middle" columns={columns} dataSource={rows} pagination={false} scroll={{ x: gradeOnlyHistory ? 840 : 1000 }}
+                summary={() => <Table.Summary.Row>
+                    <Table.Summary.Cell index={0}><strong>รวม</strong></Table.Summary.Cell>
+                    {totals.map((value, index) => <Table.Summary.Cell key={index} index={index + 1} align="right"
+                        className={summaryGroupStarts.includes(index) ? 'advisor-dimension-start' : undefined}>
+                        <strong>{value == null ? '—' : number(value)}</strong>
+                    </Table.Summary.Cell>)}
+                </Table.Summary.Row>} />
         </div>
-        <p className="advisor-footnote">กดตัวเลข “ไม่ตามแผน” เพื่อดูรายชื่อและรายการค้างของรุ่นนั้น • {pastTerm ? 'ประเมินจากผลการเรียนถึงภาคที่เลือก' : 'ตามแผน/ไม่ตามแผนของรุ่นนับเฉพาะนิสิตที่ยังกำลังศึกษาในปัจจุบัน (รุ่นที่จบแล้วจึงเป็น 0)'} • รอประเมินแผน = ข้อมูลยังไม่พอที่จะเทียบกับเกณฑ์ของหลักสูตร</p>
+        <p className="advisor-footnote">กดตัวเลข “ทั้งหมด” เพื่อดูรายชื่อในรุ่น หรือ “ไม่ตามแผน” เพื่อดูรายชื่อและรายการค้าง • {pastTerm ? 'ประเมินจากผลการเรียนถึงภาคที่เลือก' : 'ตามแผน/ไม่ตามแผนของรุ่นนับเฉพาะนิสิตที่ยังกำลังศึกษาในปัจจุบัน (รุ่นที่จบแล้วจึงเป็น 0)'} • รอประเมินแผน = ข้อมูลยังไม่พอที่จะเทียบกับเกณฑ์ของหลักสูตร</p>
         <AdvisorStudentModal key={detail?.entry_year ?? 'closed'} title={detail ? cohortLabel(detail.entry_year) : ''} students={detail?.students ?? null} gradeContext={pastTerm ? 'term' : 'current'} onClose={() => setDetail(null)} />
         <AdvisorStudentModal key={`off-plan-${offPlanCohort?.entry_year ?? 'closed'}`} title={offPlanCohort ? `นิสิตที่ยังไม่ตามแผน · ${cohortLabel(offPlanCohort.entry_year)}` : ''} students={offPlanStudents} showPending pendingTermLabel={pastTerm ? termText(pastTerm) : undefined} onClose={() => setOffPlanCohort(null)} />
     </SectionCard>
-        <Row gutter={[20, 20]}>
-            <Col xs={24} xl={gradeOnlyHistory ? 24 : 12}><SectionCard title={gpaxTitle} description={gradeOnlyHistory ? 'นิสิตที่มีผลการเรียนในภาคที่เลือก • เปรียบเทียบจำนวนหรือร้อยละได้' : 'นิสิตที่กำลังศึกษา • เปรียบเทียบจำนวนหรือร้อยละได้'}><GpaxChart title={gpaxTitle} rows={rows} pick={(row) => row.gpax} snapshotTiers={summary.snapshot_grade_tiers} /></SectionCard></Col>
-            {!gradeOnlyHistory && <Col xs={24} xl={12}><GraduatedGpaxCard rows={rows} throughTerm={summary.graduated_gpax_through_term} term={pastTerm} snapshotTiers={summary.snapshot_grade_tiers} /></Col>}
-        </Row>
-    </div>
 }
 
 function CohortStatusSection({ cohorts, pastTerm, registryAtTerm }: { cohorts: AdvisorSummaryEntryYear[]; pastTerm?: DashboardTerm; registryAtTerm?: boolean }) {
     const [channel, setChannel] = useState('')
     const channels = admissionChannels(cohorts)
-    return <SectionCard title="ผลตามรุ่น" description={pastTerm ? `${registryAtTerm ? 'สภาพนิสิต ณ สิ้น' : 'นิสิตที่มีผลการเรียนใน'}${termText(pastTerm)} • หนึ่งแท่งคือหนึ่งปีที่เข้าศึกษา` : 'สถานะทะเบียนของนิสิตแต่ละรุ่น • หนึ่งแท่งคือหนึ่งปีที่เข้าศึกษา'} extra={
+    const title = pastTerm && !registryAtTerm ? 'นิสิตที่มีผลการเรียนแยกตามปีที่เข้าศึกษา' : 'สถานะทะเบียนแยกตามปีที่เข้าศึกษา'
+    return <SectionCard title={title} description={pastTerm ? `${registryAtTerm ? 'สภาพนิสิต ณ สิ้น' : 'นิสิตที่มีผลการเรียนใน'}${termText(pastTerm)} • หนึ่งแท่งคือหนึ่งปีที่เข้าศึกษา` : 'สถานะทะเบียนของนิสิตแต่ละรุ่น • หนึ่งแท่งคือหนึ่งปีที่เข้าศึกษา'} extra={
         <Space wrap><Select aria-label="กรองช่องทางรับเข้า" value={channel} onChange={setChannel} style={{ minWidth: 200 }}
             options={[{ value: '', label: 'ทุกช่องทางรับเข้า' }, ...channels.map((name) => ({ value: name, label: name }))]} /></Space>
     }>
-        <StackChart key={channel} title="ผลตามรุ่น" rows={cohortStatusRows(cohorts, channel || undefined)} series={pastTerm && !registryAtTerm ? [{ ...statusSeries[0], label: 'มีผลการเรียน' }] : statusSeries} />
+        <StackChart key={channel} title={title} rows={cohortStatusRows(cohorts, channel || undefined)} series={pastTerm && !registryAtTerm ? [{ ...statusSeries[0], label: 'มีผลการเรียน' }] : statusSeries} />
     </SectionCard>
 }
 
@@ -429,6 +509,7 @@ function DepartmentAdvisorBreakdown({ rows, cohorts, offPlanStudents, pastTerm, 
     pastTerm?: DashboardTerm
     registryAtTerm?: boolean
 }) {
+    const studentLink = useAdvisorStudentLink()
     const [selected, setSelected] = useState<DepartmentAdvisorSummary | null>(null)
     const [search, setSearch] = useState('')
     const [planFilter, setPlanFilter] = useState<RosterPlanFilter>('all')
@@ -440,20 +521,19 @@ function DepartmentAdvisorBreakdown({ rows, cohorts, offPlanStudents, pastTerm, 
         student.teacher_id === selected.teacher_id && student.status === 'studying'))
     const roster = filterByPlan(advisees, planFilter).filter(student =>
         student.student_code.includes(query) || student.full_name_th.toLocaleLowerCase('th-TH').includes(query))
-    const openRoster = (row: DepartmentAdvisorSummary, filter: RosterPlanFilter = 'all') => {
+    const openRoster = (row: DepartmentAdvisorSummary, filter: RosterPlanFilter) => {
         setSearch('')
         setPlanFilter(filter)
         setPage(1)
         setSelected(row)
     }
     const breakdownSeries = [
-        ...planSeries.filter(item => item.key !== 'retired'),
+        ...planSeries,
         ...(rows.some(row => row.plan.curriculum_unavailable) ? [unavailableSeries] : []),
     ]
 
     const columns: ColumnsType<DepartmentAdvisorSummary> = [
-        { title: 'อาจารย์ที่ปรึกษา', key: 'advisor', render: (_, row) =>
-            <Button type="link" className="advisor-off-plan-count" onClick={() => openRoster(row)}>{advisorName(row)}</Button> },
+        { title: 'อาจารย์ที่ปรึกษา', key: 'advisor', render: (_, row) => advisorName(row) },
         { title: pastTerm ? (registryAtTerm ? 'นิสิตที่กำลังศึกษา' : 'มีผลการเรียน') : 'นิสิตปัจจุบัน',
             dataIndex: 'studying', align: 'right', render: (total: number) => <strong>{number(total)}</strong> },
         { title: 'สัดส่วนสถานะตามแผนการเรียน', key: 'plan', width: '38%',
@@ -480,30 +560,34 @@ function DepartmentAdvisorBreakdown({ rows, cohorts, offPlanStudents, pastTerm, 
             } },
     ]
 
-    return <SectionCard title="นิสิตแยกตามอาจารย์ที่ปรึกษา" description={`${pastTerm ? `${registryAtTerm ? 'นิสิตที่กำลังศึกษา ณ สิ้น' : 'นิสิตที่มีผลการเรียนใน'}${termText(pastTerm)} จัดกลุ่มตามอาจารย์ที่ปรึกษาในภาคนั้น` : 'นับเฉพาะนิสิตที่กำลังศึกษา'} กดชื่ออาจารย์เพื่อดูนิสิตทั้งหมด หรือกดช่วงสีเพื่อดูรายชื่อตามสถานะ`}>
+    return <SectionCard title="นิสิตแยกตามอาจารย์ที่ปรึกษา" description={`${pastTerm ? `${registryAtTerm ? 'นิสิตที่กำลังศึกษา ณ สิ้น' : 'นิสิตที่มีผลการเรียนใน'}${termText(pastTerm)} จัดกลุ่มตามอาจารย์ที่ปรึกษาในภาคนั้น` : 'นับเฉพาะนิสิตที่กำลังศึกษา'} กดช่วงสีเพื่อดูรายชื่อนิสิตตามสถานะ`}>
         <div className="advisor-legend advisor-breakdown-legend">
             {breakdownSeries.map(item => <span key={item.key}><i style={{ background: item.color }} />{item.label}</span>)}
         </div>
-        <Table className="advisor-cohort-table" rowKey={row => row.teacher_id ?? ''}
-            size="small" dataSource={rows} columns={columns} scroll={{ x: 680 }}
+        <Table className="advisor-cohort-table advisor-cohort-dimensions" rowKey={row => row.teacher_id ?? ''}
+            size="middle" dataSource={rows} columns={columns} scroll={{ x: 680 }}
             pagination={{ pageSize: 8, hideOnSinglePage: true, showSizeChanger: false }}
             locale={{ emptyText: pastTerm && !registryAtTerm ? 'ไม่พบนิสิตที่มีผลการเรียนในภาคนี้' : 'ไม่พบนิสิตที่กำลังศึกษา' }} />
         <Modal open={selected !== null} onCancel={() => setSelected(null)} footer={null}
             title={selected?.teacher_id ? `นิสิตในที่ปรึกษาของ ${advisorName(selected)}` : 'นิสิตที่ยังไม่ได้กำหนดอาจารย์ที่ปรึกษา'}
             width={760} destroyOnHidden>
-            <Segmented<RosterPlanFilter> aria-label="กรองตามแผนการเรียน" style={{ marginBottom: 12 }} value={planFilter}
-                onChange={value => { setPlanFilter(value); setPage(1) }}
-                options={[{ key: 'all' as const, label: 'ทั้งหมด' }, ...breakdownSeries].map(({ key: value, label }) =>
-                    ({ value, label: `${label} (${number(filterByPlan(advisees, value).length)})` }))} />
-            <Input aria-label="ค้นหารายชื่อนิสิต" placeholder="ค้นหาชื่อหรือรหัสนิสิต" prefix={<SearchOutlined />}
-                value={search} allowClear style={{ marginBottom: 12 }} onChange={event => { setSearch(event.target.value); setPage(1) }} />
-            <Table className="department-advisor-roster" rowKey="id" size="small" dataSource={roster}
+            <div className="advisor-plan-roster-toolbar">
+                <div className="advisor-plan-roster-filters">
+                    <Segmented<RosterPlanFilter> aria-label="กรองตามแผนการเรียน" value={planFilter}
+                        onChange={value => { setPlanFilter(value); setPage(1) }}
+                        options={[{ key: 'all' as const, label: 'ทั้งหมด' }, ...breakdownSeries].map(({ key: value, label }) =>
+                            ({ value, label: `${label} (${number(filterByPlan(advisees, value).length)})` }))} />
+                </div>
+                <Input aria-label="ค้นหารายชื่อนิสิต" placeholder="ค้นหาชื่อหรือรหัสนิสิต" prefix={<SearchOutlined />}
+                    value={search} allowClear onChange={event => { setSearch(event.target.value); setPage(1) }} />
+            </div>
+            <Table className="department-advisor-roster advisor-cohort-table advisor-cohort-dimensions" rowKey="id" size="middle" dataSource={roster}
                 rowClassName={student => offPlanIds.has(student.id) ? 'advisor-roster-off-plan' : ''}
                 onRow={student => ({ 'aria-description': offPlanIds.has(student.id) ? 'ยังไม่ตามแผน' : undefined })}
                 columns={[
-                    { title: 'รหัสนิสิต', dataIndex: 'student_code', width: 140 },
+                    { title: 'รหัสนิสิต', dataIndex: 'student_code', width: 140, render: (code: string, student) => <Link {...studentLink(student.id)}>{code}</Link> },
                     { title: 'ชื่อ–นามสกุล', key: 'name', render: (_, student) => <>{student.full_name_th}{student.over_duration && <div><OverDurationTag /></div>}</> },
-                    { title: 'สถานะ', key: 'status', width: 230, render: (_, student) => <>
+                    { title: 'สถานะตามแผนการเรียน', key: 'status', width: 230, render: (_, student) => <>
                         {breakdownSeries.find(item => item.key === student.plan_status)?.label ?? 'รอประเมิน'}
                         <div className="advisor-course-meta">{assessedTermLabel(student.latest_grade_term)}</div>
                     </> },
@@ -524,7 +608,7 @@ function SummaryContent({ summary, historyState, cmisStatus, scope, studentListP
     selectedTerm?: DashboardTerm
 }) {
     const [offPlanOpen, setOffPlanOpen] = useState(false)
-    const [followUpOpen, setFollowUpOpen] = useState(false)
+    const [entryYear, setEntryYear] = useState<number | 'all'>('all')
     const [gpaxIssuesOpen, setGpaxIssuesOpen] = useState(false)
     const [overDurationOpen, setOverDurationOpen] = useState(false)
     const [gpaxView, setGpaxView] = useState<{ title: string; students: AdvisorHistoryStudent[] | null } | null>(null)
@@ -547,35 +631,31 @@ function SummaryContent({ summary, historyState, cmisStatus, scope, studentListP
         }
     }
     const { totals, studying_gpax: gpax, plan_status: plan } = summary
-    const displayedRanges = summary.snapshot_grade_tiers ? gradeTiers : gpaxRanges
-    const missingKey = summary.snapshot_grade_tiers ? 'unknown' : 'no_gpax'
-    const missingLabel = summary.snapshot_grade_tiers ? unknownTier.label : noGpaxSeries.label
+    const registryCounts = registryStatusCounts(summary.by_entry_year.flatMap(row => row.students))
+    const freshness = gpaxFreshness(summary.gpax_latest_result_term, summary.gpax_reference_term)
     const planAvailable = summary.blocks.plan_status.available
     const knownPlan = plan.on_plan + plan.off_plan
     const dataIssues = summary.data_quality.gpax_missing + summary.data_quality.gpax_zero
-    const followUpStudents = splitByFollowUp(summary.off_plan_students).first
     const past = scope?.term
     const registryAtTerm = summary.registry_at_term
     const studyingLabel = past && !registryAtTerm ? 'มีผลการเรียนในภาคนี้' : 'กำลังศึกษา'
+    const gradeOnlyHistory = !!past && !registryAtTerm
+    const gpaxTitle = gradeOnlyHistory ? 'GPAX สะสม · มีผลการเรียน (แยกตามรุ่น)' : 'GPAX สะสม · กำลังศึกษา (แยกตามรุ่น)'
+    const gpaxCohorts = entryYear === 'all' ? summary.by_entry_year : summary.by_entry_year.filter(row => row.entry_year === entryYear)
     if (totals.all === 0) return <div className="advisor-content">
         <Card>
             <Empty description={past ? 'ไม่มีข้อมูลนิสิตในภาคที่เลือก' : scope && !scope.teacherId ? 'ไม่พบนิสิตในภาควิชา' : 'ไม่พบนิสิตในที่ปรึกษา'} />
             <div className="advisor-empty-action"><Link to={studentListPath}>ดูรายชื่อนิสิต <ArrowRightOutlined /></Link></div>
         </Card>
-        {!!summary.graduated_gpax_through_term?.total && <GraduatedGpaxCard rows={summary.by_entry_year} throughTerm={summary.graduated_gpax_through_term} term={past} snapshotTiers={summary.snapshot_grade_tiers} />}
+        {!!summary.graduated_gpax_through_term?.total && <GraduatedGpaxCard rows={summary.by_entry_year} throughTerm={summary.graduated_gpax_through_term} term={past} />}
     </div>
     const statusCard = <>
         <SectionCard title={past ? `นิสิตใน${termText(past)}` : scope && !scope.teacherId ? 'นิสิตในภาควิชาปัจจุบัน' : 'นิสิตในที่ปรึกษาปัจจุบัน'}
             description={past ? (registryAtTerm ? 'สภาพนิสิตและ GPAX จากข้อมูลทะเบียนของภาคที่เลือก · จัดกลุ่มตามอาจารย์ที่ปรึกษาในภาคนั้น' : 'นับเฉพาะนิสิตที่มีผลการเรียนในภาคนี้ ประเมินด้วยเกรดถึงภาคนี้') : 'ประเมินตามสถานะทะเบียนและแผนการเรียนภาคล่าสุดของนิสิตแต่ละคน'} extra={<Tooltip title={PLAN_RULE}><Button type="text" shape="circle" aria-label="เกณฑ์การประเมินแผนการเรียน" icon={<InfoCircleOutlined />} /></Tooltip>}>
-            {scope && planAvailable && <div className="advisor-follow-up-total">ควรติดตามก่อน
-                {followUpStudents.length > 0
-                    ? <Button type="link" danger aria-label={`ดูนิสิตที่ควรติดตามก่อน ${number(followUpStudents.length)} คน`} onClick={() => setFollowUpOpen(true)}>{number(followUpStudents.length)} คน <ArrowRightOutlined /></Button>
-                    : <strong>0 คน</strong>}
-                <small>{summary.snapshot_grade_tiers ? 'ยังไม่ตามแผน และอยู่ในกลุ่มเสี่ยงตามข้อมูลทะเบียน หรือเรียนเกินระยะเวลาหลักสูตร' : 'ยังไม่ตามแผน และ GPAX ต่ำกว่า 2.00 หรือเรียนเกินระยะเวลาหลักสูตร'}</small></div>}
             <div className="advisor-current-total">{studyingLabel} <strong>{number(totals.studying)}</strong> คน</div>
             {planAvailable ? <>
                 <div className="advisor-plan-bar" aria-hidden="true">
-                    {([['on_plan', '#64b396'], ['off_plan', '#f18484'], ['unknown', '#94a3b8'], ['curriculum_unavailable', unavailableSeries.color]] as const).map(([key, color]) =>
+                    {[...planSeries, unavailableSeries].map(({ key, color }) =>
                         (plan[key] ?? 0) > 0 && <span key={key} style={{ flexGrow: plan[key], background: color }} />)}
                 </div>
                 <div className="advisor-plan-counts">
@@ -584,7 +664,7 @@ function SummaryContent({ summary, historyState, cmisStatus, scope, studentListP
                     <span>รอประเมิน <strong>{number(plan.unknown)} คน</strong></span>
                     {!!plan.curriculum_unavailable && <span>{unavailableSeries.label} <strong>{number(plan.curriculum_unavailable)} คน</strong></span>}
                 </div>
-                <p className="advisor-footnote">ประเมินได้ {number(knownPlan)} จาก {number(totals.studying)} คน · เปอร์เซ็นต์คิดจากคนที่ประเมินได้</p>
+                <p className="advisor-footnote">สถานะตามแผนการเรียนนับเฉพาะนิสิตที่{studyingLabel} · ประเมินได้ {number(knownPlan)} จาก {number(totals.studying)} คน · ร้อยละที่ยังไม่ตามแผนคิดจากคนที่ประเมินได้</p>
             </> : <PendingPanel title="สถานะตามแผนการเรียน" block={summary.blocks.plan_status}>{plan.unknown > 0 ? `ยังประเมินไม่ได้ ${number(plan.unknown)} คน ข้อมูลยังไม่พอที่จะเทียบกับเกณฑ์ของหลักสูตร` : 'ยังไม่มีข้อมูลเพียงพอสำหรับประเมินแผนการเรียน'}</PendingPanel>}
             {summary.blocks.plan_status.reason === 'imported_plan_result' && <Alert type="info" showIcon title="ติดต่อ CMIS ไม่ได้ สถานะของนิสิตที่ได้รับผลกระทบอ้างอิงจากการนำเข้าเกรดครั้งล่าสุด" />}
             {summary.blocks.plan_status.reason === 'curriculum_unavailable' && <Alert type="warning" showIcon title={curriculumMessage} />}
@@ -592,7 +672,8 @@ function SummaryContent({ summary, historyState, cmisStatus, scope, studentListP
                 <Button type="link" className="advisor-off-plan-count" aria-label={`ดูนิสิตที่เกินระยะเวลาหลักสูตร ${number(summary.over_duration_count)} คน`}
                     onClick={() => setOverDurationOpen(true)}>{number(summary.over_duration_count)} คน <ArrowRightOutlined /></Button> จากนิสิตที่{studyingLabel}</p>}
             {(!past || registryAtTerm) && <div className="advisor-lifetime"><span>{past ? 'นิสิตทั้งหมดในภาคนี้' : 'นิสิตทั้งหมด'} {number(totals.all)} คน</span><span>จบการศึกษา {number(totals.graduated)} คน</span>
-                <span>พ้นสภาพ {number(totals.retired)} คน</span><span>สถานะอื่น {number(totals.other)} คน</span></div>}
+                <span>พ้นสภาพ {number(totals.retired)} คน</span><span>ลาพักการศึกษา {number(registryCounts.leave)} คน</span>
+                <span>ไม่ทราบสถานภาพ {number(registryCounts.registry_unknown)} คน</span></div>}
         </SectionCard>
     </>
     const advisorBreakdown = <>
@@ -614,15 +695,24 @@ function SummaryContent({ summary, historyState, cmisStatus, scope, studentListP
             <CourseBacklog summary={summary} history={historyState.history} cmisStatus={cmisStatus} />
         </SectionCard>
     </>
-    const currentResults = <>
+    const gpaxResults = <>
         {dataIssues > 0 && !past && <div className="advisor-attention"><span className="advisor-attention-icon"><InfoCircleOutlined /></span>
             <div><strong>{dataIssues > 0 ? 'ตรวจสอบความครบถ้วนของผลการเรียนก่อนใช้ตัวเลขติดตามนิสิต' : 'ข้อมูลสำหรับติดตามนิสิตในที่ปรึกษา'}</strong>
                 <p>{dataIssues > 0 ? `นิสิตที่กำลังศึกษาหรือจบการศึกษามี GPAX 0.00 จำนวน ${number(summary.data_quality.gpax_zero)} คน และไม่มีค่า GPAX ${number(summary.data_quality.gpax_missing)} คน ค่า 0.00 อาจเกิดจากยังไม่ได้นำเข้าเกรด จึงยังสรุปไม่ได้ว่าเป็นผลการเรียนต่ำจริง` : 'ใช้ช่วง GPAX ร่วมกับความก้าวหน้าตามแผนการเรียน เพื่อประกอบการให้คำปรึกษา'}</p>
             </div><Button type="link" onClick={() => setGpaxIssuesOpen(true)}>ดูรายชื่อ <ArrowRightOutlined /></Button>
         </div>}
-        <Row gutter={[20, 20]}>
-            <Col xs={24} xl={14}><SectionCard expandable title={past ? `ผลการเรียน ณ สิ้น${termText(past)}` : 'ผลการเรียนของนิสิตปัจจุบัน'} description={`${summary.snapshot_grade_tiers ? 'ระดับผลการเรียนตามข้อมูลทะเบียน' : 'ช่วง GPAX'} ของนิสิตที่${studyingLabel} ${number(totals.studying)} คน`} extra={<Tag color="blue">GPAX</Tag>}>
-                <div className="advisor-gpax-grid">{displayedRanges.map((range) => <div key={range.key} className="advisor-gpax-item" style={{ '--range-color': range.color, '--range-text': range.text } as CSSProperties}>
+        {!scope && <div className="advisor-gpax-cohort-filter">
+            <span>กรองกราฟ GPAX ตามปีที่เข้าศึกษา</span>
+            <Select aria-label="กรองกราฟ GPAX ตามปีที่เข้าศึกษา" value={entryYear} onChange={setEntryYear} style={{ width: '12rem' }}
+                options={cohortYearOptions(summary.by_entry_year)} />
+        </div>}
+        <div className="advisor-gpax-cards">
+            <SectionCard expandable title={gradeOnlyHistory ? 'GPAX สะสม · มีผลการเรียน (ภาพรวม)' : 'GPAX สะสม · กำลังศึกษา (ภาพรวม)'} description={`ช่วง GPAX ของนิสิตที่${studyingLabel}ทั้งหมด ${number(totals.studying)} คน`}>
+                <div className="advisor-gpax-source">
+                    <strong>{freshness.source}</strong>
+                    {freshness.notice && <p className="advisor-gpax-notice"><InfoCircleOutlined /> {freshness.notice}</p>}
+                </div>
+                <div className="advisor-gpax-grid">{gpaxRanges.map((range) => <div key={range.key} className="advisor-gpax-item" style={{ '--range-color': range.color, '--range-text': range.text } as CSSProperties}>
                     <div className="advisor-range-label"><i />{range.label}</div><div className="advisor-range-value">
                         {(gpax[range.key] ?? 0) > 0 ? <button type="button" className="advisor-gpax-count"
                             aria-label={`ดูรายชื่อนิสิต GPAX ${range.label} จำนวน ${number(gpax[range.key] ?? 0)} คน`}
@@ -630,41 +720,48 @@ function SummaryContent({ summary, historyState, cmisStatus, scope, studentListP
                     </div>
                     <Progress percent={percent(gpax[range.key] ?? 0, totals.studying)} showInfo={false} strokeColor={range.color} size="small" />
                     <span className="advisor-range-caption">{percent(gpax[range.key] ?? 0, totals.studying)}% ของนิสิตที่{studyingLabel}</span>
-                </div>)}</div><div className="advisor-card-note"><InfoCircleOutlined /> {missingLabel} {(gpax[missingKey] ?? 0) > 0 ? <button type="button" className="advisor-gpax-count"
-                    aria-label={`ดูรายชื่อนิสิต${missingLabel} จำนวน ${number(gpax[missingKey] ?? 0)} คน`}
-                    onClick={() => void openGpax(missingKey, `นิสิตที่${studyingLabel} · ${missingLabel}`)}>{number(gpax[missingKey] ?? 0)} คน</button> : '0 คน'}</div>
-            </SectionCard></Col>
-            <Col xs={24} xl={10}><SectionCard title={past ? 'นิสิตแยกตามชั้นปีของภาคนั้น' : 'นิสิตปัจจุบันแยกตามชั้นปี'} description={`จำนวนนิสิตที่${studyingLabel}ในแต่ละชั้นปี`}>
-                <StackChart title="นิสิตแยกตามชั้นปี" percentBase="all" rows={summary.studying_by_study_year.map((row) => ({ category: `ปี ${row.study_year}`, counts: { studying: row.count } }))} series={[statusSeries[0]]} />
-                <div className="advisor-year-counts">{summary.studying_by_study_year.map((row) => <span key={row.study_year}>ปี {row.study_year}<strong>{number(row.count)} คน</strong></span>)}</div>
-                {totals.studying > summary.studying_by_study_year.reduce((sum, row) => sum + row.count, 0) && <p className="advisor-footnote">ไม่ระบุชั้นปี {number(totals.studying - summary.studying_by_study_year.reduce((sum, row) => sum + row.count, 0))} คน</p>}
-            </SectionCard></Col>
-        </Row>
+                </div>)}</div><div className="advisor-card-note"><InfoCircleOutlined /> ไม่มีค่า GPAX {(gpax.no_gpax ?? 0) > 0 ? <button type="button" className="advisor-gpax-count"
+                    aria-label={`ดูรายชื่อนิสิตไม่มีค่า GPAX จำนวน ${number(gpax.no_gpax ?? 0)} คน`}
+                    onClick={() => void openGpax('no_gpax', `นิสิตที่${studyingLabel} · ไม่มีค่า GPAX`)}>{number(gpax.no_gpax ?? 0)} คน</button> : '0 คน'}</div>
+            </SectionCard>
+            <SectionCard title={gpaxTitle} description={`${freshness.source} · แยกตามปีที่เข้าศึกษา`}>
+                {freshness.notice && <p className="advisor-gpax-notice"><InfoCircleOutlined /> {freshness.notice}</p>}
+                <GpaxChart title={gpaxTitle} rows={gpaxCohorts} pick={(row) => row.gpax} />
+            </SectionCard>
+            {!gradeOnlyHistory && <GraduatedGpaxCard rows={gpaxCohorts} throughTerm={summary.graduated_gpax_through_term} term={past} />}
+        </div>
     </>
+    const studyYearResults = <SectionCard title={past ? 'นิสิตแยกตามชั้นปีของภาคนั้น' : 'นิสิตปัจจุบันแยกตามชั้นปี'} description={`จำนวนนิสิตที่${studyingLabel}ในแต่ละชั้นปี`}>
+            <StackChart title="นิสิตแยกตามชั้นปี" percentBase="all" rows={summary.studying_by_study_year.map((row) => ({ category: `ปี ${row.study_year}`, counts: { studying: row.count } }))} series={[statusSeries[0]]} />
+            <div className="advisor-year-counts">{summary.studying_by_study_year.map((row) => <span key={row.study_year}>ปี {row.study_year}<strong>{number(row.count)} คน</strong></span>)}</div>
+            {totals.studying > summary.studying_by_study_year.reduce((sum, row) => sum + row.count, 0) && <p className="advisor-footnote">ไม่ระบุชั้นปี {number(totals.studying - summary.studying_by_study_year.reduce((sum, row) => sum + row.count, 0))} คน</p>}
+        </SectionCard>
     return <div className="advisor-content">
         {scope && <h2 className="advisor-group-title">ติดตามนิสิต</h2>}
         {statusCard}
         {scope ? <>
             {advisorBreakdown}
             {courseBacklog}
-            {currentResults}
+            {studyYearResults}
             <h2 className="advisor-group-title">ผลย้อนหลัง</h2>
             {advisorTrends}
             <CohortStatusSection cohorts={summary.by_entry_year} pastTerm={past} registryAtTerm={registryAtTerm} />
-            <HistoryReport state={historyState} scope={scope} selectedTerm={selectedTerm} between={<CohortSection summary={summary} showStatusChart={false} allowEntryYearFilter={false} pastTerm={past} />} />
+            <HistoryReport state={historyState} scope={scope} selectedTerm={selectedTerm} between={<>
+                <CohortSection summary={summary} showStatusChart={false} pastTerm={past} />
+                {gpaxResults}
+            </>} />
         </> : <>
             {courseBacklog}
-            {currentResults}
-            <CohortSection summary={summary} />
-            <HistoryReport state={historyState} />
+            {studyYearResults}
+            <CohortSection summary={summary} entryYear={entryYear} onEntryYearChange={setEntryYear} />
+            <HistoryReport state={historyState} between={gpaxResults} />
         </>}
         <div className="advisor-bottom-note"><CheckCircleOutlined /> สรุปจากข้อมูลที่มีในระบบ • “ไม่มีข้อมูล” แสดงแยกจากจำนวนศูนย์ • การเรียนตามแผนใช้เกณฑ์รายวิชาที่ถึงกำหนด</div>
         <AdvisorStudentModal key={gpaxView?.title ?? 'gpax-closed'} title={gpaxView?.title ?? ''} students={gpaxView?.students ?? null}
-            loading={gpaxView !== null && gpaxView.students === null} gradeContext={past ? 'term' : 'current'} onClose={closeGpax} />
+            loading={gpaxView !== null && gpaxView.students === null} gradeContext={past ? 'term' : 'current'} showGpaxSource onClose={closeGpax} />
         <AdvisorStudentModal key={offPlanOpen ? 'off-plan-open' : 'off-plan-closed'} title="นิสิตที่ยังเรียนไม่ตามแผน" students={offPlanOpen ? summary.off_plan_students : null} showPending pendingTermLabel={past ? termText(past) : undefined} onClose={() => setOffPlanOpen(false)} />
-        <AdvisorStudentModal key={followUpOpen ? 'follow-up-open' : 'follow-up-closed'} title="นิสิตที่ควรติดตามก่อน" students={followUpOpen ? followUpStudents : null} showPending pendingTermLabel={past ? termText(past) : undefined} onClose={() => setFollowUpOpen(false)} />
         <AdvisorStudentModal key={overDurationOpen ? 'over-duration-open' : 'over-duration-closed'} title="นิสิตที่เกินระยะเวลาหลักสูตร"
-            students={overDurationOpen ? overDurationStudents(summary.by_entry_year) : null} gradeContext={past ? 'term' : 'current'} onClose={() => setOverDurationOpen(false)} />
+            students={overDurationOpen ? overDurationStudents(summary.by_entry_year) : null} gradeContext={past ? 'term' : 'current'} showPlanFilters onClose={() => setOverDurationOpen(false)} />
         <GpaxIssueModal open={gpaxIssuesOpen} students={summary.data_quality.students} onClose={() => setGpaxIssuesOpen(false)} />
     </div>
 }
