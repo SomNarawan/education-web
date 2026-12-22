@@ -75,7 +75,7 @@ function prerequisiteCell(course: Course, fetched: Map<number, AdvisorPrerequisi
     if (status === 'not_configured') return 'ยังไม่ได้ตั้งค่า CMIS'
     if (status === 'unavailable') return 'เชื่อมต่อ CMIS ไม่ได้'
     if (status !== 'ready') return 'ตรวจสอบ CMIS ไม่สำเร็จ'
-    const unverified = 'ยังตรวจไม่ได้ว่าต้องเรียนวิชาไหนก่อน'
+    const unverified = 'ระบุวิชานี้ในแผนการเรียนไม่ได้'
     const versions = [...course.subjects].map(([id, version]) => {
         const candidate = fetched.get(id)
         const match = candidate?.course_code === course.code && (version == null || candidate.subject_version === Number(version))
