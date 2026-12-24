@@ -6,6 +6,7 @@ import { toastApiError } from '../config/toast'
 import {
     mockLoginRedirectUrl,
     searchMockLoginUsers,
+    type MockLoginExtraRoles,
 } from '../services/mockLoginService'
 import type { MockLoginUser } from '../types/MockLogin'
 import { logError } from '../utils/logger'
@@ -40,8 +41,8 @@ export default function MockLoginPage() {
         }
     }
 
-    const loginAs = (user: MockLoginUser, asAdmin: boolean) => {
-        window.location.assign(mockLoginRedirectUrl(user.nontri_id, asAdmin))
+    const loginAs = (user: MockLoginUser, extraRoles: MockLoginExtraRoles = {}) => {
+        window.location.assign(mockLoginRedirectUrl(user.nontri_id, extraRoles))
     }
 
     return (
@@ -68,6 +69,9 @@ export default function MockLoginPage() {
                             <>
                                 {user.full_name_th}{' '}
                                 {user.is_admin && <Tag color="gold">admin</Tag>}
+                                {user.is_department_head && (
+                                    <Tag color="blue">department_head</Tag>
+                                )}
                             </>
                         ),
                         description: `รหัสนนทรี: ${user.nontri_id} · ภาควิชา: ${
@@ -77,16 +81,27 @@ export default function MockLoginPage() {
                             <>
                                 <Button
                                     type="link"
-                                    onClick={() => loginAs(user, false)}
+                                    onClick={() => loginAs(user)}
                                 >
                                     เข้าสู่ระบบ
                                 </Button>
                                 {!user.is_admin && (
                                     <Button
                                         type="link"
-                                        onClick={() => loginAs(user, true)}
+                                        onClick={() => loginAs(user, { admin: true })}
                                     >
                                         เข้าสู่ระบบ (+admin)
+                                    </Button>
+                                )}
+                                {!user.is_department_head && (
+                                    <Button
+                                        type="link"
+                                        onClick={() => loginAs(user, {
+                                            admin: user.is_admin,
+                                            departmentHead: true,
+                                        })}
+                                    >
+                                        เข้าสู่ระบบ (+department_head)
                                     </Button>
                                 )}
                             </>

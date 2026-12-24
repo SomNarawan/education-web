@@ -14,9 +14,23 @@ export async function searchMockLoginUsers(
     return response.data
 }
 
-export function mockLoginRedirectUrl(nontriId: string, asAdmin: boolean) {
+export interface MockLoginExtraRoles {
+    admin?: boolean
+    /** Ignored by the API when it runs in production. */
+    departmentHead?: boolean
+}
+
+export function mockLoginRedirectUrl(
+    nontriId: string,
+    { admin = false, departmentHead = false }: MockLoginExtraRoles = {},
+) {
+    const params = new URLSearchParams()
+    if (admin) params.set('admin', '1')
+    if (departmentHead) params.set('department_head', '1')
+    const query = params.toString()
+
     return `${mockLoginBaseUrl}/mock-login/system-teacher/${encodeURIComponent(nontriId)}${
-        asAdmin ? '?admin=1' : ''
+        query ? `?${query}` : ''
     }`
 }
 

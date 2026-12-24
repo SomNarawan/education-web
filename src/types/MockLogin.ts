@@ -4,6 +4,7 @@ export interface MockLoginUser {
     department_id: number | null
     faculty_id: number | null
     is_admin: boolean
+    is_department_head: boolean
 }
 
 export interface MockLoginStudent {
